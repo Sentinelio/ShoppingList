@@ -285,7 +285,7 @@ export default function AddItemSheet({
     const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
     for (const line of lines) {
       const parsed = parseQty(line);
-      void translateProduct(parsed.text, targetLangs)
+      void translateProduct(parsed.text, targetLangs, userLang)
         .catch(() => ({ translations: { [userLang]: parsed.text, en: parsed.text }, category: "other" }))
         .then(r => addItem({
           listId, original: parsed.text, translations: r.translations, category: r.category,

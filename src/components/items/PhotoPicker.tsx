@@ -1,9 +1,12 @@
 import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { t } from "../../data/i18n";
 import { uploadItemPhoto } from "../../lib/photoUpload";
+import ZoomablePhoto from "./ZoomablePhoto";
 
 interface Props {
   photo: string | null | undefined;
+  /** Product name, for the large view of the photo. */
+  name: string;
   lang: string;
   /** New photo URL, or null to remove it. */
   onChange: (url: string | null) => void;
@@ -15,7 +18,7 @@ const isUrl = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 // Three ways to give a product its photo: a file (or the camera), a link, or
 // whatever is on the clipboard ("Copy image" in Google Images, or a copied
 // link). Files and pasted images are uploaded; links are kept as they are.
-export default function PhotoPicker({ photo, lang, onChange }: Props) {
+export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"none" | "url" | "paste">("none");
   const [url, setUrl] = useState("");
@@ -133,7 +136,9 @@ export default function PhotoPicker({ photo, lang, onChange }: Props) {
 
       {photo && (
         <div className="relative mt-2">
-          <img src={photo} alt="" className="w-full max-h-[180px] object-contain rounded-[10px] bg-bg" />
+          <ZoomablePhoto src={photo} name={name} lang={lang} className="block w-full">
+            <img src={photo} alt="" className="w-full max-h-[180px] object-contain rounded-[10px] bg-bg" />
+          </ZoomablePhoto>
           <button type="button" onClick={() => onChange(null)} aria-label={t(lang, "photoRemove")}
             className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full flex items-center justify-center text-white text-[16px] cursor-pointer"
             style={{ background: "rgba(0,0,0,0.55)" }}>✕</button>

@@ -21,6 +21,16 @@ const ENV_MODELS = {
   receipt: "BABELCART_MODEL_RECEIPT",
 }
 
+// How much the model thinks before answering. Current models think by default
+// and that counts towards max_tokens: with a tight limit the JSON came back
+// cut or never started (audit 2026-12-25: 4 of 15 /translate calls failed).
+// Translations need little of it. A kind that isn't here keeps the model's
+// own default.
+const EFFORT = {
+  translate: "low",
+  ui: "low",
+}
+
 function modelFor(kind) {
   return $os.getenv(ENV_MODELS[kind]) || DEFAULT_MODELS[kind]
 }
@@ -43,7 +53,10 @@ function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
     max_tokens: maxTokens,
     messages: [{ role: "user", content: content }],
   }
-  if (schema) payload.output_config = { format: { type: "json_schema", schema: schema } }
+  const outputConfig = {}
+  if (EFFORT[kind]) outputConfig.effort = EFFORT[kind]
+  if (schema) outputConfig.format = { type: "json_schema", schema: schema }
+  if (Object.keys(outputConfig).length) payload.output_config = outputConfig
 
   if (isDryRun()) {
     const textBlocks = typeof content === "string"
@@ -57,6 +70,7 @@ function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
       dryRun: {
         model: model,
         max_tokens: maxTokens,
+        output_config: payload.output_config || null,
         prompt: textBlocks.join("\n"),
         images: imageBlocks,
       },
@@ -98,9 +112,14 @@ function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
     } catch (err) {
       netErr = err
     }
-    if (res && res.statusCode === 400 && payload.output_config && /output_config|format|schema/i.test(toString(res.body))) {
-      console.warn(`[babelcart/${tag}] structured output refused, sending without it:`, toString(res.body).slice(0, 300))
-      delete payload.output_config
+    if (res && res.statusCode === 400 && payload.output_config && /output_config|format|schema|effort/i.test(toString(res.body))) {
+      // Drop only the refused part: without `effort` the model would think
+      // as much as it likes again. (A model without effort levels refuses that.)
+      const why = toString(res.body)
+      const part = payload.output_config.effort && (/effort/i.test(why) || !payload.output_config.format) ? "effort" : "format"
+      console.warn(`[babelcart/${tag}] output_config.${part} refused, sending without it:`, why.slice(0, 300))
+      delete payload.output_config[part]
+      if (!Object.keys(payload.output_config).length) delete payload.output_config
       continue
     }
     const quick = Date.now() - t0 < 15000
@@ -127,9 +146,14 @@ function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
   const blocks = (res.json && res.json.content) || []
   const first = blocks.find((b) => b.type === "text")
   const usage = (res.json && res.json.usage) || {}
+  const stop = (res.json && res.json.stop_reason) || ""
+  if (stop === "max_tokens" || stop === "refusal") {
+    // Kept in the server's log (the console isn't): says why a reply was unusable.
+    $app.logger().warn(`Claude reply incomplete: ${tag}`, "stop", stop, "model", model, "maxTokens", maxTokens, "outputTokens", Number(usage.output_tokens) || 0)
+  }
   return {
     text: first ? first.text : "",
-    stopReason: (res.json && res.json.stop_reason) || "",
+    stopReason: stop,
     model: model,
     usage: { input: Number(usage.input_tokens) || 0, output: Number(usage.output_tokens) || 0 },
   }

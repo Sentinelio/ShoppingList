@@ -1,7 +1,17 @@
 # HANDOFF — BabelCart (ShoppingList)
 
-Updated 2026-11-13. Branch `claude/polyglot-shopping-cart-doquB` (also the main branch).
+Updated 2026-12-25. Branch `claude/polyglot-shopping-cart-doquB` (also the main branch).
 Deadline for the mobile redesign: 2026-11-08.
+
+## Auditoría 2026-12-25
+Listado completo, con fichero y línea: `Pruebas\audit3\INFORME.md` (no versionado: este repo es público, no copiar
+aquí los detalles de seguridad). Orden acordado pendiente de Manu.
+- 2026-12-25, corregido, probado y publicado (servidor + app; copia Copiaspb_data-20261225-170534): limpieza de fotos (`pb_hooks/lib/photos.js`),
+  `/translate` cortado (`lib/claude.js`, `src/lib/translate.ts`), foto en grande al tocarla (`ZoomablePhoto.tsx`) y copia
+  previa automática en `deploy-server.ps1`. Pruebas: `Pruebas\audit3\fix-test.mjs`, test:pb 93/93, tsc, eslint.
+- Pendiente: mirar en el registro del servidor la primera traducción real (`/api/babelcart/translate`, sin 502).
+- Falta copia de seguridad automática y en otro disco (ahora solo al desplegar, y en D:).
+- El proyecto está en D:\MyProjects\ShoppingList desde el 2026-12-02 (las rutas C: de abajo son antiguas).
 
 ## Hecho (published unless noted)
 - Mobile redesign phases 1–7; Fluent 3D icons; admin fixes; themes per screen.

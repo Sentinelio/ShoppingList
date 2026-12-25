@@ -11,7 +11,8 @@
     .\pocketbase\deploy-server.ps1 -Reset     # first install: also wipes pb_data (ALL DATA)
 
   Steps:
-    1. nssm stop PocketBase
+    1. nssm stop PocketBase, then copy pb_data to
+       <repo>\Copias\pb_data-YYYYMMDD-HHMMSS (nothing is replaced if the copy fails)
     2. Replace <repo>\Servidor\pb_migrations and <repo>\Servidor\pb_hooks with
        the repo copies (both folders are emptied first)
     3. -Reset only: delete <repo>\Servidor\pb_data
@@ -89,6 +90,26 @@ $deadline = (Get-Date).AddSeconds(30)
 while ((Get-Service $Service).Status -ne "Stopped") {
   if ((Get-Date) -gt $deadline) { throw "Service $Service did not stop within 30s." }
   Start-Sleep -Milliseconds 500
+}
+
+# -- 1b. Backup -------------------------------------------------------------
+# With the service stopped, so the copy is complete. If anything is wrong the
+# service is started again as it was and nothing is replaced.
+if (Test-Path $dstData) {
+  $backup = Join-Path (Split-Path $PbDir -Parent) ("Copias\pb_data-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+  Step "Backing up pb_data to $backup"
+  try {
+    New-Item -ItemType Directory -Force (Split-Path $backup -Parent) | Out-Null
+    Copy-Item -Recurse -Force $dstData $backup
+    $a = Get-ChildItem -Recurse -File -Force $dstData | Measure-Object Length -Sum
+    $b = Get-ChildItem -Recurse -File -Force $backup | Measure-Object Length -Sum
+    if ($a.Count -ne $b.Count -or $a.Sum -ne $b.Sum) { throw "the copy is not identical ($($a.Count) files / $($b.Count))" }
+  } catch {
+    Write-Host "Backup FAILED: $_. Nothing was replaced; starting the service again." -ForegroundColor Red
+    Invoke-Nssm start $Service
+    exit 1
+  }
+  Write-Host "Backup OK: $($b.Count) files, $([math]::Round($b.Sum / 1MB, 1)) MB" -ForegroundColor Green
 }
 
 # -- 2. Copy migrations + hooks ---------------------------------------------

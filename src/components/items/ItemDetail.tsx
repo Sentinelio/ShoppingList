@@ -14,6 +14,7 @@ import { usePurchases, productKeyOf } from "../../hooks/usePurchases";
 import PhotoPicker from "./PhotoPicker";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
 import ItemIcon from "./ItemIcon";
+import ZoomablePhoto from "./ZoomablePhoto";
 import EmojiImage from "../ui/EmojiImage";
 import { IconBack } from "../ui/icons";
 
@@ -366,7 +367,9 @@ export default function ItemDetail({
       {/* Emoji centered */}
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {item.photo ? (
-          <img src={item.photo} style={{ maxWidth: "70%", maxHeight: "30vh", borderRadius: 16, objectFit: "contain" }} alt={shelfName} />
+          <ZoomablePhoto src={item.photo} name={primary} lang={lang} className="max-w-[70%]">
+            <img src={item.photo} style={{ maxWidth: "100%", maxHeight: "30vh", borderRadius: 16, objectFit: "contain" }} alt="" />
+          </ZoomablePhoto>
         ) : (
           <span style={{ filter: sv.emojiFilter, opacity: sv.emojiOpacity }}>
             <ItemIcon name={item.original} category={item.category} size={150} />
@@ -451,7 +454,7 @@ export default function ItemDetail({
           style={{ ...labInput, flex: 1, fontSize: 16, fontWeight: 700, padding: "6px 10px" }} />
       </div>
       {/* Photo: file / camera, link, or paste */}
-      <PhotoPicker photo={item.photo} lang={lang} onChange={url => onUpdate(item.id, { photo: url })} />
+      <PhotoPicker photo={item.photo} name={primary} lang={lang} onChange={url => onUpdate(item.id, { photo: url })} />
       <div style={labLabel}>{t(lang, "brand")}</div>
       <input type="text" value={brand} onChange={e => setBrand(e.target.value)}
         placeholder="Ej: Hacendado, Lidl, Himalaya..."

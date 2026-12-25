@@ -145,6 +145,8 @@ export async function translateProduct(
   // form, but the user may type any variant ("coca cola", "COCA-COLA") —
   // we query by the punctuation-stripped key.
   const normalizedKey = normalizeKey(text);
+  // Names already known (server dictionary, incomplete): kept if Claude fails.
+  let known: { translations: Record<string, string>; category?: string } | null = null;
   try {
     // First try the exact (lowercased) key for back-compat with older rows.
     let dbEntry: DbDictEntry | null = null;
@@ -190,6 +192,7 @@ export async function translateProduct(
         };
       }
       // Partial coverage — continue to API but merge with what we have
+      known = { translations, category: dbEntry.category };
     }
   } catch { /* continue to API */ }
 
@@ -206,10 +209,12 @@ export async function translateProduct(
     const category = fnData.category ?? fnData.c ?? local?.category ?? 'other';
     const isBrand: boolean = fnData.isBrand ?? fnData.b ?? false;
 
-    // Merge: local dict + DB + API (API wins for conflicts)
+    // Merge: local dict + API + DB (the shared dictionary wins: it has the
+    // names corrected by hand).
     const translations: Record<string, string> = {
       ...(local?.translations ?? {}),
       ...apiTranslations,
+      ...(known?.translations ?? {}),
     };
 
     // For brands, backfill any missing language with the canonical string —
@@ -223,7 +228,14 @@ export async function translateProduct(
 
     return { translations, category, isBrand };
   } catch {
-    const translations: Record<string, string> = { [userLang]: text, en: text };
-    return { translations, category: local?.category ?? 'other' };
+    // No translation available now: keep every name we do know, and use the
+    // typed text only where there is nothing better.
+    const translations: Record<string, string> = {
+      ...(local?.translations ?? {}),
+      ...(known?.translations ?? {}),
+    };
+    if (!translations[userLang]) translations[userLang] = text;
+    if (!translations.en) translations.en = text;
+    return { translations, category: known?.category ?? local?.category ?? 'other' };
   }
 }

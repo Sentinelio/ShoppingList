@@ -116,11 +116,11 @@ routerAdd("POST", "/api/babelcart/archive", (e) => {
 // ─────────────────────────────────────────────────────────────────────────
 routerAdd("POST", "/api/babelcart/translate", (e) => {
   const { callClaude, extractJson } = require(`${__hooks}/lib/claude.js`)
-  const { translatePrompt } = require(`${__hooks}/lib/prompts.js`)
+  const { translatePrompt, CATEGORY_KEYS } = require(`${__hooks}/lib/prompts.js`)
 
   const body = e.requestInfo().body || {}
   const text = typeof body.text === "string" ? body.text.trim() : ""
-  const langs = Array.isArray(body.langs) ? body.langs.filter((l) => typeof l === "string" && l) : []
+  const langs = Array.isArray(body.langs) ? body.langs.filter((l) => typeof l === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(l)) : []
   if (!text || langs.length === 0) {
     throw new BadRequestError("Invalid request. Provide 'text' (string) and 'langs' (string[]).")
   }
@@ -128,12 +128,24 @@ routerAdd("POST", "/api/babelcart/translate", (e) => {
     throw new BadRequestError("Request too large")
   }
 
-  const res = callClaude("translate", "translate", 512, translatePrompt(text, langs))
+  // The reply's shape is enforced (structured outputs), so it can't come with
+  // text around the JSON. 4096 leaves room for the model's thinking, which
+  // counts towards the limit; only what is used is paid.
+  const codes = langs.concat("en").filter((l, i, all) => all.indexOf(l) === i)
+  const names = { type: "object", properties: {}, required: codes, additionalProperties: false }
+  for (const l of codes) names.properties[l] = { type: "string" }
+  const schema = {
+    type: "object",
+    properties: { t: names, c: { type: "string" }, b: { type: "boolean" } },
+    required: ["t", "c", "b"],
+    additionalProperties: false,
+  }
+  const res = callClaude("translate", "translate", 4096, translatePrompt(text, langs), 60, schema)
   if (res.dryRun) return e.json(200, { dry_run: true, request: res.dryRun })
 
   const parsed = extractJson("translate", res.text, "object")
   const t = parsed && typeof parsed.t === "object" && parsed.t ? parsed.t : {}
-  const c = typeof parsed.c === "string" && parsed.c ? parsed.c : "other"
+  const c = CATEGORY_KEYS.includes(parsed.c) ? parsed.c : "other"
   const b = parsed.b === true
 
   // Save for future lookups — what the user typed is the key (never a name
@@ -174,7 +186,7 @@ routerAdd("POST", "/api/babelcart/translate", (e) => {
     console.error("[babelcart/translate] could not save to dictionary:", err)
   }
 
-  return e.json(200, parsed)
+  return e.json(200, { t: t, c: c, b: b })
 }, $apis.requireAuth())
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -191,7 +203,7 @@ routerAdd("POST", "/api/babelcart/translate-ui", (e) => {
     throw new BadRequestError("Provide strings (object), targetLang (code), targetLangName (name)")
   }
 
-  const res = callClaude("translate-ui", "ui", 4096, translateUiPrompt(strings, targetLang, targetLangName))
+  const res = callClaude("translate-ui", "ui", 16000, translateUiPrompt(strings, targetLang, targetLangName))
   if (res.dryRun) return e.json(200, { dry_run: true, request: res.dryRun })
 
   const translated = extractJson("translate-ui", res.text, "object")
@@ -412,7 +424,7 @@ routerAdd("POST", "/api/babelcart/regional-variants", (e) => {
   }
   if (!recs.length) return e.json(200, { success: true, processed: 0, updated: 0, variants: 0, usage: { input: 0, output: 0 }, model: "" })
 
-  const res = callClaude("regional-variants", "translate", 8000,
+  const res = callClaude("regional-variants", "translate", 16000,
     regionalPrompt(lang, String(body.langName || lang).slice(0, 40), countries, recs.map((r) => ({ key: r.key, base: r.base }))), 180)
   if (res.dryRun) return e.json(200, { dry_run: true, request: res.dryRun })
 

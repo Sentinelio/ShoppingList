@@ -4,6 +4,7 @@ import { t, formatQtyUnit } from "../../data/i18n";
 import { primaryName, secondaryName } from "../../lib/names";
 import { highlight } from "../../lib/highlight";
 import ItemIcon from "./ItemIcon";
+import ZoomablePhoto from "./ZoomablePhoto";
 import { IconCheck } from "../ui/icons";
 
 interface ItemRowProps {
@@ -18,7 +19,8 @@ interface ItemRowProps {
 
 // One product inside a category block: icon, primary name (list country's
 // language; red with a dot when important), my language below, qty pill and
-// the check box on the right.
+// the check box on the right. A tap on the product's photo shows it large; the
+// rest of the row opens the product.
 function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowProps) {
   const primary = primaryName(item, listLang);
   const mine = secondaryName(item, listLang, userLang);
@@ -28,12 +30,17 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
 
   return (
     <div className="flex items-center gap-3 pl-3 min-h-[56px]" style={{ opacity: done ? 0.55 : 1 }}>
+      {item.photo && (
+        <ZoomablePhoto src={item.photo} name={primary} lang={userLang} className="shrink-0 min-h-[44px] flex items-center">
+          <ItemIcon name={item.original} category={item.category} photo={item.photo} size={40} />
+        </ZoomablePhoto>
+      )}
       <button
         type="button"
         onClick={() => onOpen(item)}
         className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left cursor-pointer active:opacity-70"
       >
-        <ItemIcon name={item.original} category={item.category} photo={item.photo} size={40} />
+        {!item.photo && <ItemIcon name={item.original} category={item.category} size={40} />}
         <span className="flex-1 min-w-0">
           <span className="flex items-center gap-1.5 min-w-0">
             <span

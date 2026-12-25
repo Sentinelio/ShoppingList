@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Item } from "../../lib/pocketbase";
 import { t, formatQtyUnit } from "../../data/i18n";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
+import ZoomablePhoto from "../items/ZoomablePhoto";
 import { useStorePhrases } from "../../hooks/useStorePhrases";
 import { incrementPhraseUsage } from "../../lib/storePhrasesStore";
 import { IconBack, IconChevronDown, IconChevronRight } from "../ui/icons";
@@ -102,7 +103,9 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
               </div>
             )}
             {item.photo && (
-              <img src={item.photo} alt="" className="mt-4 max-w-full max-h-[36dvh] w-auto object-contain rounded-[16px]" />
+              <ZoomablePhoto src={item.photo} name={primaryName(item, listLang)} lang={lang} className="mt-4 max-w-full">
+                <img src={item.photo} alt="" className="max-w-full max-h-[36dvh] w-auto object-contain rounded-[16px]" />
+              </ZoomablePhoto>
             )}
             <StoreDetails item={item} listLang={listLang} userLang={userLang} />
           </>
