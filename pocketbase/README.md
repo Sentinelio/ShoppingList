@@ -280,12 +280,12 @@ backup folder, start it. Backups taken so far:
 ## Testing locally
 
 ```powershell
-# fresh local instance on :8091 with this folder's migrations/hooks, no Claude calls
+# fresh local instance on :8092 with this folder's migrations/hooks, no Claude calls
 mkdir $env:TEMP\pbtest; copy C:\MyProjects\ShoppingList\Servidor\pocketbase.exe $env:TEMP\pbtest\
 cd $env:TEMP\pbtest
 .\pocketbase.exe superuser upsert admin@test.local Test-Password-123 --dir .\pb_data
 $env:BABELCART_DRY_RUN = "1"
-.\pocketbase.exe serve --http=127.0.0.1:8091 --dir .\pb_data `
+.\pocketbase.exe serve --http=127.0.0.1:8092 --dir .\pb_data `
   --migrationsDir C:\path\to\repo\pocketbase\pb_migrations `
   --hooksDir C:\path\to\repo\pocketbase\pb_hooks
 
@@ -296,7 +296,7 @@ npm run test:pb -- --dry-run --admin-email admin@test.local --admin-pass Test-Pa
 `--dry-run` also checks the request each Claude route would send (model,
 prompt); it needs a server started with `BABELCART_DRY_RUN=1`.
 
-Run the frontend against it with `VITE_PB_URL=http://127.0.0.1:8091 npm run dev`.
+Run the frontend against it with `VITE_PB_URL=http://127.0.0.1:8092 npm run dev`.
 
 ### Against the real server
 

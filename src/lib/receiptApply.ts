@@ -8,9 +8,10 @@
 // can decide whether to rollback (delete the receipt + newly-created
 // items) or keep what succeeded.
 
+import { shrinkPhoto } from "./photoUpload";
 import { pb, IS_DEMO, type ParsedReceipt, type Receipt } from "./pocketbase";
 import { addItem, toggleItem, updateItem, deleteItem } from "../hooks/useItems";
-import { addItemPrice } from "./itemData";
+import { addItemPrice, deleteItemPrice } from "./itemData";
 
 export interface ReviewedLine {
   include: boolean;
@@ -35,6 +36,8 @@ export interface LineOutcome {
   line: ReviewedLine;
   itemId: string | null;
   createdNew: boolean;
+  /** The price row this line added (rollback deletes it). */
+  priceId?: string;
   error: string | null;
 }
 
@@ -117,7 +120,13 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
     if (v != null) form.append(k, String(v));
   }
   form.append("raw_json", JSON.stringify(parsed));
-  if (photoFile) form.append("photo", photoFile);
+  if (photoFile) {
+    // Kept only to look at later; the original was already read. The server
+    // leaves the picture out if it can't accept it, never the receipt.
+    try {
+      form.append("photo", await shrinkPhoto(photoFile, 2000, 400 * 1024));
+    } catch { /* unreadable here: the receipt goes without its picture */ }
+  }
 
   let receipt: Receipt;
   try {
@@ -181,7 +190,8 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
       if (line.unit_price != null || line.total_price != null) {
         const price = line.total_price ?? line.unit_price ?? 0;
         try {
-          await addItemPrice({ itemId, store, price, currency, addedBy: userId, addedByName: userName });
+          const row = await addItemPrice({ itemId, store, price, currency, addedBy: userId, addedByName: userName });
+          outcome.priceId = row?.id;
         } catch (err) {
           console.warn("[applyReceipt] price insert failed", err);
         }
@@ -220,8 +230,9 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
 }
 
 // Best-effort rollback when the user aborts a partial import. Deletes the
-// newly-created items and the receipt row (which cascades receipt_items +
-// item_prices via FK). Does NOT touch matched items — their brand / toggle
+// prices added, the newly-created items (unticked first, so the server also
+// undoes their purchase: neither goes with the item) and the receipt row
+// (which cascades receipt_items). Does NOT touch matched items — their brand / toggle
 // / checked_at already existed and may have changed organically.
 export async function rollbackReceipt(
   result: ApplyReceiptResult,
@@ -232,7 +243,12 @@ export async function rollbackReceipt(
     .filter((o) => o.createdNew && o.itemId)
     .map((o) => o.itemId as string);
 
+  for (const o of result.outcomes) {
+    if (!o.priceId) continue;
+    try { await deleteItemPrice(o.priceId); } catch (err) { console.warn("[rollback] deleteItemPrice", err); }
+  }
   for (const id of newItemIds) {
+    try { await toggleItem(id, false); } catch (err) { console.warn("[rollback] untick", err); }
     try { await deleteItem(id); } catch (err) { console.warn("[rollback] deleteItem", err); }
   }
 

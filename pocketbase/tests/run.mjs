@@ -4,7 +4,7 @@
 //   (or: npm run test:pb -- [options])
 //
 // Options / env:
-//   --url <url>          PocketBase URL (env PB_URL, default http://127.0.0.1:8091)
+//   --url <url>          PocketBase URL (env PB_URL, default http://127.0.0.1:8092)
 //   --admin-email <e>    superuser email (env PB_ADMIN_EMAIL) — needed to flag a test
 //                        user as is_admin. If no password is given, it is asked
 //                        for on the terminal without echoing it (recommended).
@@ -36,7 +36,7 @@ const arg = (name, fallback) => {
 };
 const flag = (name) => argv.includes(`--${name}`);
 
-const URL_ = arg("url", process.env.PB_URL ?? "http://127.0.0.1:8091");
+const URL_ = arg("url", process.env.PB_URL ?? "http://127.0.0.1:8092");
 const ADMIN_EMAIL = arg("admin-email", process.env.PB_ADMIN_EMAIL);
 let ADMIN_PASS = arg("admin-pass", process.env.PB_ADMIN_PASS);
 const LIVE = flag("live");
@@ -879,6 +879,119 @@ section("Session transfer (one-time code)");
     });
   }
 }
+
+section("Product memory");
+{
+  const code = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
+  const L = await A.pb.collection("lists").create({ name: "Memory", code: code(), created_by: A.id, country: "PL" });
+  created.lists.push(L.id);
+  await A.pb.collection("lists").update(L.id, { require_approval: false });
+  await B.pb.send("/api/babelcart/join", { method: "POST", body: { code: L.code } });
+  const add = (en, extra = {}) => A.pb.collection("items").create({ list_id: L.id, original: en, translations: { en }, category: "other", added_by: A.id, added_by_name: "Ana", ...extra });
+  const bought = async (key) => A.pb.collection("purchases").getFullList({ filter: A.pb.filter("list_id = {:l} && product_key = {:k}", { l: L.id, k: key }), sort: "-bought_at" });
+  const comments = async (key) => (await A.pb.collection("item_comments").getFullList({ filter: A.pb.filter("list_id = {:l} && product_key = {:k}", { l: L.id, k: key }) })).length;
+
+  await test("renaming a product leaves the old product's memory alone", async () => {
+    const first = await add("Milk", { brand: "OldBrand" });
+    await A.pb.collection("item_comments").create({ item_id: first.id, text: "this one", added_by: A.id, added_by_name: "Ana" });
+    await A.pb.collection("items").update(first.id, { checked: true, checked_at: new Date().toISOString() });
+    await A.pb.collection("items").delete(first.id);
+    const again = await add("Milk");
+    eq(again.brand, "OldBrand", "brand remembered");
+    await A.pb.collection("items").update(again.id, { original: "Rice", translations: { en: "Rice" }, brand: "" });
+    eq([(await bought("milk")).length, await comments("milk")], [1, 1], "milk keeps its purchases and comments");
+    eq([(await bought("rice")).length, await comments("rice")], [0, 0], "rice starts empty");
+    await A.pb.collection("items").delete(again.id);
+  });
+  await test("renaming after ticking turns that purchase into the new product's", async () => {
+    const it = await add("Tee");
+    await A.pb.collection("items").update(it.id, { checked: true, checked_at: new Date().toISOString() });
+    await A.pb.collection("items").update(it.id, { original: "Tea", translations: { en: "Tea" }, brand: "Leaf" });
+    const [p] = await bought("tea");
+    eq([p?.original, p?.translations?.en, p?.brand], ["Tea", "Tea", "Leaf"], "purchase");
+  });
+  await test("renaming a product bought before keeps its old purchase as it was", async () => {
+    const it = await add("Butter");
+    await A.pb.collection("items").update(it.id, { checked: true, checked_at: new Date().toISOString() });
+    if (su.authStore.isValid) { // bought yesterday: unticking no longer undoes it
+      const [p] = await bought("butter");
+      await su.collection("purchases").update(p.id, { bought_at: new Date(Date.now() - 864e5).toISOString() });
+    }
+    await sleep(20);
+    await A.pb.collection("item_comments").create({ item_id: it.id, text: "later", added_by: A.id, added_by_name: "Ana" });
+    const [old] = await bought("butter");
+    await A.pb.collection("items").update(it.id, { unavailable: false, note: "x" });
+    await A.pb.collection("items").delete(it.id);
+    const two = await add("Butter");
+    await A.pb.collection("items").update(two.id, { original: "Jam", translations: { en: "Jam" } });
+    eq((await bought("butter")).map((p) => [p.id, p.original]), [[old.id, "Butter"]], "butter's purchase");
+    eq((await bought("jam")).length, 0, "jam wasn't bought");
+  });
+  await test("a late translation still carries all the memory over", async () => {
+    const it = await add("Mleczko");
+    await A.pb.collection("item_comments").create({ item_id: it.id, text: "x", added_by: A.id, added_by_name: "Ana" });
+    await A.pb.collection("items").update(it.id, { translations: { en: "Condensed milk", pl: "Mleczko" } });
+    eq([await comments("mleczko"), await comments("condensed milk")], [0, 1], "comments");
+  });
+  await test("a brand added or removed after ticking is what's remembered", async () => {
+    const it = await add("Coffee");
+    await A.pb.collection("items").update(it.id, { checked: true, checked_at: new Date().toISOString() });
+    await A.pb.collection("items").update(it.id, { brand: "Beans" });
+    eq((await bought("coffee"))[0].brand, "Beans", "added");
+    await A.pb.collection("items").update(it.id, { brand: "" });
+    eq((await bought("coffee"))[0].brand, "", "removed");
+  });
+  if (su.authStore.isValid) {
+    await test("an admin who isn't a member stays unnamed in the list", async () => {
+      await su.collection("users").update(C.id, { is_admin: true, admin_edit: true });
+      try {
+        const it = await add("Bread");
+        await C.pb.collection("items").update(it.id, { checked: true, checked_at: new Date().toISOString() });
+        const h = await C.pb.collection("item_history").create({ item_id: it.id, event_type: "purchased", icon: "x", description: "Carlos (outsider) bought it", by_user_id: C.id, by_user_name: "Carlos (outsider)" });
+        eq([h.by_user_name, h.description], ["Admin", "Admin bought it"], "history");
+        eq((await bought("bread"))[0].user_id, "", "buyer");
+      } finally {
+        await su.collection("users").update(C.id, { is_admin: false, admin_edit: false });
+      }
+    });
+  }
+  await test("deleting an account keeps its purchases in shared lists", async () => {
+    const E = await newUser("Eva (leaves)");
+    await E.pb.send("/api/babelcart/join", { method: "POST", body: { code: L.code } });
+    const it = await add("Salt");
+    await E.pb.collection("items").update(it.id, { checked: true, checked_at: new Date().toISOString() });
+    eq((await bought("salt"))[0].user_id, E.id, "bought by Eva");
+    await E.pb.collection("users").delete(E.id);
+    const [p] = await bought("salt");
+    eq(p?.user_id, "", "purchase kept, without a buyer");
+    const guest = new PocketBase(URL_);
+    for (const c of ["users", "lists", "list_members", "items", "item_photos", "item_prices", "item_comments", "item_history", "receipts", "receipt_items", "notifications", "purchases"]) {
+      eq((await guest.collection(c).getList(1, 1)).totalItems, 0, `guest sees ${c}`);
+    }
+  });
+  await test("a deleted list's purchases drop their photos", async () => {
+    const f = new FormData();
+    f.append("file", new Blob([PNG], { type: "image/png" }), "p.png");
+    f.append("uploaded_by", A.id);
+    const photo = await A.pb.collection("item_photos").create(f);
+    const it = await add("Soap", { photo: A.pb.files.getURL(photo, photo.file) });
+    await A.pb.collection("items").update(it.id, { checked: true, checked_at: new Date().toISOString() });
+    const [p] = await bought("soap");
+    assert(p.photo.includes(photo.id), "photo remembered");
+    await A.pb.collection("lists").delete(L.id);
+    created.lists = created.lists.filter((id) => id !== L.id);
+    eq((await A.pb.collection("purchases").getOne(p.id)).photo, "", "photo");
+  });
+}
+
+section("Photos: only reviewed ones get in");
+await test("avatars and other sites' links are refused", async () => {
+  const f = new FormData();
+  f.append("avatar", new Blob([PNG], { type: "image/png" }), "a.png");
+  await rejects(A.pb.collection("users").update(A.id, f), [400], "avatar");
+  await rejects(A.pb.collection("items").create({ list_id: list.id, original: "x", photo: "https://example.com/a.jpg", added_by: A.id }), [400], "link");
+  await rejects(A.pb.send("/api/babelcart/photo-link", { method: "POST", body: { url: "https://127.0.0.1/a.jpg" } }), [400], "private address");
+});
 
 section("Deleting");
 await test("non-owner can't delete the list", async () => {

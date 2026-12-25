@@ -6,6 +6,7 @@
 //   BABELCART_MODEL_TRANSLATE  default claude-haiku-5-5  (translate, seed-dictionary)
 //   BABELCART_MODEL_UI         default claude-haiku-5-5  (translate-ui)
 //   BABELCART_MODEL_RECEIPT    default claude-sonnet-5-5 (parse-receipt)
+//   BABELCART_MODEL_PHOTO      default claude-haiku-5-5  (photo review)
 //   BABELCART_DRY_RUN=1        never call Claude; routes answer with the
 //                              request they would have sent (local tests)
 
@@ -13,12 +14,14 @@ const DEFAULT_MODELS = {
   translate: "claude-haiku-5-5",
   ui: "claude-haiku-5-5",
   receipt: "claude-sonnet-5-5",
+  photo: "claude-haiku-5-5",
 }
 
 const ENV_MODELS = {
   translate: "BABELCART_MODEL_TRANSLATE",
   ui: "BABELCART_MODEL_UI",
   receipt: "BABELCART_MODEL_RECEIPT",
+  photo: "BABELCART_MODEL_PHOTO",
 }
 
 // How much the model thinks before answering. Current models think by default
@@ -29,6 +32,7 @@ const ENV_MODELS = {
 const EFFORT = {
   translate: "low",
   ui: "low",
+  photo: "low",
 }
 
 function modelFor(kind) {
@@ -46,7 +50,8 @@ function isDryRun() {
 // outputs): the model can't write text before the JSON or break its shape.
 // If the API refuses it (400 about the format), the call is sent once more
 // without it, as before.
-function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
+// `retries` (optional): how many times a busy answer is tried again.
+function callClaude(tag, kind, maxTokens, content, timeoutSec, schema, retries) {
   const model = modelFor(kind)
   const payload = {
     model: model,
@@ -112,7 +117,7 @@ function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
     } catch (err) {
       netErr = err
     }
-    if (res && res.statusCode === 400 && payload.output_config && /output_config|format|schema|effort/i.test(toString(res.body))) {
+    if (res && res.statusCode === 400 && payload.output_config && /output_config|json_schema|effort/i.test(toString(res.body))) {
       // Drop only the refused part: without `effort` the model would think
       // as much as it likes again. (A model without effort levels refuses that.)
       const why = toString(res.body)
@@ -124,11 +129,13 @@ function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
     }
     const quick = Date.now() - t0 < 15000
     const retryable = quick && (netErr || RETRYABLE.includes(res.statusCode))
-    if (!retryable || attempt >= WAITS.length || Date.now() - started > 25000) break
+    if (!retryable || attempt >= (retries == null ? WAITS.length : retries) || Date.now() - started > 25000) break
     let wait = WAITS[attempt]
     try {
       const ra = Number(res && res.headers && (res.headers["Retry-After"] || res.headers["retry-after"]))
       if (ra > 0 && ra <= 30) wait = ra * 1000
+      // A caller that asks for few retries has somebody waiting.
+      if (retries != null) wait = Math.min(wait, 3000)
     } catch (_) { /* no header */ }
     console.warn(`[babelcart/${tag}] Anthropic ${netErr ? "unreachable" : res.statusCode}, retry ${attempt + 1}/${WAITS.length} in ${wait} ms`)
     sleep(wait)
@@ -140,7 +147,9 @@ function callClaude(tag, kind, maxTokens, content, timeoutSec, schema) {
 
   if (res.statusCode !== 200) {
     console.error(`[babelcart/${tag}] Anthropic API error (${res.statusCode}) model=${model}:`, toString(res.body))
-    throw new ApiError(502, `Anthropic API error (${res.statusCode})`)
+    // "image": the picture itself is the problem (lib/photo_review.js).
+    const about = res.statusCode === 400 && /image/i.test(toString(res.body)) ? " image" : ""
+    throw new ApiError(502, `Anthropic API error (${res.statusCode})${about}`)
   }
 
   const blocks = (res.json && res.json.content) || []

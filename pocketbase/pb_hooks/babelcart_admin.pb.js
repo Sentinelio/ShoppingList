@@ -24,7 +24,13 @@ onRecordCreateRequest((e) => {
       }
       if (listId) {
         const list = e.app.findRecordById("lists", listId)
-        if (list.getStringSlice("active_members").indexOf(e.auth.id) < 0) e.record.set(field, "Admin")
+        if (list.getStringSlice("active_members").indexOf(e.auth.id) < 0) {
+          e.record.set(field, "Admin")
+          // History sentences start with the name of who did it.
+          const name = e.auth.getString("name")
+          const text = e.record.collection().name === "item_history" ? e.record.getString("description") : ""
+          if (name && text.indexOf(name + " ") === 0) e.record.set("description", "Admin" + text.slice(name.length))
+        }
       }
     }
   } catch (err) {

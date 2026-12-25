@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import type { Item } from "../../lib/pocketbase";
 import { getLangFlag } from "../../data/langs";
-import { t, formatQtyUnit } from "../../data/i18n";
+import { t, formatQtyUnit, type TranslationKey } from "../../data/i18n";
 import { matchProductEmoji } from "../../lib/emojiMatcher";
+import { historyText } from "../../lib/historyText";
 import { useItemPrices, useItemComments, useItemHistory } from "../../hooks/useItemData";
 import { addItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
 import { useAuth } from "../../hooks/useAuth";
@@ -15,6 +16,7 @@ import PhotoPicker from "./PhotoPicker";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
 import ItemIcon from "./ItemIcon";
 import ZoomablePhoto from "./ZoomablePhoto";
+import ItemPhoto from "./ItemPhoto";
 import EmojiImage from "../ui/EmojiImage";
 import { IconBack } from "../ui/icons";
 
@@ -67,19 +69,19 @@ const SHOW_STYLE = {
 
 type DetailTab = "show" | "edit" | "price" | "trans" | "stats" | "comm" | "hist" | "del";
 
-const TABS: { key: DetailTab; icon: string }[] = [
-  { key: "show", icon: "📱" },
-  { key: "edit", icon: "✏️" },
-  { key: "price", icon: "💰" },
-  { key: "trans", icon: "🌍" },
-  { key: "stats", icon: "📊" },
-  { key: "comm", icon: "💬" },
-  { key: "hist", icon: "📋" },
+const TABS: { key: DetailTab; icon: string; label: TranslationKey }[] = [
+  { key: "show", icon: "📱", label: "tabShow" },
+  { key: "edit", icon: "✏️", label: "tabEdit" },
+  { key: "price", icon: "💰", label: "tabPrices" },
+  { key: "trans", icon: "🌍", label: "tabLangs" },
+  { key: "stats", icon: "📊", label: "tabStats" },
+  { key: "comm", icon: "💬", label: "tabComments" },
+  { key: "hist", icon: "📋", label: "tabHistory" },
 ];
 
 // ── Side-tab styles (matching the lab phone preview) ─────────────────────
 const tabBarStyle: React.CSSProperties = {
-  width: 46,
+  width: 68,
   background: "var(--color-bg)",
   display: "flex",
   flexDirection: "column",
@@ -92,8 +94,12 @@ const tabBarStyle: React.CSSProperties = {
 };
 
 const tabBtnBase: React.CSSProperties = {
-  width: 40,
-  height: 40,
+  width: 62,
+  minHeight: 48,
+  flexDirection: "column",
+  gap: 1,
+  fontFamily: "inherit",
+  color: "var(--color-text-soft)",
   borderRadius: 10,
   border: "none",
   background: "transparent",
@@ -192,6 +198,11 @@ export default function ItemDetail({
   const userPopularStore = getCountryPopularStore(user?.country);
   const [newPriceCurrency, setNewPriceCurrency] = useState(userCurrency);
 
+  // A price or comment waiting for the second tap on its bin; and whether
+  // the last change here couldn't be saved.
+  const [askDelete, setAskDelete] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
   // Comment input state
   const [newCommentText, setNewCommentText] = useState("");
 
@@ -202,17 +213,9 @@ export default function ItemDetail({
     setNewPriceValue("");
     setNewPriceCurrency(userCurrency);
     setNewCommentText("");
+    setAskDelete(null);
+    setFailed(false);
   }, [item?.id, userCurrency]);
-
-  // Helper to extract readable error message from Supabase/any error
-  const errMsg = (err: unknown): string => {
-    if (err instanceof Error) return err.message;
-    if (typeof err === "object" && err !== null) {
-      const e = err as { message?: string; details?: string; hint?: string; code?: string };
-      return [e.message, e.details, e.hint, e.code].filter(Boolean).join(" | ") || JSON.stringify(err);
-    }
-    return String(err);
-  };
 
   const handleAddPrice = async () => {
     if (readOnly) { onReadOnly?.(); return; }
@@ -233,15 +236,17 @@ export default function ItemDetail({
       setNewPriceStore("");
       setNewPriceValue("");
       setShowAddPriceForm(false);
+      setFailed(false);
     } catch (err) {
       console.error("[addItemPrice] failed:", err);
-      alert("Error al guardar precio: " + errMsg(err));
+      setFailed(true);
     }
   };
 
   const handleDeletePrice = async (priceId: string) => {
     if (readOnly) { onReadOnly?.(); return; }
-    try { await deleteItemPrice(priceId); } catch (err) { console.error("[deleteItemPrice]", err); }
+    setAskDelete(null);
+    try { await deleteItemPrice(priceId); setFailed(false); } catch (err) { console.error("[deleteItemPrice]", err); setFailed(true); }
   };
 
   const handleAddComment = async () => {
@@ -256,15 +261,17 @@ export default function ItemDetail({
         addedByLang: user.lang,
       });
       setNewCommentText("");
+      setFailed(false);
     } catch (err) {
       console.error("[addItemComment] failed:", err);
-      alert("Error al añadir comentario: " + errMsg(err));
+      setFailed(true);
     }
   };
 
   const handleDeleteComment = async (commentId: string) => {
     if (readOnly) { onReadOnly?.(); return; }
-    try { await deleteItemComment(commentId); } catch (err) { console.error("[deleteItemComment]", err); }
+    setAskDelete(null);
+    try { await deleteItemComment(commentId); setFailed(false); } catch (err) { console.error("[deleteItemComment]", err); setFailed(true); }
   };
 
   useEffect(() => {
@@ -305,7 +312,7 @@ export default function ItemDetail({
   const justSaved = savedSnapshot === snapshot;
 
   const handleSave = async () => {
-    if (!dirty || saving) return;
+    if (!dirty || saving || readOnly) return;
     setSaving(true);
     try {
       await saveChanges();
@@ -368,7 +375,7 @@ export default function ItemDetail({
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {item.photo ? (
           <ZoomablePhoto src={item.photo} name={primary} lang={lang} className="max-w-[70%]">
-            <img src={item.photo} style={{ maxWidth: "100%", maxHeight: "30vh", borderRadius: 16, objectFit: "contain" }} alt="" />
+            <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[30vh] rounded-[16px] object-contain" />
           </ZoomablePhoto>
         ) : (
           <span style={{ filter: sv.emojiFilter, opacity: sv.emojiOpacity }}>
@@ -457,7 +464,7 @@ export default function ItemDetail({
       <PhotoPicker photo={item.photo} name={primary} lang={lang} onChange={url => onUpdate(item.id, { photo: url })} />
       <div style={labLabel}>{t(lang, "brand")}</div>
       <input type="text" value={brand} onChange={e => setBrand(e.target.value)}
-        placeholder="Ej: Hacendado, Lidl, Himalaya..."
+        aria-label={t(lang, "brand")} placeholder={t(lang, "brandExample")}
         style={{ ...labInput, marginBottom: 6, fontSize: 13, padding: "10px 14px" }} />
       {item.checked && (
         <>
@@ -468,7 +475,7 @@ export default function ItemDetail({
               const val = e.target.value;
               if (val) onUpdate(item.id, { checked_at: new Date(val).toISOString() } as Parameters<typeof onUpdate>[1]);
             }}
-            style={{ ...labInput, marginBottom: 6, fontSize: 13, padding: "10px 14px", colorScheme: "dark" }} />
+            style={{ ...labInput, marginBottom: 6, fontSize: 13, padding: "10px 14px" }} />
         </>
       )}
     </>
@@ -490,7 +497,7 @@ export default function ItemDetail({
         </div>
       </div>
       <div>
-        <div style={labLabel}>Nota</div>
+        <div style={labLabel}>{t(lang, "note")}</div>
         <input type="text" value={note} onChange={e => setNote(e.target.value)}placeholder={t(lang, "notePlaceholder")}
           style={labInput} />
       </div>
@@ -617,16 +624,28 @@ export default function ItemDetail({
   const delPane = (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: 14, padding: "40px 24px" }}>
       <div style={{ width: 64, height: 64, borderRadius: "50%", background: "color-mix(in srgb, var(--color-danger) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--color-danger) 15%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>🗑</div>
-      <div style={{ fontSize: 17, fontWeight: 800 }}>¿Eliminar {displayName}?</div>
-      <div style={{ fontSize: 12, color: "var(--color-text-soft)", lineHeight: 1.4 }}>Se eliminará de la lista para todos los miembros. Esta acción no se puede deshacer.</div>
+      <div style={{ fontSize: 17, fontWeight: 800 }}>{t(lang, "deleteItemAsk").replace("{name}", displayName)}</div>
+      <div style={{ fontSize: 12, color: "var(--color-text-soft)", lineHeight: 1.4 }}>{t(lang, "deleteItemHint")}</div>
       <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 8 }}>
         <button type="button" onClick={() => setActiveTab("show")}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
         <button type="button" onClick={() => onDelete(item.id) /* the parent leaves the detail itself */}
-          style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-danger)", border: "none", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Eliminar</button>
+          style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-danger)", border: "none", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "deleteThis")}</button>
       </div>
     </div>
   );
+
+  // The bin of a price or comment: the first tap asks, the second deletes.
+  const deleteButton = (id: string, run: (id: string) => void) => {
+    const asking = askDelete === id;
+    return (
+      <button type="button" aria-label={t(lang, asking ? "deleteSure" : "deleteThis")}
+        onClick={() => (asking ? run(id) : setAskDelete(id))} onBlur={() => setAskDelete(a => (a === id ? null : a))}
+        style={{ minWidth: 44, minHeight: 44, margin: "-8px -6px -8px 0", padding: "0 8px", borderRadius: 10, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: asking ? 12 : 15, fontWeight: 700, flexShrink: 0, background: asking ? "var(--color-danger-strong)" : "transparent", color: asking ? "#fff" : "var(--color-text-muted)" }}>
+        {asking ? t(lang, "deleteSure") : "🗑"}
+      </button>
+    );
+  };
 
   // ── PRICE / STATS / COMM / HIST PANES — REAL DATA from Supabase ────
   // Filter to only manual price entries (skip auto-logged purchases from "done")
@@ -636,23 +655,24 @@ export default function ItemDetail({
     id: p.id,
     store: p.store as string,
     price: formatPrice(Number(p.price_value), p.currency),
-    date: relativeTime(p.created_at),
+    date: relativeTime(p.created_at, lang),
     best: p.id === cheapestId,
   }));
   const emptyPriceMessage = (
     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>💰</span>
-      <span>No hay precios todavía.<br/>Añade el primero.</span>
+      <span>{t(lang, "noPrices")}</span>
     </div>
   );
 
   // Add price form (shown when user clicks "+ Añadir precio")
   const addPriceFormBlock = showAddPriceForm ? (
     <div style={{ padding: 10, background: "var(--color-card)", borderRadius: 10, border: "1px solid var(--color-accent)", display: "flex", flexDirection: "column", gap: 6 }}>
-      <input type="text" value={newPriceStore} onChange={e => setNewPriceStore(e.target.value)} placeholder={`Tienda (ej: ${userPopularStore})`} className="input" style={{ fontSize: 12, padding: "8px 10px" }} autoFocus />
+      <input type="text" value={newPriceStore} onChange={e => setNewPriceStore(e.target.value)} placeholder={t(lang, "storeExample").replace("{store}", userPopularStore)} className="input" style={{ fontSize: 12, padding: "8px 10px" }} autoFocus />
       <div style={{ display: "flex", gap: 6 }}>
-        <input type="number" inputMode="decimal" value={newPriceValue} onChange={e => setNewPriceValue(e.target.value)} placeholder="0.99" className="input" style={{ flex: 1, fontSize: 12, padding: "8px 10px", textAlign: "left" }} />
+        <input type="number" inputMode="decimal" value={newPriceValue} onChange={e => setNewPriceValue(e.target.value)} aria-label={t(lang, "priceField")} placeholder="0.99" className="input" style={{ flex: 1, fontSize: 12, padding: "8px 10px", textAlign: "left" }} />
         <select
+          aria-label={t(lang, "currencyField")}
           value={newPriceCurrency}
           onChange={e => setNewPriceCurrency(e.target.value)}
           style={{
@@ -689,7 +709,7 @@ export default function ItemDetail({
   ) : null;
 
   const addPriceButton = !showAddPriceForm ? (
-    <button type="button" onClick={() => setShowAddPriceForm(true)} style={{ marginTop: "auto", width: "100%", padding: "10px 0", borderRadius: 10, background: "transparent", border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>+ Añadir precio</button>
+    <button type="button" onClick={() => setShowAddPriceForm(true)} style={{ marginTop: "auto", width: "100%", padding: "10px 0", borderRadius: 10, background: "transparent", border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>+ {t(lang, "addPrice")}</button>
   ) : null;
 
   const pricePane = (
@@ -697,11 +717,12 @@ export default function ItemDetail({
     <div key="p0" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 4, flex: 1, overflow: "auto" }}>
       <div style={{ textAlign: "center", marginBottom: 8 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={28} /></span> <span style={{ fontSize: 15, fontWeight: 700 }}>{displayName}</span></div>
       {displayPrices.length === 0 ? emptyPriceMessage : displayPrices.map(p => (
-        <div key={p.id} onDoubleClick={() => handleDeletePrice(p.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: p.best ? "color-mix(in srgb, var(--color-success) 4%, transparent)" : "var(--color-card)", borderRadius: 10, border: `1px solid ${p.best ? "color-mix(in srgb, var(--color-success) 15%, transparent)" : "var(--color-border)"}` }}>
+        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: p.best ? "color-mix(in srgb, var(--color-success) 4%, transparent)" : "var(--color-card)", borderRadius: 10, border: `1px solid ${p.best ? "color-mix(in srgb, var(--color-success) 15%, transparent)" : "var(--color-border)"}` }}>
           <span style={{ fontSize: 14 }}>{p.best ? "🏷" : "🏪"}</span>
           <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{p.store}</span>
           <span style={{ fontSize: 14, fontWeight: 800, color: p.best ? "var(--color-success)" : "var(--color-text)" }}>{p.price}</span>
-          <span style={{ fontSize: 9, color: "var(--color-text-muted)" }}>{p.date}</span>
+          <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{p.date}</span>
+          {deleteButton(p.id, handleDeletePrice)}
         </div>
       ))}
       {addPriceFormBlock}
@@ -714,7 +735,7 @@ export default function ItemDetail({
   const emptyStatsMessage = (
     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>📊</span>
-      <span>Sin estadísticas todavía.<br/>Añade precios en la pestaña 💰</span>
+      <span>{t(lang, "noStats")}</span>
     </div>
   );
 
@@ -735,10 +756,10 @@ export default function ItemDetail({
       {stats.totalPurchases === 0 ? emptyStatsMessage : (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
           {[
-            { v: String(stats.totalPurchases), l: "Compras", c: "var(--color-accent)" },
-            { v: stats.frequencyDays !== null ? `~${stats.frequencyDays}d` : "—", l: "Frecuencia", c: "var(--color-success)" },
-            { v: formatPrice(stats.totalSpent, stats.currency), l: "Total gastado", c: "var(--color-shelf)" },
-            { v: formatPrice(stats.averagePrice, stats.currency), l: "Precio medio", c: "var(--color-info)" },
+            { v: String(stats.totalPurchases), l: t(lang, "statPurchases"), c: "var(--color-accent)" },
+            { v: stats.frequencyDays !== null ? `~${stats.frequencyDays}` : "—", l: t(lang, "statEvery"), c: "var(--color-success)" },
+            { v: formatPrice(stats.totalSpent, stats.currency), l: t(lang, "statSpent"), c: "var(--color-shelf)" },
+            { v: formatPrice(stats.averagePrice, stats.currency), l: t(lang, "statAverage"), c: "var(--color-info)" },
           ].map((s, i) => (
             <div key={i} style={{ padding: 14, background: "var(--color-card)", borderRadius: 12, textAlign: "center", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)" }}>
               <div style={{ fontSize: 26, fontWeight: 900, color: s.c }}>{s.v}</div>
@@ -755,16 +776,16 @@ export default function ItemDetail({
   const myUserId = user?.id;
   const displayComments = comments.map(c => ({
     id: c.id,
-    who: c.added_by_name || "Usuario",
+    who: c.added_by_name || t(lang, "someone"),
     flag: c.added_by_lang ? getLangFlag(c.added_by_lang) : "",
     isMe: c.added_by === myUserId,
     text: c.text,
-    t: relativeTime(c.created_at),
+    t: relativeTime(c.created_at, lang),
   }));
   const emptyCommMessage = (
     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>💬</span>
-      <span>Sin comentarios todavía.<br/>Sé el primero en comentar.</span>
+      <span>{t(lang, "noComments")}</span>
     </div>
   );
 
@@ -773,27 +794,28 @@ export default function ItemDetail({
       <input
         className="input"
         placeholder={placeholder}
+        aria-label={placeholder}
         value={newCommentText}
         onChange={e => setNewCommentText(e.target.value)}
         onKeyDown={e => { if (e.key === "Enter") handleAddComment(); }}
         style={{ flex: 1, fontSize: 12, padding: "8px 12px" }}
       />
-      <button type="button" onClick={handleAddComment} disabled={!newCommentText.trim()} style={{ padding: "8px 14px", borderRadius: 10, background: btnBg, border: "none", color: "#fff", fontSize: 14, cursor: "pointer", opacity: newCommentText.trim() ? 1 : 0.5 }}>{btnIcon}</button>
+      <button type="button" aria-label={t(lang, "sendComment")} onClick={handleAddComment} disabled={!newCommentText.trim()} style={{ padding: "8px 14px", borderRadius: 10, background: btnBg, border: "none", color: "#fff", fontSize: 14, cursor: "pointer", opacity: newCommentText.trim() ? 1 : 0.5 }}>{btnIcon}</button>
     </div>
   );
 
   const commPane = (
     // v1: Chat Bubbles
     <div key="c0" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6, flex: 1, overflow: "auto" }}>
-      <div style={{ fontSize: 10, color: "var(--color-text-muted)", textAlign: "center", marginBottom: 4 }}>💬 Conversación sobre {displayName}</div>
+      <div style={{ fontSize: 10, color: "var(--color-text-muted)", textAlign: "center", marginBottom: 4 }}>💬 {t(lang, "commentsAbout").replace("{name}", displayName)}</div>
       {displayComments.length === 0 ? emptyCommMessage : displayComments.map(c => (
-        <div key={c.id} onDoubleClick={() => c.isMe && handleDeleteComment(c.id)} style={{ maxWidth: "85%", alignSelf: c.isMe ? "flex-end" : "flex-start", padding: "8px 12px", borderRadius: c.isMe ? "12px 12px 4px 12px" : "12px 12px 12px 4px", background: c.isMe ? "color-mix(in srgb, var(--color-accent) 8%, transparent)" : "color-mix(in srgb, var(--color-info) 8%, transparent)", border: `1px solid ${c.isMe ? "color-mix(in srgb, var(--color-accent) 12%, transparent)" : "color-mix(in srgb, var(--color-info) 12%, transparent)"}` }}>
+        <div key={c.id} style={{ maxWidth: "85%", alignSelf: c.isMe ? "flex-end" : "flex-start", padding: "8px 12px", borderRadius: c.isMe ? "12px 12px 4px 12px" : "12px 12px 12px 4px", background: c.isMe ? "color-mix(in srgb, var(--color-accent) 8%, transparent)" : "color-mix(in srgb, var(--color-info) 8%, transparent)", border: `1px solid ${c.isMe ? "color-mix(in srgb, var(--color-accent) 12%, transparent)" : "color-mix(in srgb, var(--color-info) 12%, transparent)"}` }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: c.isMe ? "var(--color-accent)" : "var(--color-info)" }}>{c.flag} {c.who}</div>
           <div style={{ fontSize: 12, color: "var(--color-text-soft)", marginTop: 2 }}>{c.text}</div>
-          <div style={{ fontSize: 8, color: "var(--color-text-muted)", textAlign: "right", marginTop: 2 }}>{c.t}</div>
+          <div style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: 2, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>{c.t}{c.isMe && deleteButton(c.id, handleDeleteComment)}</div>
         </div>
       ))}
-      {commInputRow("Escribe un comentario...", "linear-gradient(135deg,color-mix(in srgb, var(--color-accent) 85%, #fff),color-mix(in srgb, var(--color-accent) 85%, #000))", "→")}
+      {commInputRow(t(lang, "writeComment"), "linear-gradient(135deg,color-mix(in srgb, var(--color-accent) 85%, #fff),color-mix(in srgb, var(--color-accent) 85%, #000))", "→")}
     </div>
   );
 
@@ -805,7 +827,7 @@ export default function ItemDetail({
     if (type === "qty_changed" || type === "unit_changed") return "var(--color-info)";
     if (type === "important") return "var(--color-danger)";
     if (type === "note_changed") return "#c76dff";
-    if (type === "checked") return "var(--color-success)";
+    if (type === "purchased") return "var(--color-success)";
     if (type === "translated") return "#34d6c0";
     if (type === "price_added") return "var(--color-shelf)";
     if (type === "comment") return "var(--color-accent)";
@@ -813,15 +835,15 @@ export default function ItemDetail({
   };
   const displayHistory = history.map(h => ({
     id: h.id,
-    t: relativeTime(h.created_at),
+    t: relativeTime(h.created_at, lang),
     icon: h.icon || "📝",
-    text: h.description,
+    text: historyText(h, lang),
     color: eventColor(h.event_type),
   }));
   const emptyHistMessage = (
     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>📋</span>
-      <span>Sin historial todavía.<br/>Las acciones se registrarán aquí.</span>
+      <span>{t(lang, "noHistory")}</span>
     </div>
   );
 
@@ -871,6 +893,12 @@ export default function ItemDetail({
         <h1 className="flex-1 min-w-0 truncate text-[18px] font-bold text-text">{listName ?? primary}</h1>
       </header>
 
+      {readOnly && (
+        <div className="shrink-0 mx-3 my-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-center"
+          style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
+          🛡️ {t(lang, "adminReadOnlyBanner")}
+        </div>
+      )}
       <div className="flex-1 min-h-0 flex">
         {/* Side tab bar */}
         <div style={tabBarStyle}>
@@ -878,14 +906,17 @@ export default function ItemDetail({
             <button
               key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key)}
+              aria-label={t(lang, tab.label)}
+              aria-current={activeTab === tab.key ? "page" : undefined}
+              onClick={() => { setActiveTab(tab.key); setAskDelete(null); setFailed(false); }}
               style={{
                 ...tabBtnBase,
                 background: activeTab === tab.key ? "var(--color-card)" : "transparent",
                 border: activeTab === tab.key ? "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)" : "none",
               }}
             >
-              {tab.icon}
+              <span aria-hidden="true">{tab.icon}</span>
+              <span style={{ fontSize: 10, fontWeight: 600, lineHeight: 1.1 }}>{t(lang, tab.label)}</span>
               {activeTab === tab.key && (
                 <span style={{ position: "absolute", right: -2, top: "50%", transform: "translateY(-50%)", width: 3, height: 12, background: "var(--color-accent)", borderRadius: 2 }} />
               )}
@@ -894,6 +925,8 @@ export default function ItemDetail({
           <div style={{ flex: 1 }} />
           <button
             type="button"
+            aria-label={t(lang, "tabDelete")}
+            aria-current={activeTab === "del" ? "page" : undefined}
             onClick={() => setActiveTab("del")}
             style={{
               ...tabBtnBase,
@@ -902,12 +935,18 @@ export default function ItemDetail({
               border: activeTab === "del" ? "1px solid color-mix(in srgb, var(--color-danger) 20%, transparent)" : "none",
             }}
           >
-            🗑
+            <span aria-hidden="true">🗑</span>
+            <span style={{ fontSize: 10, fontWeight: 600, lineHeight: 1.1 }}>{t(lang, "tabDelete")}</span>
           </button>
         </div>
 
         {/* Content area */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
+          {failed && (
+            <div role="alert" className="shrink-0 m-3 px-3 py-2 rounded-lg text-[13px] font-semibold" style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
+              {t(lang, "saveFailed")}
+            </div>
+          )}
           {/* Scrollable pane */}
           <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
             {paneContent[activeTab]}

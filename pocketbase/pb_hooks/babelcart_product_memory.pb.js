@@ -45,26 +45,50 @@ onRecordCreate((e) => {
   e.next()
 }, "items")
 
-// The product's name changed (renamed, or its English translation arrived
-// after a comment was written: "mleko" → "milk"): its memory and purchases
-// follow it. If another item in the list still has the old name, only this
-// item's own rows move. Plain SQL, so the guard below doesn't undo it.
+// The product's name changed. Two cases:
+// · Its English translation arrived late ("mleko" → "milk", same original):
+//   the same product, so all its memory and purchases follow it — unless
+//   another item in the list still has the old key.
+// · The user renamed it ("Milk" → "Rice"): it's another product now. Only
+//   this item's own rows move, and only those since it was last bought as
+//   Milk; if it's ticked now, that purchase becomes one of the new product
+//   (name, photo, brand). Everything else the list remembers about Milk stays.
+// Plain SQL, so the guard below doesn't undo it.
 onRecordUpdate((e) => {
   const { productKey } = require(`${__hooks}/lib/purchases.js`)
-  const oldKey = productKey(e.record.original()).key
+  const before = e.record.original()
+  const oldKey = productKey(before).key
+  const renamed = before.getString("original").trim().toLowerCase() !== e.record.getString("original").trim().toLowerCase()
   e.next()
   try {
     const newKey = productKey(e.record).key
     const listId = e.record.getString("list_id")
     if (oldKey && newKey && oldKey !== newKey && listId) {
-      const others = e.app.findRecordsByFilter("items", "list_id = {:list} && id != {:id}", "", 0, 0, { list: listId, id: e.record.id })
-      const shared = others.some((it) => productKey(it).key === oldKey)
-      const where = shared
-        ? "item_id = {:item}"
+      const others = renamed ? [] : e.app.findRecordsByFilter("items", "list_id = {:list} && id != {:id}", "", 0, 0, { list: listId, id: e.record.id })
+      // This tick's purchase (if any) and the one before it.
+      const bought = renamed ? e.app.findRecordsByFilter("purchases", "item_id = {:item}", "-bought_at", 2, 0, { item: e.record.id }) : []
+      const current = bought.length && e.record.getBool("checked") ? bought[0] : null
+      const earlier = current ? bought[1] : bought[0]
+      const ownRowsOnly = renamed || others.some((it) => productKey(it).key === oldKey)
+      const where = ownRowsOnly
+        ? "item_id = {:item}" + (earlier ? " AND created_at > {:since}" : "")
         : "(list_id = {:list} AND product_key = {:old}) OR item_id = {:item}"
-      for (const table of ["item_comments", "item_history", "item_prices", "purchases"]) {
+      for (const table of ["item_comments", "item_history", "item_prices"].concat(renamed ? [] : ["purchases"])) {
         e.app.db().newQuery(`UPDATE ${table} SET product_key = {:new} WHERE ${where}`)
-          .bind({ new: newKey, old: oldKey, list: listId, item: e.record.id })
+          .bind({ new: newKey, old: oldKey, list: listId, item: e.record.id, since: earlier ? earlier.getString("created_at") : "" })
+          .execute()
+      }
+      if (current) {
+        e.app.db().newQuery("UPDATE purchases SET product_key = {:new}, original = {:original}, translations = {:tr}, category = {:category}, photo = {:photo}, brand = {:brand} WHERE id = {:id}")
+          .bind({
+            new: newKey,
+            original: e.record.getString("original"),
+            tr: JSON.stringify(productKey(e.record).tr),
+            category: e.record.getString("category") || "other",
+            photo: e.record.getString("photo"),
+            brand: e.record.getString("brand"),
+            id: current.id,
+          })
           .execute()
       }
     }

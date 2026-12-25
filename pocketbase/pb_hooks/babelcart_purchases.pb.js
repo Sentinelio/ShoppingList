@@ -15,10 +15,12 @@ onRecordUpdateRequest((e) => {
   e.next()
 
   const nowChecked = e.record.getBool("checked")
-  if (nowChecked === wasChecked) return
-  const { logPurchase, undoPurchase } = require(`${__hooks}/lib/purchases.js`)
+  const remembered = ["photo", "brand"].some((f) => e.record.getString(f) !== before.getString(f))
+  if (nowChecked === wasChecked && !(nowChecked && remembered)) return
+  const { logPurchase, refreshPurchase, undoPurchase } = require(`${__hooks}/lib/purchases.js`)
   try {
-    if (nowChecked) logPurchase(e.app, e.record, e.auth ? e.auth.id : "")
+    if (nowChecked && wasChecked) refreshPurchase(e.app, e.record)
+    else if (nowChecked) logPurchase(e.app, e.record, e.auth ? e.auth.id : "")
     else undoPurchase(e.app, e.record.id)
   } catch (err) {
     console.error(`[babelcart/purchases] could not log item ${e.record.id}:`, err)
@@ -41,6 +43,17 @@ onRecordAfterCreateSuccess((e) => {
   }
   e.next()
 }, "item_prices")
+
+// A deleted list leaves its purchases in their buyers' statistics, but not
+// the photos: nobody can see them there and they'd never be cleaned up.
+onRecordDelete((e) => {
+  try {
+    e.app.db().newQuery("UPDATE purchases SET photo = '' WHERE list_id = {:list}").bind({ list: e.record.id }).execute()
+  } catch (err) {
+    console.error("[babelcart/purchases] could not drop the photos of list " + e.record.id + ":", err)
+  }
+  e.next()
+}, "lists")
 
 cronAdd("babelcart_clear_bought", "15 * * * *", () => {
   const { clearBought } = require(`${__hooks}/lib/purchases.js`)

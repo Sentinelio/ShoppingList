@@ -8,6 +8,7 @@ import ListDetailPage from './pages/ListDetailPage'
 import ErrorBoundary from './components/ui/ErrorBoundary'
 import { getConfigVersion, subscribeConfigVersion } from './lib/liveConfig'
 import { go, useRoute } from './lib/router'
+import { readJoinHash } from './lib/joinLink'
 
 // AdminPage is only used via #admin hash and imports the whole admin surface
 // area (changelog, stats, seed categories). Lazy-load it so the main bundle
@@ -76,7 +77,10 @@ function App() {
   }
 
   if (!user) {
-    return <SetupWizard onComplete={() => go({ page: 'lists', view: 'home' }, { replace: true })} />
+    return <SetupWizard onComplete={() => {
+      // Arrived with an invite link: leave it in the address, "My lists" opens it.
+      if (!readJoinHash()) go({ page: 'lists', view: 'home' }, { replace: true })
+    }} />
   }
 
   // Remount the page when the admin config changes, so everything that reads

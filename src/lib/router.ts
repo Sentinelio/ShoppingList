@@ -25,9 +25,14 @@ export type AppRoute =
   | { page: "list"; listId: string; tab: ListTab; itemId?: string }
   | { page: "admin" };
 
+// A cut or mistyped link ("%E0%A4%A") must not stop the app from opening.
+function decode(part: string): string {
+  try { return decodeURIComponent(part); } catch { return part; }
+}
+
 export function parseHash(hash: string): AppRoute {
   if (hash.startsWith("#admin")) return { page: "admin" };
-  const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decode);
   if (parts[0] === "list" && parts[1]) {
     if (parts[2] === "item" && parts[3]) return { page: "list", listId: parts[1], tab: "list", itemId: parts[3] };
     const tab: ListTab = parts[2] === "store" || parts[2] === "members" ? parts[2] : "list";
@@ -69,6 +74,16 @@ if (typeof window !== "undefined") {
 function whenSettled(fn: () => void) {
   if (pendingBacks === 0) fn();
   else afterBacks.push(fn);
+}
+
+/** Loads the app again from the start. Needed when the account changes: the
+ *  server refuses the open realtime connection for another person, so the
+ *  new one would get no live updates. */
+export function restartApp(route?: AppRoute) {
+  whenSettled(() => {
+    if (route) history.replaceState(history.state, "", routeToHash(route));
+    window.location.reload();
+  });
 }
 
 function programmaticBack() {

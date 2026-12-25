@@ -6,7 +6,7 @@ import { t } from "../../data/i18n";
 import { getEnabledLangs } from "../../lib/langConfig";
 import { preloadDictionary, suggest, type DictSuggestion } from "../../lib/dictSuggest";
 import { exactSuggestion, otherNames, shownName } from "../../lib/suggestRank";
-import { uploadItemPhoto } from "../../lib/photoUpload";
+import { uploadItemPhoto, photoThumb, photoErrorText } from "../../lib/photoUpload";
 import { primaryName, secondaryName } from "../../lib/names";
 import { useKeyboardInset } from "../../hooks/useKeyboardInset";
 import { useBackToClose } from "../../lib/router";
@@ -80,6 +80,7 @@ export default function AddItemSheet({
   const [showExtra, setShowExtra] = useState(false);
   const [qtyMenu, setQtyMenu] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const suggestionReqId = useRef(0);
@@ -208,6 +209,10 @@ export default function AddItemSheet({
       clearOptions();
       setQty(created.qty || "");
       setUnit(created.unit || "");
+      // The server may bring back the brand of the last time: show it, or the
+      // effect above would take the empty field for an edit and erase it.
+      setBrand(created.brand || "");
+      setNote(created.note || "");
       setLast(created);
       inputRef.current?.blur();
       onItemAdded(created);
@@ -234,11 +239,12 @@ export default function AddItemSheet({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setPhotoError("");
     try {
       const url = await uploadItemPhoto(file);
       if (url) await patchLast({ photo: url });
     } catch (err) {
-      console.error("[photo upload]", err);
+      setPhotoError(photoErrorText(err, lang));
     }
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -398,6 +404,12 @@ export default function AddItemSheet({
           </div>
         )}
 
+        {photoError && (
+          <div role="alert" className="px-3 py-2 rounded-xl text-[13px] font-semibold shrink-0" style={{ background: "color-mix(in srgb, var(--color-danger) 10%, transparent)", color: "var(--color-important)" }}>
+            {photoError}
+          </div>
+        )}
+
         {/* Just added: what it is, Undo, and its options. */}
         {last && lastNamed && !typing && (
           <>
@@ -492,7 +504,7 @@ export default function AddItemSheet({
                 aria-label={t(lang, "addPhoto")}
                 className="w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40 shrink-0 overflow-hidden"
                 style={toggleStyle(!!last.photo, "var(--color-accent-ink)")}>
-                {last.photo ? <img src={last.photo} alt="" className="w-full h-full object-cover" /> : uploading ? "…" : <IconCamera size={20} />}
+                {last.photo ? <img key={last.photo} src={photoThumb(last.photo)} onError={e => { e.currentTarget.style.visibility = "hidden"; }} alt="" className="w-full h-full object-cover" /> : uploading ? "…" : <IconCamera size={20} />}
               </button>
               <span className="flex-1" />
               <button type="button" onClick={close} aria-label={t(lang, "close")}

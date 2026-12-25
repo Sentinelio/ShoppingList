@@ -1,9 +1,11 @@
 import { useState, useMemo } from "react";
-import { useAuth } from "../../hooks/useAuth";
+import { useAuth, NoStorageError } from "../../hooks/useAuth";
 import { t, type Lang, strings } from "../../data/i18n";
 import { LANGS } from "../../data/langs";
 import { getCountries } from "../../data/countries";
-import { isNetworkError } from "../../lib/netError";
+import { isNetworkError, isRejectedCredentials } from "../../lib/netError";
+import { savedAccounts, type SavedAccount } from "../../lib/savedAccounts";
+import { readJoinHash } from "../../lib/joinLink";
 
 interface SetupWizardProps {
   onComplete: () => void;
@@ -33,14 +35,17 @@ function Chevron() {
 }
 
 export default function SetupWizard({ onComplete }: SetupWizardProps) {
-  const { createUser } = useAuth();
+  const { createUser, returnToAccount } = useAuth();
+  const [accounts] = useState(savedAccounts);
+  const [invited] = useState(() => !!readJoinHash());
+  const [returnError, setReturnError] = useState<"errNetwork" | "errSession" | "accountGone" | null>(null);
   const [defaults] = useState(detectDefaults);
 
   const [name, setName] = useState("");
   const [lang, setLang] = useState(defaults.lang);
   const [country, setCountry] = useState(defaults.country);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<"network" | "other" | null>(null);
+  const [error, setError] = useState<"network" | "storage" | "other" | null>(null);
 
   // The form switches language live as soon as the user picks theirs
   const ui: Lang = useMemo(() => {
@@ -59,7 +64,21 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
       onComplete();
     } catch (err) {
       console.error("[setup] could not create the profile", err);
-      setError(isNetworkError(err) ? "network" : "other");
+      setError(err instanceof NoStorageError ? "storage" : isNetworkError(err) ? "network" : "other");
+      setSubmitting(false);
+    }
+  };
+
+  const handleReturn = async (account: SavedAccount) => {
+    if (submitting) return;
+    setSubmitting(true);
+    setReturnError(null);
+    try {
+      await returnToAccount(account);
+      onComplete();
+    } catch (err) {
+      console.error("[setup] could not return to the account", err);
+      setReturnError(isNetworkError(err) ? "errNetwork" : isRejectedCredentials(err) ? "accountGone" : "errSession");
       setSubmitting(false);
     }
   };
@@ -77,7 +96,29 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
           <span style={{ fontSize: "56px", lineHeight: 1 }}>🌍🛒</span>
           <h1 className="text-4xl font-bold text-text">BabelCart</h1>
           <p className="text-lg text-text-soft">{t(ui, "setupWelcomeText")}</p>
+          {invited && (
+            <p className="w-full rounded-xl px-4 py-3 text-base font-semibold"
+              style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
+              {t(ui, "setupInvited")}
+            </p>
+          )}
         </div>
+
+        {accounts.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {accounts.map((a) => (
+              <button key={a.email} type="button" disabled={submitting} onClick={() => void handleReturn(a)}
+                className="w-full min-h-14 px-4 py-3 rounded-xl text-lg font-semibold cursor-pointer disabled:opacity-50"
+                style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
+                {a.name ? t(ui, "continueAs").replace("{name}", a.name) : t(ui, "continuePrevious")}
+              </button>
+            ))}
+            {returnError && (
+              <p role="alert" className="text-sm leading-snug px-1" style={{ color: "var(--color-danger-ink)" }}>{t(ui, returnError)}</p>
+            )}
+            <p className="text-center text-base text-text-soft pt-2">{t(ui, "orNewAccount")}</p>
+          </div>
+        )}
 
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-2">
@@ -89,7 +130,7 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              autoFocus
+              autoFocus={accounts.length === 0}
               autoComplete="given-name"
               maxLength={60}
               className={inputClass}
@@ -154,7 +195,7 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
         </button>
         {error && (
           <p role="alert" className="-mt-4 text-sm leading-snug px-1" style={{ color: "#ff9d9d" }}>
-            {t(ui, error === "network" ? "errNetwork" : "errCreateProfile")}
+            {t(ui, error === "network" ? "errNetwork" : error === "storage" ? "errNoStorage" : "errCreateProfile")}
           </p>
         )}
       </form>

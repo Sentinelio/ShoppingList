@@ -316,6 +316,8 @@ export interface Receipt {
   receipt_date: string | null;
   currency: string;
   total: number | null;
+  /** File name, only on the raw row (as created). */
+  photo?: string;
   // Derived from the `photo` file field (see fromPb)
   photo_url: string | null;
   raw_json: unknown;
@@ -367,4 +369,10 @@ export interface ParsedReceipt {
   currency: string;
   total: number | null;
   lines: ParsedReceiptLine[];
+}
+
+/** The server says it no longer exists. Without a valid session everything is
+ *  a 404 (the rules hide it): that says nothing. */
+export function isGone(err: unknown): boolean {
+  return (err as { status?: number } | null)?.status === 404 && pb.authStore.isValid;
 }

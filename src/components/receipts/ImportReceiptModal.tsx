@@ -119,7 +119,8 @@ export default function ImportReceiptModal({
         setStage("error");
       } else {
         setStage("done");
-        setTimeout(onClose, 900);
+        // Without its photo it stays open, so the message can be read.
+        if (!photoFile || result.receipt?.photo) setTimeout(onClose, 900);
       }
     } catch (err) {
       console.error("[apply receipt]", err);
@@ -154,7 +155,7 @@ export default function ImportReceiptModal({
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
             📸 {t(userLang, "importReceipt")}
           </h3>
-          <button onClick={onClose} style={closeBtn}>✕</button>
+          <button onClick={onClose} style={closeBtn} aria-label={t(userLang, "close")}>✕</button>
         </div>
 
         {stage === "pick" && (
@@ -176,7 +177,7 @@ export default function ImportReceiptModal({
         {(stage === "uploading" || stage === "analyzing" || stage === "applying") && (
           <div style={{ padding: "24px 0", textAlign: "center" }}>
             <div style={{ fontSize: 32, marginBottom: 8 }}>⏳</div>
-            <div style={{ fontSize: 14, color: "rgba(255,255,255,0.75)" }}>
+            <div style={{ fontSize: 14, color: "color-mix(in srgb, var(--color-text) 75%, transparent)" }}>
               {stage === "uploading" && t(userLang, "receiptUploading")}
               {stage === "analyzing" && t(userLang, "receiptAnalyzing")}
               {stage === "applying" && (
@@ -190,12 +191,12 @@ export default function ImportReceiptModal({
 
         {stage === "error" && (
           <div style={{ padding: "16px 0", display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ color: "#ff6b6b", fontSize: 13, wordBreak: "break-word" }}>❌ {errorMsg}</div>
+            <div style={{ color: "var(--color-danger-ink)", fontSize: 13, wordBreak: "break-word" }}>❌ {errorMsg}</div>
             {lastResult && (
               <div style={{
                 padding: 8, borderRadius: 6,
-                background: "rgba(255,255,255,0.04)",
-                fontSize: 12, color: "rgba(255,255,255,0.75)",
+                background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                fontSize: 12, color: "color-mix(in srgb, var(--color-text) 75%, transparent)",
                 maxHeight: 180, overflowY: "auto",
               }}>
                 <div style={{ marginBottom: 4, fontWeight: 600 }}>
@@ -205,7 +206,7 @@ export default function ImportReceiptModal({
                   <div key={o.index} style={{ opacity: o.error ? 0.6 : 1 }}>
                     {o.error ? "❌" : o.createdNew ? "🆕" : "↔"}{" "}
                     {o.line.expanded_name || o.line.raw_name}
-                    {o.error && <span style={{ color: "#ff6b6b" }}> · {o.error}</span>}
+                    {o.error && <span style={{ color: "var(--color-danger-ink)" }}> · {o.error}</span>}
                   </div>
                 ))}
               </div>
@@ -229,9 +230,15 @@ export default function ImportReceiptModal({
         {stage === "done" && (
           <div style={{ padding: "24px 0", textAlign: "center" }}>
             <div style={{ fontSize: 32 }}>✅</div>
-            <div style={{ fontSize: 14, color: "rgba(255,255,255,0.85)", marginTop: 6 }}>
+            <div style={{ fontSize: 14, color: "color-mix(in srgb, var(--color-text) 85%, transparent)", marginTop: 6 }}>
               {includedCount} {t(userLang, "receiptItemsFound")}
             </div>
+            {photoFile && lastResult?.receipt && !lastResult.receipt.photo && (
+              <>
+                <div role="alert" style={{ fontSize: 14, marginTop: 12, color: "var(--color-accent-ink)" }}>⚠️ {t(userLang, "receiptPhotoLost")}</div>
+                <button type="button" onClick={onClose} style={{ ...primaryBtn, marginTop: 16 }}>{t(userLang, "close")}</button>
+              </>
+            )}
           </div>
         )}
 
@@ -256,13 +263,14 @@ export default function ImportReceiptModal({
               </div>
             </div>
 
-            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>
+            <div style={{ fontSize: 12, color: "color-mix(in srgb, var(--color-text) 70%, transparent)" }}>
               {includedCount} / {reviewed.length} {t(userLang, "receiptItemsFound")}
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {reviewed.map((r, idx) => (
                 <LineRow
+                  userLang={userLang}
                   key={idx}
                   line={r}
                   items={items}
@@ -287,11 +295,12 @@ export default function ImportReceiptModal({
 }
 
 function LineRow({
-  line, items, currency, onChange,
+  line, items, currency, userLang, onChange,
 }: {
   line: ReviewedLine;
   items: Item[];
   currency: string;
+  userLang: string;
   onChange: (p: Partial<ReviewedLine>) => void;
 }) {
   const matched = line.matched_item_id
@@ -302,10 +311,10 @@ function LineRow({
   return (
     <div
       style={{
-        border: "1px solid rgba(255,255,255,0.1)",
+        border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)",
         borderRadius: 8,
         padding: 8,
-        background: confLow ? "rgba(255,193,7,0.08)" : "rgba(255,255,255,0.03)",
+        background: confLow ? "rgba(255,193,7,0.08)" : "color-mix(in srgb, var(--color-text) 3%, transparent)",
         opacity: line.include ? 1 : 0.45,
       }}
     >
@@ -328,12 +337,12 @@ function LineRow({
             type="text"
             value={line.brand ?? ""}
             onChange={(e) => onChange({ brand: e.target.value || null })}
-            placeholder="Marca / brand"
+            placeholder={t(userLang, "brand")}
             style={{ ...nameInput, marginTop: 4, fontSize: 12 }}
           />
-          <div style={{ display: "flex", gap: 6, fontSize: 11, color: "rgba(255,255,255,0.5)", marginTop: 2 }}>
+          <div style={{ display: "flex", gap: 6, fontSize: 11, color: "color-mix(in srgb, var(--color-text) 70%, transparent)", marginTop: 2 }}>
             <span>{line.raw_name}</span>
-            {confLow && <span style={{ color: "#ffc107" }}>· ⚠️ low</span>}
+            {confLow && <span style={{ color: "var(--color-accent-ink)" }}>· ⚠️ {t(userLang, "lowConfidence")}</span>}
           </div>
 
           <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -369,10 +378,10 @@ function LineRow({
                 style={{ ...smallInput, width: 76 }}
                 placeholder="total"
               />
-              <span style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{currency}</span>
+              <span style={{ fontSize: 11, color: "color-mix(in srgb, var(--color-text) 70%, transparent)" }}>{currency}</span>
             </div>
             {line.discount > 0 && (
-              <span style={{ fontSize: 11, color: "#4caf50" }}>−{formatPrice(line.discount, currency)}</span>
+              <span style={{ fontSize: 11, color: "var(--color-success)" }}>−{formatPrice(line.discount, currency)}</span>
             )}
           </div>
 
@@ -384,13 +393,13 @@ function LineRow({
             >
               <option value="" style={optionStyle}>+ new item</option>
               {items.map((i) => (
-                <option key={i.id} value={i.id} style={optionStyle}>{i.original}</option>
+                <option key={i.id} value={i.id} style={optionStyle}>{i.translations?.[userLang] || i.original}</option>
               ))}
             </select>
           </div>
           {matched && (
-            <div style={{ fontSize: 11, color: "#4caf50", marginTop: 4 }}>
-              ↔ {matched.original}
+            <div style={{ fontSize: 11, color: "var(--color-success)", marginTop: 4 }}>
+              ↔ {matched.translations?.[userLang] || matched.original}
             </div>
           )}
         </div>
@@ -411,8 +420,8 @@ const primaryBtn: React.CSSProperties = {
   cursor: "pointer",
 };
 const closeBtn: React.CSSProperties = {
-  width: 28, height: 28, borderRadius: 6,
-  background: "rgba(255,255,255,0.08)", color: "#fff",
+  width: 44, height: 44, borderRadius: 6,
+  background: "color-mix(in srgb, var(--color-text) 8%, transparent)", color: "var(--color-text)",
   border: "none", cursor: "pointer", fontSize: 14,
 };
 const headerGrid: React.CSSProperties = {
@@ -420,46 +429,46 @@ const headerGrid: React.CSSProperties = {
   gridTemplateColumns: "1fr 1fr 1fr",
   gap: 8,
   padding: "10px 12px",
-  background: "rgba(255,255,255,0.04)",
+  background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
   borderRadius: 8,
 };
 const label: React.CSSProperties = {
-  display: "block", fontSize: 10, color: "rgba(255,255,255,0.5)",
+  display: "block", fontSize: 10, color: "color-mix(in srgb, var(--color-text) 70%, transparent)",
   textTransform: "uppercase", letterSpacing: 0.5,
 };
 const headerValue: React.CSSProperties = {
-  fontSize: 13, fontWeight: 600, color: "#fff", marginTop: 2,
+  fontSize: 13, fontWeight: 600, color: "var(--color-text)", marginTop: 2,
 };
 const nameInput: React.CSSProperties = {
   width: "100%",
   padding: "4px 6px",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.1)",
+  background: "color-mix(in srgb, var(--color-text) 6%, transparent)",
+  border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)",
   borderRadius: 6,
-  color: "#fff",
+  color: "var(--color-text)",
   fontSize: 13,
 };
 const select: React.CSSProperties = {
   padding: "4px 6px",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.1)",
+  background: "color-mix(in srgb, var(--color-text) 6%, transparent)",
+  border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)",
   borderRadius: 6,
-  color: "#fff",
+  color: "var(--color-text)",
   fontSize: 12,
   minWidth: 120,
 };
 const smallInput: React.CSSProperties = {
   padding: "4px 6px",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.1)",
+  background: "color-mix(in srgb, var(--color-text) 6%, transparent)",
+  border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)",
   borderRadius: 6,
-  color: "#fff",
+  color: "var(--color-text)",
   fontSize: 12,
 };
 // Native <option> elements ignore the parent select's color/background in
 // most browsers when the dropdown expands; setting them explicitly fixes
 // white-on-white invisible text on dark themes.
 const optionStyle: React.CSSProperties = {
-  background: "#151922",
-  color: "#fff",
+  background: "var(--color-bg)",
+  color: "var(--color-text)",
 };

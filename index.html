@@ -26,7 +26,8 @@
     <script type="module" src="/src/main.tsx"></script>
     <script>
       window.onerror = function(msg, src, line, col, err) {
-        document.getElementById('fallback').innerHTML =
+        var box = document.getElementById('fallback'); // gone once the app is drawn
+        if (box) box.innerHTML =
           '<div style="font-size:48px">🛒🌍</div>' +
           '<div style="font-size:20px;font-weight:600;color:#ff5c5c">Error</div>' +
           '<div style="font-size:12px;color:#8b92a8;word-break:break-all;max-width:90vw">' + msg + '</div>';

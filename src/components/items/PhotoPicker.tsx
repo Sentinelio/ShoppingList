@@ -1,7 +1,8 @@
 import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { t } from "../../data/i18n";
-import { uploadItemPhoto } from "../../lib/photoUpload";
+import { uploadItemPhoto, uploadPhotoLink, photoErrorText } from "../../lib/photoUpload";
 import ZoomablePhoto from "./ZoomablePhoto";
+import ItemPhoto from "./ItemPhoto";
 
 interface Props {
   photo: string | null | undefined;
@@ -17,7 +18,7 @@ const isUrl = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 // Three ways to give a product its photo: a file (or the camera), a link, or
 // whatever is on the clipboard ("Copy image" in Google Images, or a copied
-// link). Files and pasted images are uploaded; links are kept as they are.
+// link). All of them end up uploaded: a link's picture is fetched first.
 export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"none" | "url" | "paste">("none");
@@ -33,17 +34,19 @@ export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
       const u = await uploadItemPhoto(file);
       if (u) { onChange(u); setMode("none"); }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
+      setMessage(photoErrorText(err, lang));
     }
     setBusy(false);
   };
 
   const applyUrl = (u: string) => {
     if (!isUrl(u)) return false;
-    onChange(u.trim());
-    setUrl("");
-    setMode("none");
+    setBusy(true);
     setMessage("");
+    uploadPhotoLink(u.trim())
+      .then(own => { if (own) onChange(own); setUrl(""); setMode("none"); })
+      .catch(err => setMessage(photoErrorText(err, lang)))
+      .finally(() => setBusy(false));
     return true;
   };
 
@@ -125,19 +128,20 @@ export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
           <input autoFocus type="url" inputMode="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…"
             onKeyDown={e => { if (e.key === "Enter") applyUrl(url); if (e.key === "Escape") setMode("none"); }}
             onPaste={onPasteEvent} className={field} />
-          <button type="button" onClick={() => applyUrl(url)} disabled={!isUrl(url)}
+          <button type="button" onClick={() => applyUrl(url)} disabled={busy || !isUrl(url)}
             className="h-10 px-4 rounded-[10px] text-[13px] font-bold text-white cursor-pointer disabled:opacity-40" style={{ background: "var(--color-accent)" }}>OK</button>
         </div>
       )}
       {mode === "paste" && (
         <input autoFocus type="text" onPaste={onPasteEvent} placeholder={t(lang, "photoPasteHere")} className={`${field} w-full mt-2`} />
       )}
-      {message && <div className="mt-1.5 text-[12px] text-text-soft">{message}</div>}
+      {message && <div role="alert" className="mt-1.5 text-[13px] font-semibold" style={{ color: "var(--color-important)" }}>{message}</div>}
+      <div className="mt-1.5 text-[12px] text-text-soft">{t(lang, "photoRules")}</div>
 
       {photo && (
         <div className="relative mt-2">
           <ZoomablePhoto src={photo} name={name} lang={lang} className="block w-full">
-            <img src={photo} alt="" className="w-full max-h-[180px] object-contain rounded-[10px] bg-bg" />
+            <ItemPhoto key={photo} src={photo} lang={lang} className="w-full max-h-[180px] object-contain rounded-[10px] bg-bg" />
           </ZoomablePhoto>
           <button type="button" onClick={() => onChange(null)} aria-label={t(lang, "photoRemove")}
             className="absolute top-1.5 right-1.5 w-9 h-9 rounded-full flex items-center justify-center text-white text-[16px] cursor-pointer"

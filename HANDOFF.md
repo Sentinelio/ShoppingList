@@ -3,14 +3,31 @@
 Updated 2026-12-25. Branch `claude/polyglot-shopping-cart-doquB` (also the main branch).
 Deadline for the mobile redesign: 2026-11-08.
 
+**Todo lo pendiente está en `MEJORAS.md`** (raíz del proyecto, no versionado; copia nocturna en J:). Léelo al empezar y
+actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son antiguas.
+
 ## Auditoría 2026-12-25
 Listado completo, con fichero y línea: `Pruebas\audit3\INFORME.md` (no versionado: este repo es público, no copiar
 aquí los detalles de seguridad). Orden acordado pendiente de Manu.
 - 2026-12-25, corregido, probado y publicado (servidor + app; copia Copias\pb_data-20261225-170534): limpieza de fotos (`pb_hooks/lib/photos.js`),
   `/translate` cortado (`lib/claude.js`, `src/lib/translate.ts`), foto en grande al tocarla (`ZoomablePhoto.tsx`) y copia
   previa automática en `deploy-server.ps1`. Pruebas: `Pruebas\audit3\fix-test.mjs`, test:pb 93/93, tsc, eslint.
+- PUBLICADO 2026-12-25 (copia previa `Copias\pb_data-20261225-204401`, recuentos iguales): revisión de fotos + arreglos de la auditoría 1
+  (`Pruebas\audit4\INFORME.md`) + cuentas recuperables (`src/lib/savedAccounts.ts`) + invitaciones + aviso y vuelta atrás
+  cuando un cambio no se guarda + migraciones 1792540014, 15 y 16 (sin tocar registros, probadas en copia). Pruebas en
+  `Pruebas\ui\` (`account-test.mjs`, `audit1-test.mjs`, `audit2-test.mjs`, `detail-test.mjs`, `pb-test.mjs` = test:pb 102/102) y
+  `Pruebas\fotos-peso\review-test.mjs`. Auditoría 2 hecha y arreglada (`Pruebas\audit5\INFORME.md`).
+- Decisiones: los enlaces de fotos no se guardan (el servidor trae la imagen y se sube como propia); el bloqueo de fotos
+  vive en `photo_blocks`, no en users; al cambiar de cuenta la app se recarga (el tiempo real rechaza cambiar de persona).
+- Fotos: revisión con IA de cada foto antes de servirla
+  (`pb_hooks/lib/photo_review.js`, `babelcart_photo_review.pb.js`, migración aditiva 1792540014), compresión a 1280 px y
+  100 KB máx. (`src/lib/photoUpload.ts`), miniaturas `?thumb=100x100`, Admin → Photo review. Una foto rechazada nunca se
+  guarda. Prueba: `Pruebas\fotos-peso\review-test.mjs` (IA simulada). Orden al publicar:
+  deploy-server.ps1, después push y deploy-app.ps1. Pendiente aparte: cuentas verificadas, detective nocturno, textos
+  legales, fotos solo para miembros de la lista.
 - Pendiente: mirar en el registro del servidor la primera traducción real (`/api/babelcart/translate`, sin 502).
-- Falta copia de seguridad automática y en otro disco (ahora solo al desplegar, y en D:).
+- Tickets y precios: diseño acordado en `Pruebas\tickets\DISENO.md` (no versionado). Nada programado.
+- Copia de cada noche: `scripts/backup-nightly.mjs` → `J:\Backups\BabelCart` (tarea programada «BabelCart - copia nocturna»).
 - El proyecto está en D:\MyProjects\ShoppingList desde el 2026-12-02 (las rutas C: de abajo son antiguas).
 
 ## Hecho (published unless noted)

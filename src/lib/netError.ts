@@ -8,7 +8,9 @@ export function isNetworkError(err: unknown): boolean {
   return err instanceof TypeError; // raw fetch failure
 }
 
-// The server answered that these credentials don't exist / are wrong.
+// The server answered that these credentials don't exist / are wrong. Only
+// 400 means that; 401/403/404 come from a proxy, a wrong route or a rule, and
+// must not cost anyone their account.
 export function isRejectedCredentials(err: unknown): boolean {
-  return err instanceof ClientResponseError && [400, 401, 403, 404].includes(err.status);
+  return err instanceof ClientResponseError && err.status === 400;
 }

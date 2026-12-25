@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import Modal from "../ui/Modal";
 import { useAuth } from "../../hooks/useAuth";
 import { joinList } from "../../hooks/useList";
+import { closeThenGo } from "../../lib/router";
 import { t } from "../../data/i18n";
 import type { Lang } from "../../data/i18n";
 
-type JoinState = "default" | "request_sent" | "not_found" | "already_pending";
+type JoinState = "default" | "failed" | "request_sent" | "not_found" | "already_pending";
 
 interface JoinListModalProps {
   open: boolean;
   onClose: () => void;
-  onJoined: () => void;
+  /** listId: already in, open it. */
+  onJoined: (listId?: string) => void;
   /** Code from an invite link (#join=CODE). */
   initialCode?: string;
 }
@@ -61,15 +63,22 @@ export default function JoinListModal({
     setLoading(true);
 
     try {
-      await joinList(code, user.id);
+      const { list, active } = await joinList(code, user.id);
+      if (active) {
+        closeThenGo(() => { reset(); onClose(); }, () => onJoined(list.id));
+        return;
+      }
       setState("request_sent");
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : String(err ?? "");
       if (msg.toLowerCase().includes("duplicate") || msg.includes("23505")) {
         setState("already_pending");
-      } else {
+      } else if ((err as { status?: number }).status === 404 || msg === "List not found") {
         setState("not_found");
+      } else {
+        console.error("[join]", err);
+        setState("failed"); // no connection, server down…: the code may be fine
       }
     } finally {
       setLoading(false);
@@ -157,11 +166,16 @@ export default function JoinListModal({
           type="text"
           value={code}
           onChange={handleCodeChange}
+          aria-label={t(lang, "enterCode")}
           placeholder="ABC123"
           autoFocus
           maxLength={6}
           className="w-full rounded-xl bg-bg border border-border px-4 py-3 text-text text-center font-mono text-[22px] tracking-[0.3em] uppercase placeholder:text-text-muted placeholder:tracking-[0.3em] outline-none focus:border-accent transition-colors"
         />
+
+        {state === "failed" && (
+          <p role="alert" className="text-sm" style={{ color: "var(--color-danger-ink)" }}>{t(lang, "joinFailed")}</p>
+        )}
 
         <button
           type="submit"

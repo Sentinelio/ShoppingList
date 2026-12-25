@@ -4,8 +4,10 @@ import { LANGS } from "../../data/langs";
 import { getCountries } from "../../data/countries";
 import { ALWAYS_ON_PREFS, OPTIONAL_PREFS } from "../../lib/notifications";
 import { IS_DEMO, IS_SERVER_COPY, SERVER_APP_URL, type User } from "../../lib/pocketbase";
+import { closeThenGo } from "../../lib/router";
 import { openOnServer } from "../../lib/sessionTransfer";
 import { IconBack } from "../ui/icons";
+import Modal from "../ui/Modal";
 import AdminProfileSection from "./AdminProfileSection";
 
 type Updates = Partial<Pick<User, "name" | "lang" | "country" | "notification_prefs" | "admin_edit">>;
@@ -22,6 +24,8 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
   const [name, setName] = useState(user.name ?? "");
   const [copied, setCopied] = useState(false);
   const [moving, setMoving] = useState<"idle" | "busy" | "error">("idle");
+  const [leaving, setLeaving] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const prefs = user.notification_prefs ?? {};
   const label = "text-[11px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block";
   const field = "w-full py-3 px-4 bg-card border border-border-light rounded-xl text-text text-[16px] outline-none focus:border-accent";
@@ -126,13 +130,29 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
         )}
 
         <section className="p-3 rounded-xl" style={{ background: "color-mix(in srgb, var(--color-danger) 5%, transparent)", border: "1px solid color-mix(in srgb, var(--color-danger) 15%, transparent)" }}>
-          <button onClick={onLogout}
+          <button type="button" onClick={() => setLeaving(true)}
             className="w-full py-3 rounded-xl font-semibold text-sm cursor-pointer"
             style={{ background: "color-mix(in srgb, var(--color-danger) 8%, transparent)", color: "var(--color-danger)", border: "1px solid color-mix(in srgb, var(--color-danger) 20%, transparent)" }}>
             🔄 {t(lang, "logout")}
           </button>
+          {logoutFailed && <p role="alert" className="text-[12px] mt-2" style={{ color: "var(--color-danger)" }}>{t(lang, "logoutFailed")}</p>}
         </section>
       </main>
+
+      <Modal open={leaving} onClose={() => setLeaving(false)}>
+        <h2 className="text-text font-bold text-lg mb-2">{t(lang, "logoutTitle")}</h2>
+        <p className="text-text-soft text-[15px] mb-5">{t(lang, "logoutHint").replace("{name}", user.name || user.tag || "")}</p>
+        <button type="button" onClick={() => setLeaving(false)}
+          className="w-full min-h-12 rounded-xl font-semibold text-base cursor-pointer"
+          style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
+          {t(lang, "logoutStay")}
+        </button>
+        <button type="button" onClick={() => closeThenGo(() => setLeaving(false), () => { try { onLogout(); } catch (err) { console.error("[logout]", err); setLogoutFailed(true); } })}
+          className="w-full min-h-12 mt-3 rounded-xl font-semibold text-base cursor-pointer"
+          style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
+          {t(lang, "logout")}
+        </button>
+      </Modal>
     </div>
   );
 }

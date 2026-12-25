@@ -16,8 +16,13 @@ function productKey(record) {
 function logPurchase(app, item, userId) {
   const { tr, key } = productKey(item)
   if (!key) return
-  const buyer = userId || item.getString("added_by")
-  if (!buyer) return
+  let buyer = userId || item.getString("added_by")
+  // An admin working in a list they aren't a member of isn't named in it
+  // (babelcart_admin.pb.js), nor in its purchases.
+  try {
+    if (buyer && app.findRecordById("users", buyer).getBool("is_admin") &&
+      app.findRecordById("lists", item.getString("list_id")).getStringSlice("active_members").indexOf(buyer) < 0) buyer = ""
+  } catch (_) { buyer = "" }
   const row = new Record(app.findCollectionByNameOrId("purchases"))
   row.set("list_id", item.getString("list_id"))
   row.set("user_id", buyer)
@@ -33,6 +38,16 @@ function logPurchase(app, item, userId) {
   row.set("brand", item.getString("brand"))
   row.set("bought_at", item.getString("checked_at") || pbDate(new Date()))
   app.save(row)
+}
+
+// The photo or brand of a product already ticked changed: its purchase, where
+// they are remembered for the next time, follows.
+function refreshPurchase(app, item) {
+  const rows = app.findRecordsByFilter("purchases", "item_id = {:id}", "-bought_at", 1, 0, { id: item.id })
+  if (!rows.length) return
+  rows[0].set("photo", item.getString("photo"))
+  rows[0].set("brand", item.getString("brand"))
+  app.save(rows[0])
 }
 
 // Unticked right after ticking: it wasn't bought.
@@ -61,4 +76,4 @@ function clearBought(app, now) {
   return n
 }
 
-module.exports = { logPurchase, undoPurchase, clearBought, productKey }
+module.exports = { logPurchase, refreshPurchase, undoPurchase, clearBought, productKey }

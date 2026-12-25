@@ -34,12 +34,20 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
   const [showCreate, setShowCreate] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
   // Invite links (#join=CODE, from the share QR) open the join dialog.
-  const [joinCode] = useState(() => readJoinHash());
+  // Also when the link is opened with the app already on this screen.
+  const [joinCode, setJoinCode] = useState<string | null>(null);
   useEffect(() => {
-    if (!joinCode) return;
-    setShowJoin(true);
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-  }, [joinCode]);
+    const openInvite = () => {
+      const code = readJoinHash();
+      if (!code) return;
+      history.replaceState(history.state, "", window.location.pathname + window.location.search + "#/");
+      setJoinCode(code);
+      setShowJoin(true);
+    };
+    openInvite();
+    window.addEventListener("hashchange", openInvite);
+    return () => window.removeEventListener("hashchange", openInvite);
+  }, []);
   const notif = useNotifications(user?.id);
   const home = { page: "lists" as const, view: "home" as const };
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -50,9 +58,11 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
     onNavigate("list-detail", { listId });
   };
 
-  const handleJoined = () => {
+  const handleJoined = (listId?: string) => {
     refresh();
     refreshPending();
+    // No approval needed (or already a member): straight to the list.
+    if (listId) onNavigate("list-detail", { listId });
   };
 
   const handleDelete = async (listId: string) => {
@@ -345,7 +355,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
       <JoinListModal
         initialCode={joinCode ?? undefined}
         open={showJoin}
-        onClose={() => setShowJoin(false)}
+        onClose={() => { setShowJoin(false); setJoinCode(null); }}
         onJoined={handleJoined}
       />
 

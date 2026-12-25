@@ -2,6 +2,8 @@ import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useThemeView } from "../lib/themeStore";
 import { useAuth } from "../hooks/useAuth";
 import { useListDetail, exitList, approveMember, rejectMember, removeMember, updateList, archiveList } from "../hooks/useList";
+import { useSavedChanges } from "../hooks/useSavedChanges";
+import { isGone } from "../lib/pocketbase";
 import { toggleItem, updateItem, deleteItem, addItem } from "../hooks/useItems";
 import { usePurchases, productKeyOf, type Purchase } from "../hooks/usePurchases";
 import BoughtHistory from "../components/list/BoughtHistory";
@@ -61,7 +63,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const userLang = user?.lang ?? "en";
   const lang = userLang;
 
-  const { list, setList, members, setMembers, items, setItems, loading, refresh } = useListDetail(listId);
+  const { list, setList, members, setMembers, items, setItems, loading, gone, refresh } = useListDetail(listId);
   // Primary language of every name in this list: the list country's.
   const shelfLang = listLangOf(list, user?.country);
   const listCountry = list?.country || user?.country || "";
@@ -124,6 +126,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         .catch(err => console.error("[logItemHistory:created]", err));
     } catch (err) {
       console.error("[addAgain]", err);
+      setSaveFailed(true);
     }
   };
 
@@ -246,12 +249,23 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     );
   }, [shown, searchQuery, shelfLang, userLang]);
 
+  // A change the server didn't take: put back what was there and say so (it
+  // used to look saved until the next reload).
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    if (!saveFailed) return;
+    const id = setTimeout(() => setSaveFailed(false), 6000);
+    return () => clearTimeout(id);
+  }, [saveFailed]);
+  const { change, send } = useSavedChanges(items, setItems, refresh, useCallback(() => setSaveFailed(true), []));
+
   const handleToggle = useCallback(async (itemId: string, checked: boolean) => {
     // Buying a "No hay" item takes it out of "No hay" (the server does the same).
-    setItems(prev => prev.map(i => i.id === itemId
-      ? { ...i, checked, checked_at: checked ? new Date().toISOString() : null, ...(checked ? { unavailable: false, unavailable_at: null } : {}) }
-      : i));
-    try { await toggleItem(itemId, checked); } catch { /* realtime will sync */ }
+    const saved = await change(itemId, {
+      checked, checked_at: checked ? new Date().toISOString() : null,
+      ...(checked ? { unavailable: false, unavailable_at: null } : {}),
+    }, () => toggleItem(itemId, checked));
+    if (!saved) return;
     // The server has logged (or undone) the purchase: read the log again,
     // once for a burst of ticks.
     if (purchaseTimer.current) clearTimeout(purchaseTimer.current);
@@ -274,7 +288,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         removeRecentAutoPurchase({ itemId, byUserId: user.id }).catch(err => console.error("[removeRecentAutoPurchase]", err));
       }
     }
-  }, [setItems, user, reloadPurchases]);
+  }, [change, user, reloadPurchases]);
 
   const handleUpdate = useCallback(async (
     itemId: string,
@@ -282,11 +296,11 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   ) => {
     // Capture previous state for diff
     const prevItem = items.find(i => i.id === itemId);
-    setItems(prev => prev.map(i => i.id === itemId ? { ...i, ...updates } : i));
-    if ("important" in updates && typeof updates.important === "boolean") {
-      setLocallyImportant(itemId, updates.important);
+    if (typeof updates.important === "boolean") setLocallyImportant(itemId, updates.important);
+    if (!await change(itemId, updates, () => updateItem(itemId, updates))) {
+      if (prevItem && "important" in updates) setLocallyImportant(itemId, !!prevItem.important);
+      return;
     }
-    try { await updateItem(itemId, updates); } catch { /* realtime will sync */ }
 
     // Log history events for changes
     if (prevItem && user) {
@@ -313,14 +327,20 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       }
       Promise.all(tasks).catch(err => console.error("[logItemHistory:update]", err));
     }
-  }, [setItems, items, user]);
+  }, [change, items, user]);
 
   const handleDelete = useCallback(async (deletedId: string) => {
+    const before = items.find(i => i.id === deletedId);
     setItems(prev => prev.filter(i => i.id !== deletedId));
     if (itemId === deletedId) goBack(listRoute);
-    try { await deleteItem(deletedId); } catch { /* realtime will sync */ }
+    const deleted = await send(async () => {
+      try { await deleteItem(deletedId); } catch (err) {
+        if (!isGone(err)) throw err; // gone: someone else deleted it first
+      }
+    });
+    if (!deleted && before) setItems(prev => (prev.some(i => i.id === deletedId) ? prev : [...prev, before]));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- listRoute is derived from listId
-  }, [setItems, itemId, listId]);
+  }, [items, setItems, itemId, listId, send]);
 
 
   // "No hay": out of stock. Marking it takes the item out of the cart; the
@@ -328,10 +348,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const handleSetUnavailable = useCallback(async (itemId: string, unavailable: boolean) => {
     const prevItem = items.find(i => i.id === itemId);
     const cartUpdates = unavailable ? { checked: false, checked_at: null } : {};
-    setItems(prev => prev.map(i => i.id === itemId
-      ? { ...i, unavailable, unavailable_at: unavailable ? new Date().toISOString() : null, ...cartUpdates }
-      : i));
-    try { await updateItem(itemId, { unavailable, ...cartUpdates }); } catch { /* realtime will sync */ }
+    const saved = await change(itemId, { unavailable, unavailable_at: unavailable ? new Date().toISOString() : null, ...cartUpdates },
+      () => updateItem(itemId, { unavailable, ...cartUpdates }));
+    if (!saved) return;
     if (user) {
       logItemHistory({
         itemId,
@@ -345,7 +364,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         removeRecentAutoPurchase({ itemId, byUserId: user.id }).catch(err => console.error("[removeRecentAutoPurchase]", err));
       }
     }
-  }, [items, setItems, user, lang]);
+  }, [change, items, user, lang]);
 
   // "Borrar comprados". With the "next_trip" policy it also closes the
   // shopping trip: "No hay" items go back to "to buy".
@@ -404,9 +423,25 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     setList(prev => (prev ? { ...prev, ...updates } : prev));
     updateList(listId, updates).catch(err => {
       console.error("[updateList]", err);
+      setSaveFailed(true);
       refresh();
     });
   };
+
+  if (gone) {
+    return (
+      <div className="fixed inset-0 bg-bg flex flex-col items-center justify-center text-center px-6 gap-4">
+        <div className="text-[48px]" aria-hidden="true">🔎</div>
+        <h1 className="text-[20px] font-bold text-text">{t(lang, "listGone")}</h1>
+        <p className="text-[15px] text-text-soft max-w-[300px]">{t(lang, "listGoneHint")}</p>
+        <button type="button" onClick={() => goBackOut(r => r.page === "list" && r.listId === listId, { page: "lists", view: "home" })}
+          className="min-h-12 px-6 rounded-xl text-[16px] font-bold cursor-pointer"
+          style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
+          {t(lang, "myLists")}
+        </button>
+      </div>
+    );
+  }
 
   const countryFlag = list ? getCountryFlag(list.country || user?.country || "") : "";
 
@@ -495,17 +530,17 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           lang={lang}
           onApprove={async (uid) => {
             setMembers(prev => prev.map(x => x.user_id === uid ? { ...x, status: "active" as const } : x));
-            try { await approveMember(listId, uid); } catch { /* realtime will sync */ }
+            try { await approveMember(listId, uid); } catch (err) { console.error("[approveMember]", err); setSaveFailed(true); }
             refresh();
           }}
           onReject={async (uid) => {
             setMembers(prev => prev.filter(x => x.user_id !== uid));
-            try { await rejectMember(listId, uid); } catch { /* realtime will sync */ }
+            try { await rejectMember(listId, uid); } catch (err) { console.error("[rejectMember]", err); setSaveFailed(true); }
             refresh();
           }}
           onRemove={(uid) => {
             setMembers(prev => prev.filter(x => x.user_id !== uid));
-            removeMember(listId, uid).catch(() => { /* realtime will sync */ });
+            removeMember(listId, uid).catch(err => { console.error("[removeMember]", err); setSaveFailed(true); refresh(); });
           }}
         />
       ) : (
@@ -590,6 +625,13 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             )}
           </main>
         </>
+      )}
+
+      {saveFailed && (
+        <div role="alert" className="fixed left-3 right-3 z-[60] mx-auto max-w-[460px] rounded-xl px-4 py-3 text-[15px] font-semibold shadow-lg"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 60px)", background: "var(--color-danger-strong)", color: "#fff" }}>
+          {t(lang, "saveFailed")}
+        </div>
       )}
 
       <BottomNav tab={tab} onTab={openTab} onAdd={ro(() => setShowAdd(true))} lang={lang} pendingCount={pendingMembers.length} />
@@ -678,7 +720,14 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         isOwner={isOwner}
         onChange={changeList}
         onDeleteOrLeave={async () => {
-          try { if (user) await exitList(listId, user.id); } catch { /* realtime will sync */ }
+          try { if (user) await exitList(listId, user.id); } catch (err) {
+            if (!isGone(err)) { // gone already: nothing left to do
+              console.error("[exitList]", err);
+              setShowSettings(false);
+              setSaveFailed(true);
+              return;
+            }
+          }
           removeCache(`list:${listId}`);
           // Closing the sheet goes back one entry; leave for home once it has
           // (navigating at once, that back returned to the deleted list).

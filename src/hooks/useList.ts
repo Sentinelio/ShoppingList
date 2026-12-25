@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
+import { ClientResponseError } from "pocketbase";
 import { pb, IS_DEMO, callRoute, subscribe, toError, type List, type ListMember, type Item, type User } from "../lib/pocketbase";
 import { getAllLocallyImportant } from "../lib/importantStore";
 import { useRefreshOnReturn } from "./useRefreshOnReturn";
-import { readCache, writeCache } from "../lib/deviceCache";
+import { readCache, removeCache, writeCache } from "../lib/deviceCache";
 import {
   demoGetLists, demoCreateList, demoGetList, demoJoinList,
   demoDeleteList, demoLeaveList, demoGetMembers, demoGetItems, onDemoChange,
@@ -200,6 +201,8 @@ export function useListDetail(listId: string | undefined) {
   const [members, setMembers] = useState<ListMember[]>(cached?.members ?? []);
   const [items, setItems] = useState<Item[]>(cached?.items ?? []);
   const [loading, setLoading] = useState(!cached);
+  // The server says this list isn't there for me: deleted, or I was removed.
+  const [gone, setGone] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!listId) {
@@ -242,7 +245,14 @@ export function useListDetail(listId: string | undefined) {
       pb.collection("items").getFullList<Item>({ filter: byList, sort: "created_at" }),
     ]);
 
-    if (listRes.status === "fulfilled") setList(listRes.value);
+    if (listRes.status === "fulfilled") {
+      setList(listRes.value);
+      setGone(false);
+    } else if (listRes.reason instanceof ClientResponseError && listRes.reason.status === 404 && pb.authStore.isValid) {
+      // (Without a valid session everything is a 404: that says nothing.)
+      removeCache(`list:${listId}`);
+      setGone(true);
+    }
     if (membersRes.status === "fulfilled") {
       setMembers(membersRes.value.map(({ expand, ...m }) => ({
         ...m,
@@ -303,7 +313,7 @@ export function useListDetail(listId: string | undefined) {
 
   useRefreshOnReturn(refresh);
 
-  return { list, setList, members, setMembers, items, setItems, loading, refresh };
+  return { list, setList, members, setMembers, items, setItems, loading, gone, refresh };
 }
 
 // ── mutations ───────────────────────────────────────────
@@ -320,9 +330,10 @@ export async function createList(name: string, userId: string, country = ""): Pr
   return pb.collection("lists").create<List>({ name, code, created_by: userId, country });
 }
 
-export async function joinList(code: string, userId: string): Promise<List> {
+/** `active`: already in, no approval to wait for. */
+export async function joinList(code: string, userId: string): Promise<{ list: List; active: boolean }> {
   if (IS_DEMO) {
-    return demoJoinList(code, userId);
+    return { list: demoJoinList(code, userId), active: false };
   }
 
   // A non-member can't read the list, so the server looks the code up and
@@ -333,7 +344,7 @@ export async function joinList(code: string, userId: string): Promise<List> {
     // JoinListModal shows "already pending" for this message.
     throw new Error("duplicate: join request already pending");
   }
-  return res.list;
+  return { list: res.list, active: res.status === "active" };
 }
 
 export async function renameList(listId: string, name: string): Promise<void> {

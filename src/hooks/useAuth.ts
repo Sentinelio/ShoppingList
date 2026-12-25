@@ -14,6 +14,8 @@ import { demoCreateUser, demoGetUser, demoUpdateUser } from "../lib/demoStore";
 import { getCountryLang } from "../data/countries";
 import { isNetworkError, isRejectedCredentials } from "../lib/netError";
 import { clearCache } from "../lib/deviceCache";
+import { restartApp } from "../lib/router";
+import { forgetAccount, saveAccount, type SavedAccount } from "../lib/savedAccounts";
 
 // Demo mode keeps the old local-only user id.
 const STORAGE_KEY = "polyglot_user_id";
@@ -41,6 +43,38 @@ function randomPassword(): string {
   return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Takes the account off this device's session but keeps it recoverable
+ *  ("Continue as …" on the first screen). */
+function setAsideAccount(creds: Credentials | null, name: string) {
+  if (creds) saveAccount({ ...creds, name });
+  localStorage.removeItem(CREDS_KEY);
+}
+
+/** Makes these credentials this device's. Any others it had (another tab may
+ *  have just created an account) are set aside, never overwritten. */
+function storeCreds(creds: Credentials) {
+  const current = readCreds();
+  if (current && current.email !== creds.email) saveAccount({ ...current, name: (pb.authStore.record?.name as string | undefined) ?? "" });
+  localStorage.setItem(CREDS_KEY, JSON.stringify(creds));
+}
+
+/** Thrown before creating an account that this browser couldn't remember. */
+export class NoStorageError extends Error {}
+
+function checkStorage() {
+  const key = `${CREDS_KEY}_test`;
+  try {
+    localStorage.setItem(key, "x".repeat(300));
+    localStorage.removeItem(key);
+  } catch {
+    clearCache();
+    try {
+      localStorage.setItem(key, "x".repeat(300));
+      localStorage.removeItem(key);
+    } catch { throw new NoStorageError(); }
+  }
+}
+
 /** The signed-in user, straight from pb.authStore. */
 function currentUser(): User | null {
   return (pb.authStore.isValid ? (pb.authStore.record as unknown as User) : null) ?? null;
@@ -59,6 +93,8 @@ interface AuthContextValue {
   createUser: (name: string, lang: string, country: string) => Promise<void>;
   updateUser: (updates: Partial<Pick<User, "name" | "lang" | "country" | "avatar_color" | "notification_prefs" | "admin_edit">>) => Promise<void>;
   logout: () => void;
+  /** Signs in again with an account this device left (lib/savedAccounts.ts). */
+  returnToAccount: (account: SavedAccount) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -112,10 +148,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error("[auth] could not open the session", err);
         if (isRejectedCredentials(err)) {
           // Account gone (e.g. server reset): start over with the setup wizard.
-          localStorage.removeItem(CREDS_KEY);
+          clearCache(); // first: it also makes room to set the account aside
+          setAsideAccount(creds, (pb.authStore.record?.name as string | undefined) ?? "");
           pb.authStore.clear();
-          clearCache();
-          setUser(null);
+          restartApp();
           return;
         }
         // Network or server trouble: keep the credentials. Go on with the
@@ -149,10 +185,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         } catch (err) {
           if (!isRejectedCredentials(err)) throw err;
-          localStorage.removeItem(CREDS_KEY); // stale: create a fresh account
+          setAsideAccount(saved, ""); // stale: create a fresh account
         }
       }
 
+      checkStorage();
       const creds: Credentials = {
         email: `${crypto.randomUUID()}@babelcart.app`,
         password: randomPassword(),
@@ -166,7 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         country,
         avatar_color: "#f0883e",
       });
-      localStorage.setItem(CREDS_KEY, JSON.stringify(creds));
+      storeCreds(creds);
       const { record } = await pb.collection("users").authWithPassword(creds.email, creds.password);
       setAuthError(null);
       setUser(record as unknown as User);
@@ -184,7 +221,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const updated = await pb.collection("users").update(pb.authStore.record!.id, updates);
+      // Another tab changed the account: this screen is about someone else.
+      if (pb.authStore.record?.id !== user.id) { restartApp(); return; }
+      const updated = await pb.collection("users").update(user.id, updates);
       setUser(updated as unknown as User);
     },
     [user],
@@ -229,14 +268,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- re-arm per account, not per profile edit
 
+  // The account is shared by all the tabs: if another one logs out or in,
+  // this one starts again instead of going on as the previous person.
+  useEffect(() => {
+    if (IS_DEMO || loading) return;
+    const check = () => {
+      const now = pb.authStore.record?.id;
+      if (user ? now !== user.id : !!now && !!readCreds()) restartApp();
+    };
+    const onStorage = (e: StorageEvent) => { if (e.key === null || e.key === "pocketbase_auth") check(); };
+    const onVisible = () => { if (user && document.visibilityState === "visible") check(); };
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user?.id, loading]); // eslint-disable-line react-hooks/exhaustive-deps -- only who it is matters
+
   const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     if (!IS_DEMO) {
-      localStorage.removeItem(CREDS_KEY);
+      clearCache(); // first: it also makes room to set the account aside
+      setAsideAccount(readCreds(), (pb.authStore.record?.name as string | undefined) ?? "");
       pb.authStore.clear();
-      clearCache();
+      restartApp({ page: "lists", view: "home" });
+      return;
     }
     setUser(null);
+  }, []);
+
+  const returnToAccount = useCallback(async ({ email, password }: SavedAccount) => {
+    const { record } = await pb.collection("users").authWithPassword(email, password);
+    storeCreds({ email, password });
+    forgetAccount(email);
+    setAuthError(null);
+    setUser(record as unknown as User);
   }, []);
 
   const shelfLang = useMemo(
@@ -245,8 +312,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, authError, retryAuth, shelfLang, createUser, updateUser, logout }),
-    [user, loading, authError, retryAuth, shelfLang, createUser, updateUser, logout],
+    () => ({ user, loading, authError, retryAuth, shelfLang, createUser, updateUser, logout, returnToAccount }),
+    [user, loading, authError, retryAuth, shelfLang, createUser, updateUser, logout, returnToAccount],
   );
 
   return createElement(AuthContext.Provider, { value }, children);

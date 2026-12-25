@@ -5,6 +5,7 @@
 // (within 5 minutes). See pocketbase/pb_hooks/babelcart_transfer.pb.js.
 
 import { pb, IS_DEMO, CREDS_KEY, SERVER_APP_URL, callRoute } from "./pocketbase";
+import { saveAccount } from "./savedAccounts";
 
 /** Opens the server's copy of the app, signed in as me. */
 export async function openOnServer(): Promise<void> {
@@ -32,7 +33,7 @@ export async function redeemTransferFromUrl(): Promise<TransferResult> {
     if (previous && previous !== JSON.stringify(creds)) {
       // Another account was signed in at this address: keep its credentials
       // aside instead of losing them.
-      localStorage.setItem(`${CREDS_KEY}_previous`, previous);
+      saveAccount({ ...JSON.parse(previous), name: (pb.authStore.record?.name as string | undefined) ?? "" });
     }
     localStorage.setItem(CREDS_KEY, JSON.stringify(creds));
     pb.authStore.clear();

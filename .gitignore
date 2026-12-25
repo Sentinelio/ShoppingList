@@ -33,3 +33,6 @@ Pruebas/
 # Production PocketBase (service "PocketBase") and its backups: real data, never commit
 Servidor/
 Copias/
+
+# Living to-do list: has security details and this repo is public
+MEJORAS.md

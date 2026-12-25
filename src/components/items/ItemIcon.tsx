@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { matchProductEmoji } from "../../lib/emojiMatcher";
 import { getCategoryColor } from "../../data/categories";
 import EmojiImage from "../ui/EmojiImage";
+import { photoThumb } from "../../lib/photoUpload";
 
 interface ItemIconProps {
   /** Text used to pick the product emoji (usually item.original). */
@@ -11,14 +13,17 @@ interface ItemIconProps {
 }
 
 // Product icon (Fluent Emoji 3D) on a rounded tile tinted with its category
-// colour. The item's own photo wins over the emoji.
+// colour. The item's own photo wins over the emoji, unless it can't be shown
+// (still being reviewed, or its link died).
 export default function ItemIcon({ name, category, photo, size = 40 }: ItemIconProps) {
   const color = getCategoryColor(category || "other");
   const radius = Math.round(size * 0.28);
-  if (photo) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (photo && photo !== failed) {
     return (
       <img
-        src={photo}
+        src={photoThumb(photo)}
+        onError={() => setFailed(photo)}
         alt=""
         loading="lazy"
         className="shrink-0 object-cover"

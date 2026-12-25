@@ -274,18 +274,20 @@ export function computeItemStats(prices: ItemPrice[]): ItemStats {
   };
 }
 
-// Helper to format relative time
-export function relativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "ahora";
-  if (mins < 60) return `hace ${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `hace ${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `hace ${days}d`;
-  const months = Math.floor(days / 30);
-  return `hace ${months}mes${months > 1 ? "es" : ""}`;
+// "5 min ago" in the reader's language.
+export function relativeTime(iso: string, lang: string): string {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (Number.isNaN(mins)) return "";
+  let rtf: Intl.RelativeTimeFormat;
+  try { rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "short" }); }
+  catch { rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" }); }
+  if (mins < 1) return rtf.format(0, "second");
+  if (mins < 60) return rtf.format(-mins, "minute");
+  if (mins < 1440) return rtf.format(-Math.floor(mins / 60), "hour");
+  const days = Math.floor(mins / 1440);
+  if (days < 30) return rtf.format(-days, "day");
+  if (days < 365) return rtf.format(-Math.floor(days / 30), "month");
+  return rtf.format(-Math.floor(days / 365), "year");
 }
 
 // ── SHARED PRODUCT PRICES ──────────────────────────────────────────────

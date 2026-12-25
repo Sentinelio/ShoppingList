@@ -51,7 +51,7 @@ export default function AdminProfileSection({ user, onEditChange }: {
           <span className="flex-1 min-w-0">
             <span className="block text-[15px] text-text">Edit lists I'm not a member of</span>
             <span className="block text-[12px] text-text-muted">
-              {user.admin_edit ? "On: you can add, tick and change things." : "Off: read-only, the server refuses any change."}
+              {user.admin_edit ? "On: you can add, tick and change things." : "Off: you can't add, tick or change products. List settings and members can still be changed."}
             </span>
           </span>
           <input type="checkbox" checked={!!user.admin_edit} onChange={e => onEditChange(e.target.checked)}
