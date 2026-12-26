@@ -125,8 +125,9 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
 
         {user.is_admin && !IS_DEMO && <AdminProfileSection user={user} onEditChange={on => onUpdate({ admin_edit: on })} />}
 
-        {/* GitHub Pages → the server's own copy, which works with Tailscale on. */}
-        {!IS_DEMO && !IS_SERVER_COPY && SERVER_APP_URL && (
+        {/* GitHub Pages → the server's own copy, which works with Tailscale on.
+            Only administrators have a use for it. */}
+        {user.is_admin && !IS_DEMO && !IS_SERVER_COPY && SERVER_APP_URL && (
           <section>
             <h2 className={label}>{t(lang, "openOnServer")}</h2>
             <p className="text-[13px] text-text-muted mb-2">{t(lang, "openOnServerHint")}</p>
