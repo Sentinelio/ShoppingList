@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Item } from "../../lib/pocketbase";
 import { t, formatQtyUnit } from "../../data/i18n";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
+import ProductPhotos from "../items/ProductPhotos";
 import ZoomablePhoto from "../items/ZoomablePhoto";
 import ItemPhoto from "../items/ItemPhoto";
 import { useStorePhrases } from "../../hooks/useStorePhrases";
@@ -137,7 +138,8 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
 
       {/* Phrases for the staff (store_phrases), folded */}
       <div className="shrink-0 px-3 pb-2">
-        <div className="rounded-[14px] bg-card overflow-hidden">
+        {/* Not where I speak the country's language: I can just ask. */}
+        {listLang !== userLang && <div className="rounded-[14px] bg-card overflow-hidden">
           <button type="button" onClick={() => setShowPhrases(v => !v)} aria-expanded={showPhrases}
             className="w-full min-h-[48px] flex items-center gap-2 px-4 cursor-pointer">
             <span className="flex-1 text-left text-[15px] font-semibold text-text">💬 {t(lang, "phrasesForStaff")}</span>
@@ -163,16 +165,11 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
               ))}
             </div>
           )}
-        </div>
+        </div>}
         {/* Pictures of the product (in the country's language, + brand) to
             show the staff what it looks like. */}
         {item && (
-          <a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(primaryName(item, listLang) + (item.brand ? " " + item.brand : ""))}`}
-            target="_blank" rel="noopener noreferrer"
-            className="mt-2 w-full min-h-[48px] flex items-center gap-2 px-4 rounded-[14px] bg-card text-[15px] font-semibold text-text cursor-pointer active:bg-text/5">
-            <span className="flex-1 text-left">🔍 {t(lang, "googleImages")}</span>
-            <IconChevronRight size={18} className="text-text-muted" />
-          </a>
+          <ProductPhotos item={item} name={capitalize(primaryName(item, listLang))} shelfName={primaryName(item, listLang)} lang={lang} className="mt-2 w-full" />
         )}
       </div>
     </div>

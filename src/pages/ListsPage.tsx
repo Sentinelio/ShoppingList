@@ -11,6 +11,8 @@ import ProfilePage from "../components/lists/ProfilePage";
 import { go, goBack, type HomeView } from "../lib/router";
 import { useNotifications } from "../lib/notifications";
 import Avatar from "../components/ui/Avatar";
+import Modal from "../components/ui/Modal";
+import RemoveListAsk from "../components/list/RemoveListAsk";
 import CreateListModal from "../components/lists/CreateListModal";
 import JoinListModal from "../components/lists/JoinListModal";
 import IosInstallHint from "../components/ui/IosInstallHint";
@@ -50,7 +52,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
   }, []);
   const notif = useNotifications(user?.id);
   const home = { page: "lists" as const, view: "home" as const };
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [askRemove, setAskRemove] = useState<ListOverview | null>(null);
   const { overview, ready: overviewReady, reload, setOverview } = useListsOverview(lists, user?.id);
 
   const handleCreated = (listId: string) => {
@@ -74,6 +76,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
     }
   };
 
+  const closeAsk = () => setAskRemove(null);
+
   const active = overview.filter(o => !o.archived);
   const archived = overview.filter(o => o.archived);
 
@@ -84,17 +88,20 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
     reload();
   };
 
-  // "Borrar" from the archive: owners delete the list for everyone, others
-  // leave it. Two taps.
-  const removeArchived = (listId: string) => {
-    if (confirmRemove !== listId) {
-      setConfirmRemove(listId);
-      setTimeout(() => setConfirmRemove(prev => (prev === listId ? null : prev)), 3000);
-      return;
-    }
-    setConfirmRemove(null);
-    void handleDelete(listId);
-  };
+  const owns = (o: ListOverview) => !!user && !!o.list.owners?.includes(user.id);
+
+  // Asked to join: the list appears here as soon as someone lets me in, with
+  // the notification or, without one, looking from time to time.
+  const waiting = pendingRequests.some(r => r.status === "pending");
+  const news = notif.items.filter(n => ["join_approved", "join_rejected", "removed_from_list", "list_deleted"].includes(n.type)).map(n => n.id).join();
+  useEffect(() => {
+    if (news) { void refresh(); void refreshPending(); }
+  }, [news, refresh, refreshPending]);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setInterval(() => { void refresh(); void refreshPending(); }, 20_000);
+    return () => clearInterval(id);
+  }, [waiting, refresh, refreshPending]);
 
   const toBuyLabel = (o: ListOverview) =>
     o.toBuy ? t(lang, "toBuyCount").replace("{n}", String(o.toBuy))
@@ -120,6 +127,18 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         </span>
       )}
     </span>
+  );
+
+  const archivedRow = (
+    <div className="rounded-[14px] bg-card overflow-hidden mt-5">
+      <button type="button" onClick={() => go({ page: "lists", view: "archived" })}
+        className="w-full min-h-[52px] flex items-center gap-3 px-4 text-left cursor-pointer active:bg-text/5">
+        <span className="text-lg" aria-hidden="true">🗄️</span>
+        <span className="flex-1 text-[15px] text-text">{t(lang, "archivedLists")}</span>
+        <span className="text-[14px] text-text-muted tabular-nums">{archived.length}</span>
+        <IconChevronRight size={18} className="text-text-muted" />
+      </button>
+    </div>
   );
 
   // Stable per person, so the same member has the same colour everywhere.
@@ -174,8 +193,6 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
           ) : (
             <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
               {archived.map(o => {
-                const owner = !!user && !!o.list.owners?.includes(user.id);
-                const confirming = confirmRemove === o.list.id;
                 return (
                   <div key={o.list.id} className="px-3 py-3">
                     <div className="flex items-center gap-3">
@@ -187,14 +204,14 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
                     </div>
                     <div className="flex justify-end gap-2 mt-2">
                     <button type="button" onClick={() => setArchived(o.list.id, false)}
-                      className="h-10 px-3 rounded-xl text-[13px] font-bold cursor-pointer shrink-0"
+                      className="h-11 px-3 rounded-xl text-[13px] font-bold cursor-pointer shrink-0"
                       style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
                       {t(lang, "restore")}
                     </button>
-                    <button type="button" onClick={() => removeArchived(o.list.id)}
-                      className="h-10 px-3 rounded-xl text-[13px] font-semibold cursor-pointer shrink-0"
-                      style={confirming ? { background: "var(--color-danger-strong)", color: "#fff" } : { background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
-                      {confirming ? t(lang, "confirm") : owner ? t(lang, "deleteArchived") : t(lang, "leaveList")}
+                    <button type="button" onClick={() => setAskRemove(o)}
+                      className="h-11 px-3 rounded-xl text-[13px] font-semibold cursor-pointer shrink-0"
+                      style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
+                      {t(lang, owns(o) ? "deleteArchived" : "leaveList")}
                     </button>
                     </div>
                   </div>
@@ -203,6 +220,12 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
             </div>
           )}
         </main>
+        <Modal open={!!askRemove} onClose={closeAsk}>
+          {askRemove && (
+            <RemoveListAsk name={askRemove.list.name} people={askRemove.members.length} isOwner={owns(askRemove)} lang={lang}
+              onNo={closeAsk} onYes={() => { void handleDelete(askRemove.list.id); closeAsk(); }} />
+          )}
+        </Modal>
       </div>
     );
   }
@@ -224,7 +247,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
           )}
         </button>
         <button type="button" onClick={() => setShowJoin(true)}
-          className="h-10 px-4 rounded-full text-[14px] font-semibold cursor-pointer active:brightness-90"
+          className="h-11 px-4 rounded-full text-[14px] font-semibold cursor-pointer active:brightness-90"
           style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
           {t(lang, "join")}
         </button>
@@ -251,11 +274,21 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
           <div className="flex items-center justify-center py-20">
             <div className="h-8 w-8 rounded-full border-2 border-accent border-t-transparent animate-spin" />
           </div>
-        ) : active.length === 0 && archived.length === 0 && pendingRequests.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="text-[48px] opacity-60 mb-3">📝</div>
-            <p className="text-text font-semibold text-lg mb-1">{t(lang, "noLists")}</p>
-            <p className="text-text-muted text-sm max-w-[260px]">{t(lang, "createFirstList")}</p>
+        ) : active.length === 0 && pendingRequests.length === 0 ? (
+          <div className="flex flex-col gap-3 max-w-[420px] mx-auto pt-8">
+            <h2 className="text-text font-bold text-[24px] text-center mb-3">{t(lang, "startTitle")}</h2>
+            <button type="button" onClick={() => setShowCreate(true)}
+              className="w-full min-h-[96px] px-5 py-4 rounded-2xl text-left cursor-pointer active:brightness-90"
+              style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
+              <span className="block text-[20px] font-bold">📝 {t(lang, "startCreate")}</span>
+              <span className="block text-[15px] mt-1">{t(lang, "startCreateHint")}</span>
+            </button>
+            <button type="button" onClick={() => setShowJoin(true)}
+              className="w-full min-h-[96px] px-5 py-4 rounded-2xl text-left bg-card border border-border-light text-text cursor-pointer active:brightness-90">
+              <span className="block text-[20px] font-bold">🔑 {t(lang, "startCode")}</span>
+              <span className="block text-[15px] mt-1 text-text-soft">{t(lang, "startCodeHint")}</span>
+            </button>
+            {archived.length > 0 && archivedRow}
           </div>
         ) : (
           <>
@@ -282,7 +315,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
 
             {pendingRequests.length > 0 && (
               <>
-                <h2 className={section} style={{ color: "var(--color-accent)" }}>{t(lang, "requestsSent")}</h2>
+                <h2 className={section} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "requestsSent")}</h2>
                 <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
                   {pendingRequests.map(pr => (
                     <div key={pr.list_id} className="flex items-center gap-3 px-3 min-h-[60px] py-2">
@@ -294,7 +327,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
                       </span>
                       <button type="button"
                         onClick={async () => { await cancelJoinRequest(pr.list_id, user?.id ?? ""); refreshPending(); }}
-                        className="h-10 px-3 rounded-xl text-[13px] font-semibold cursor-pointer shrink-0"
+                        className="h-11 px-3 rounded-xl text-[13px] font-semibold cursor-pointer shrink-0"
                         style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
                         {t(lang, "cancel")}
                       </button>
@@ -304,15 +337,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
               </>
             )}
 
-            <div className="rounded-[14px] bg-card overflow-hidden mt-5">
-              <button type="button" onClick={() => go({ page: "lists", view: "archived" })}
-                className="w-full min-h-[52px] flex items-center gap-3 px-4 text-left cursor-pointer active:bg-text/5">
-                <span className="text-lg" aria-hidden="true">🗄️</span>
-                <span className="flex-1 text-[15px] text-text">{t(lang, "archivedLists")}</span>
-                <span className="text-[14px] text-text-muted tabular-nums">{archived.length}</span>
-                <IconChevronRight size={18} className="text-text-muted" />
-              </button>
-            </div>
+            {archivedRow}
           </>
         )}
       </main>
@@ -335,8 +360,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
       {/* Safari on iPhone, not installed: once, how to add it to the Home Screen */}
       <IosInstallHint lang={lang} />
 
-      {/* FAB: new list */}
-      <button
+      {/* FAB: new list (with no lists, the two big buttons do it) */}
+      {(active.length > 0 || pendingRequests.length > 0) && <button
         type="button"
         onClick={() => setShowCreate(true)}
         className="fixed bottom-6 right-5 z-40 h-14 w-14 rounded-2xl flex items-center justify-center text-on-accent shadow-lg cursor-pointer active:brightness-90"
@@ -344,7 +369,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         aria-label={t(lang, "newList")}
       >
         <IconPlus size={28} strokeWidth={2.6} />
-      </button>
+      </button>}
 
       {/* Modals */}
       <CreateListModal

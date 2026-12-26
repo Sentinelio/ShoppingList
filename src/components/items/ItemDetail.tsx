@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { asked, tooSoon } from "../../lib/doubleTap";
 import type { Item } from "../../lib/pocketbase";
 import { getLangFlag } from "../../data/langs";
 import { t, formatQtyUnit, type TranslationKey } from "../../data/i18n";
@@ -7,14 +8,17 @@ import { historyText } from "../../lib/historyText";
 import { useItemPrices, useItemComments, useItemHistory } from "../../hooks/useItemData";
 import { addItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
 import { useAuth } from "../../hooks/useAuth";
+import { isUntranslated } from "../../lib/suggestRank";
 import { translateProduct } from "../../lib/translate";
 import { getEnabledLangs, getLangDef } from "../../lib/langConfig";
 import { getCountryFlag } from "../../data/countries";
 import { dictionaryVariants } from "../../lib/dictSuggest";
 import { usePurchases, productKeyOf } from "../../hooks/usePurchases";
+import QuantityField from "./QuantityField";
 import PhotoPicker from "./PhotoPicker";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
 import ItemIcon from "./ItemIcon";
+import ProductPhotos from "./ProductPhotos";
 import ZoomablePhoto from "./ZoomablePhoto";
 import ItemPhoto from "./ItemPhoto";
 import EmojiImage from "../ui/EmojiImage";
@@ -31,7 +35,8 @@ interface ItemDetailProps {
   countryFlag?: string;
   /** The list's country (its words go on the "Shelf" row). */
   listCountry?: string;
-  onUpdate:(itemId: string, updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at">>) => void;
+  /** Resolves to false when it couldn't be saved. */
+  onUpdate: (itemId: string, updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at">>) => Promise<boolean> | undefined;
   onDelete: (itemId: string) => void;
   /** Opens the Store tab (3.7) on this product. */
   onShowStore: (item: Item) => void;
@@ -42,19 +47,6 @@ interface ItemDetailProps {
   readOnly?: boolean;
   /** Called instead when readOnly blocks an action (the list shows why). */
   onReadOnly?: () => void;
-}
-
-function getUnits(lang: string) {
-  return [
-    { value: "", label: t(lang, "unitNone") },
-    { value: "x", label: t(lang, "unitPcs") },
-    { value: "kg", label: "kg" },
-    { value: "g", label: "g" },
-    { value: "L", label: "L" },
-    { value: "ml", label: "ml" },
-    { value: "cl", label: "cl" },
-    { value: "pack", label: t(lang, "unitPack") },
-  ];
 }
 
 // "Mostrar en tienda" look (the old lab's default, the only one ever used).
@@ -130,7 +122,6 @@ export default function ItemDetail({
   onReadOnly,
 }: ItemDetailProps) {
   const lang = userLang;
-  const UNITS = getUnits(lang);
   const [qty, setQty] = useState("");
   const [unit, setUnit] = useState("");
   const [note, setNote] = useState("");
@@ -144,6 +135,11 @@ export default function ItemDetail({
   void _deleteStep; // used only for reset in useEffect
   const [activeTab, setActiveTab] = useState<DetailTab>("show");
   const sv = SHOW_STYLE;
+
+  // Fields the person has typed in and aren't saved yet: only those are sent,
+  // so as not to undo what someone else changed meanwhile.
+  const edited = useRef(new Set<string>());
+  const edit = (field: string, set: (v: string) => void) => (value: string) => { edited.current.add(field); set(value); };
 
   // ── Real per-item data (prices, comments, history) ───────────────────
   const { user } = useAuth();
@@ -283,9 +279,102 @@ export default function ItemDetail({
       setBrand(item.brand || "");
       setDeleteStep(0);
       setActiveTab("show");
+      edited.current.clear();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id, open]);
+
+  // Check if any edit field has changed
+  const nameChanged = !!item && editName.trim() !== "" && editName.trim() !== item.original;
+  const brandChanged = !!item && brand.trim() !== (item.brand || "");
+  const qtyChanged = !!item && qty !== (item.qty || "");
+  const noteChanged = !!item && note !== (item.note || "");
+  // Save is only enabled with unsaved changes; once saved (also by itself)
+  // it shows "Saved ✓" disabled until something changes again.
+  const dirty = nameChanged || brandChanged || qtyChanged || noteChanged;
+  const snapshot = [item?.id, editName.trim(), brand.trim(), qty, unit, note].join("\u0001");
+  const justSaved = savedSnapshot === snapshot;
+
+  // What is on screen now, for the answers that come back later.
+  const latest = useRef({ id: "", photo: "" as string | null, values: {} as Record<string, string> });
+  useEffect(() => { latest.current = { id: item?.id ?? "", photo: item?.photo ?? null, values: { qty, note, brand: brand.trim(), name: editName.trim() } }; });
+
+  // Sends the changes. A field counts as saved once the server has it: until
+  // then its text stays written, also when it couldn't be saved.
+  const send = async (id: string, updates: Parameters<typeof onUpdate>[1], fields: Record<string, string>): Promise<boolean> => {
+    const ok = (await onUpdate(id, updates)) !== false;
+    if (ok && latest.current.id === id) {
+      for (const [k, v] of Object.entries(fields)) if (latest.current.values[k] === v) edited.current.delete(k);
+    }
+    return ok;
+  };
+
+  // Quantity, note and brand save themselves after a pause; the name waits
+  // for "Save" or for leaving: half a name would be looked up as a product.
+  const saveFields = async (): Promise<boolean> => {
+    if (!item || readOnly) return true;
+    const updates: Partial<Record<"qty" | "note" | "brand", string>> = {};
+    if (qtyChanged && edited.current.has("qty")) updates.qty = qty;
+    if (noteChanged && edited.current.has("note")) updates.note = note;
+    if (brandChanged && edited.current.has("brand")) updates.brand = brand.trim();
+    return !Object.keys(updates).length || send(item.id, updates, updates);
+  };
+
+  // The photo there was when the name was changed: it is of the other product.
+  const oldPhoto = useRef<string | null>(null);
+  const renaming = useRef("");
+  const saveChanges = async (): Promise<boolean> => {
+    if (!item || readOnly) return true;
+    const name = editName.trim(), before = oldPhoto.current;
+    const fields = saveFields();
+    if (!edited.current.has("name") || !nameChanged || renaming.current === item.id + name) return fields;
+    renaming.current = item.id + name;
+    // A new name is looked up again, in every language.
+    let translations: Record<string, string> = { [userLang]: name, en: name };
+    try {
+      const result = await translateProduct(name, getEnabledLangs(), userLang, shelfLang);
+      if (result?.translations) translations = result.translations;
+    } catch { /* fall back */ }
+    const photo = latest.current.id === item.id ? latest.current.photo : item.photo ?? null;
+    const renamed = await send(item.id, { original: name, translations, ...(photo && photo === before ? { photo: null } : {}) }, { name });
+    renaming.current = "";
+    return await fields && renamed;
+  };
+
+  const handleSave = async () => {
+    if (!dirty || saving || readOnly) return;
+    setSaving(true);
+    try {
+      if (await saveChanges()) setSavedSnapshot(snapshot);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!open || !["qty", "note", "brand"].some(k => edited.current.has(k))) return;
+    const id = setTimeout(() => {
+      void saveFields().then(ok => { if (ok && !nameChanged) setSavedSnapshot(snapshot); });
+    }, 700);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per edit, not again when the product changes
+  }, [qty, note, brand]);
+
+  // What is typed and not saved yet goes when leaving, however one leaves.
+  const leave = useRef<() => void>(() => {});
+  useEffect(() => () => leave.current(), [itemId, open]);
+  useEffect(() => { leave.current = () => { if (open && edited.current.size) void saveChanges(); }; });
+
+  // A field nobody is typing in follows what others change.
+  useEffect(() => {
+    if (!item) return;
+    if (!edited.current.has("qty")) setQty(item.qty || "");
+    setUnit(item.unit || "");
+    if (!edited.current.has("note")) setNote(item.note || "");
+    if (!edited.current.has("brand")) setBrand(prev => (prev.trim() === (item.brand || "") ? prev : item.brand || ""));
+    if (!edited.current.has("name")) setEditName(prev => (prev.trim() === item.original ? prev : item.original || ""));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when these values change, not on every new object
+  }, [item?.qty, item?.unit, item?.note, item?.brand, item?.original]);
 
   if (!open || !item) return null;
 
@@ -299,71 +388,21 @@ export default function ItemDetail({
   const isUnavailable = !!item.unavailable;
   const emojiChar = matchProductEmoji(item.original).emoji || "🛒";
 
-  // Check if any edit field has changed
-  const nameChanged = editName.trim() !== "" && editName.trim() !== item.original;
-  const brandChanged = brand.trim() !== (item.brand || "");
-  const qtyChanged = qty !== (item.qty || "");
-  const unitChanged = unit !== (item.unit || "");
-  const noteChanged = note !== (item.note || "");
-  // Save is only enabled with unsaved changes; after saving it shows
-  // "Saved ✓" disabled until something changes again.
-  const dirty = nameChanged || brandChanged || qtyChanged || unitChanged || noteChanged;
-  const snapshot = [item.id, editName.trim(), brand.trim(), qty, unit, note].join("\u0001");
-  const justSaved = savedSnapshot === snapshot;
-
-  const handleSave = async () => {
-    if (!dirty || saving || readOnly) return;
-    setSaving(true);
-    try {
-      await saveChanges();
-      setSavedSnapshot(snapshot);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveChanges = async () => {
-    const updates: Partial<Record<string, unknown>> = {};
-
-    // Always save qty/unit/note/brand
-    if (qtyChanged) updates.qty = qty;
-    if (unitChanged) updates.unit = unit;
-    if (noteChanged) updates.note = note;
-    if (brandChanged) updates.brand = brand.trim();
-
-    // If name changed, re-translate fully
-    if (nameChanged) {
-      const trimmed = editName.trim();
-      updates.original = trimmed;
-      const targetLangs = getEnabledLangs();
-      let newTranslations: Record<string, string> = { [userLang]: trimmed, en: trimmed };
-      try {
-        const result = await translateProduct(trimmed, targetLangs, userLang);
-        if (result?.translations) newTranslations = result.translations;
-      } catch { /* fall back */ }
-      updates.translations = newTranslations;
-      updates.photo = null; // clear photo since product changed
-    }
-
-    if (Object.keys(updates).length > 0) {
-      onUpdate(item.id, updates as Parameters<typeof onUpdate>[1]);
-    }
-  };
-
-
-
   // ── SHOW PANE ──────────────────────────────────────────────────────────
   const showPane = (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 0, background: sv.bodyBg }}>
       {/* Shelf name */}
       <div style={{ textAlign: "center", padding: "2px 16px 0", flexShrink: 0 }}>
-        <div style={{ fontSize: sv.shelfFontSize, fontWeight: sv.shelfFontWeight, color: "var(--color-primary-name)", marginTop: 10, letterSpacing: sv.shelfLetterSpacing, textShadow: sv.shelfTextShadow }}>
+        <div style={{ fontSize: sv.shelfFontSize, fontWeight: sv.shelfFontWeight, color: "var(--color-primary-name)", marginTop: 10, overflowWrap: "anywhere", letterSpacing: sv.shelfLetterSpacing, textShadow: sv.shelfTextShadow }}>
           {primary}
         </div>
         {mine && (
           <div style={{ fontSize: sv.mineFontSize, color: "var(--color-secondary-name)", marginTop: 4, ...(sv.mineBg ? { padding: "4px 12px", background: sv.mineBg, borderRadius: sv.mineBorderRadius || "8px", display: "inline-block" } : {}) }}>
             ({mine})
           </div>
+        )}
+        {(isUntranslated(item.translations, shelfLang) || isUntranslated(item.translations, userLang)) && (
+          <div style={{ fontSize: 13, color: "var(--color-text-soft)", marginTop: 4 }}>{t(lang, "untranslated")}</div>
         )}
         {item.brand && (
           <div style={{ fontSize: 11, color: "var(--color-text-soft)", marginTop: 4, fontStyle: "italic" }}>
@@ -379,14 +418,14 @@ export default function ItemDetail({
           </ZoomablePhoto>
         ) : (
           <span style={{ filter: sv.emojiFilter, opacity: sv.emojiOpacity }}>
-            <ItemIcon name={item.original} category={item.category} size={150} />
+            <ItemIcon name={item.original} en={item.translations?.en} category={item.category} size={150} />
           </span>
         )}
       </div>
       {/* Qty + note */}
       {(qty || item.note) && (
         <div style={{ textAlign: "center", flexShrink: 0, padding: "0 16px 4px" }}>
-          {qty && <p style={{ fontSize: 20, fontWeight: 800, color: "var(--color-accent)" }}>{formatQtyUnit(qty, unit, lang)}</p>}
+          {qty && <p style={{ fontSize: 20, fontWeight: 800, color: "var(--color-accent-ink)" }}>{formatQtyUnit(qty, unit, lang)}</p>}
           {item.note && <p style={{ fontSize: 13, color: "var(--color-text-soft)", fontStyle: "italic", marginTop: 4 }}>{item.note}</p>}
         </div>
       )}
@@ -416,32 +455,9 @@ export default function ItemDetail({
           🛍️ {t(lang, "showInStoreFull")}
         </button>
       </div>
-      {/* Google Images (the staff phrases live in the Store tab) */}
-      <div style={{ flexShrink: 0, paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
-        {/* Google Images button */}
-        <a
-          href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent((shelfName || displayName) + (item.brand ? " " + item.brand : ""))}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            margin: "8px 12px 0",
-            padding: "10px 14px",
-            borderRadius: 10,
-            background: "rgba(66,133,244,0.08)",
-            border: "1px solid rgba(66,133,244,0.25)",
-            color: "#6c9dff",
-            fontSize: 12,
-            fontWeight: 700,
-            textDecoration: "none",
-            cursor: "pointer",
-          }}
-        >
-          🔍 {t(lang, "googleImages")}
-        </a>
+      {/* The staff phrases live in the Store tab. */}
+      <div style={{ flexShrink: 0, padding: "8px 12px max(0.5rem, env(safe-area-inset-bottom))" }}>
+        <ProductPhotos item={item} name={capitalize(primary)} shelfName={shelfName || displayName} lang={lang} className="w-full" />
       </div>
     </div>
   );
@@ -449,21 +465,24 @@ export default function ItemDetail({
   // ── EDIT PANE ───────────────────────────────────────────────────────────
   const labLabel: React.CSSProperties = { fontSize: 9, fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 };
   const labInput: React.CSSProperties = { background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", borderRadius: 10, padding: "12px 14px", fontSize: 14, color: "var(--color-text)", width: "100%", fontFamily: "inherit", outline: "none" };
-  const labBtn: React.CSSProperties = { padding: 14, borderRadius: 12, background: "linear-gradient(135deg,color-mix(in srgb, var(--color-accent) 85%, #fff),color-mix(in srgb, var(--color-accent) 85%, #000))", color: "#fff", fontWeight: 700, fontSize: 15, border: "none", width: "100%", cursor: "pointer", fontFamily: "inherit" };
+  const labBtn: React.CSSProperties = { padding: 14, borderRadius: 12, background: "var(--color-accent)", color: "var(--color-on-accent)", fontWeight: 700, fontSize: 15, border: "none", width: "100%", cursor: "pointer", fontFamily: "inherit" };
 
   // Shared edit header: name input + photo button (matches lab editHeader)
   const editHeader = (
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
         <span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={32} /></span>
-        <input type="text" value={editName} onChange={e => setEditName(e.target.value)}
+        <input type="text" value={editName} aria-label={t(lang, "name")} onChange={e => {
+            if (!edited.current.has("name")) oldPhoto.current = item.photo ?? null;
+            edit("name", setEditName)(e.target.value);
+          }}
           onKeyDown={e => { if (e.key === "Enter") handleSave(); }}
           style={{ ...labInput, flex: 1, fontSize: 16, fontWeight: 700, padding: "6px 10px" }} />
       </div>
       {/* Photo: file / camera, link, or paste */}
       <PhotoPicker photo={item.photo} name={primary} lang={lang} onChange={url => onUpdate(item.id, { photo: url })} />
       <div style={labLabel}>{t(lang, "brand")}</div>
-      <input type="text" value={brand} onChange={e => setBrand(e.target.value)}
+      <input type="text" value={brand} onChange={e => edit("brand", setBrand)(e.target.value)}
         aria-label={t(lang, "brand")} placeholder={t(lang, "brandExample")}
         style={{ ...labInput, marginBottom: 6, fontSize: 13, padding: "10px 14px" }} />
       {item.checked && (
@@ -487,18 +506,12 @@ export default function ItemDetail({
       {editHeader}
       <div>
         <div style={labLabel}>{t(lang, "quantity")}</div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <input type="number" inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)}placeholder="1"
-            style={{ ...labInput, width: 70, textAlign: "center", flex: "none" }} />
-          <select value={unit} onChange={e => { setUnit(e.target.value); setTimeout(() => onUpdate(item.id, { qty, unit: e.target.value, note }), 0); }}
-            style={{ ...labInput, flex: 1, appearance: "none", WebkitAppearance: "none", backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%238b92a8' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 14px center", paddingRight: 30 }}>
-            {UNITS.map(u => <option key={u.value} value={u.value} style={{ background: "var(--color-bg)", color: "var(--color-text)" }}>{u.label}</option>)}
-          </select>
-        </div>
+        <QuantityField qty={qty} unit={unit} lang={lang} onQty={edit("qty", setQty)}
+          onUnit={u => { setUnit(u); onUpdate(item.id, { unit: u }); }} />
       </div>
       <div>
         <div style={labLabel}>{t(lang, "note")}</div>
-        <input type="text" value={note} onChange={e => setNote(e.target.value)}placeholder={t(lang, "notePlaceholder")}
+        <input type="text" value={note} onChange={e => edit("note", setNote)(e.target.value)} placeholder={t(lang, "notePlaceholder")}
           style={labInput} />
       </div>
       <div>
@@ -557,13 +570,13 @@ export default function ItemDetail({
 
   const transPane = (
     <div key="t0" style={{ padding: "12px 16px", flex: 1 }}>
-      <div style={{ textAlign: "center", marginBottom: 10 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={32} /></span>{" "}<span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-accent)" }}>{formatQtyUnit(qty, unit, lang)}</span></div>
+      <div style={{ textAlign: "center", marginBottom: 10 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={32} /></span>{" "}<span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-accent-ink)" }}>{formatQtyUnit(qty, unit, lang)}</span></div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 6 }}>
         {[{ flag: (tr[`${userLang}-${myCountry}`] && getCountryFlag(myCountry)) || getLangFlag(userLang), word: myWord, label: t(lang, "yourLanguage"), bg: "color-mix(in srgb, var(--color-info) 8%, transparent)", border: "color-mix(in srgb, var(--color-info) 20%, transparent)", color: "var(--color-text)" },
           ...(showShelf || shelfWord.toLowerCase() !== myWord.toLowerCase() ? [{ flag: countryFlag || getLangFlag(shelfLang), word: shelfWord, label: t(lang, "shelfLabel"), bg: "color-mix(in srgb, var(--color-shelf) 8%, transparent)", border: "color-mix(in srgb, var(--color-shelf) 20%, transparent)", color: "var(--color-shelf)" }] : []),
         ].map((row, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 12, background: row.bg, border: `1.5px solid ${row.border}` }}>
-            <span style={{ fontSize: 20 }}>{row.flag}</span><span style={{ fontSize: 17, fontWeight: 800, flex: 1, color: row.color }}>{row.word}</span><span style={{ fontSize: 9, color: "var(--color-text-muted)", fontWeight: 600 }}>{row.label}</span>
+            <span style={{ fontSize: 20 }}>{row.flag}</span><span style={{ fontSize: 17, fontWeight: 800, flex: 1, minWidth: 0, overflowWrap: "anywhere", color: row.color }}>{row.word}</span><span style={{ fontSize: 9, color: "var(--color-text-muted)", fontWeight: 600 }}>{row.label}</span>
           </div>
         ))}
       </div>
@@ -577,11 +590,11 @@ export default function ItemDetail({
               style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", minHeight: 44, background: "transparent", border: "none", cursor: row.countries.length ? "pointer" : "default", fontFamily: "inherit", textAlign: "left" }}>
               <span style={{ width: 12, fontSize: 10, color: "var(--color-text-muted)" }}>{row.countries.length ? (isOpen ? "▾" : "▸") : ""}</span>
               <span style={{ fontSize: 21 }}>{row.flag}</span>
-              <span style={{ fontSize: 13, color: "var(--color-text-soft)", flex: 1, minWidth: 0 }}>{row.name}</span>
+              <span style={{ fontSize: 13, color: "var(--color-text-soft)", flex: "1 0 auto", maxWidth: "50%" }}>{row.name}</span>
               {row.varies && (
-                <span style={{ fontSize: 10, fontWeight: 700, color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{t(lang, "variesByCountry")}</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: "var(--color-accent-ink)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{t(lang, "variesByCountry")}</span>
               )}
-              <span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-text)", textAlign: "right" }}>{capitalize(row.word)}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-text)", textAlign: "right", minWidth: 0, overflowWrap: "anywhere" }}>{capitalize(row.word)}</span>
             </button>
             {isOpen && (
               <div style={{ padding: "0 12px 8px 34px", display: "flex", flexDirection: "column" }}>
@@ -629,7 +642,7 @@ export default function ItemDetail({
       <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 8 }}>
         <button type="button" onClick={() => setActiveTab("show")}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
-        <button type="button" onClick={() => onDelete(item.id) /* the parent leaves the detail itself */}
+        <button type="button" onClick={() => { edited.current.clear(); onDelete(item.id); } /* the parent leaves the detail itself */}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-danger)", border: "none", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "deleteThis")}</button>
       </div>
     </div>
@@ -640,7 +653,7 @@ export default function ItemDetail({
     const asking = askDelete === id;
     return (
       <button type="button" aria-label={t(lang, asking ? "deleteSure" : "deleteThis")}
-        onClick={() => (asking ? run(id) : setAskDelete(id))} onBlur={() => setAskDelete(a => (a === id ? null : a))}
+        onClick={() => { if (!asking) { setAskDelete(id); asked(); } else if (!tooSoon()) run(id); }} onBlur={() => setAskDelete(a => (a === id ? null : a))}
         style={{ minWidth: 44, minHeight: 44, margin: "-8px -6px -8px 0", padding: "0 8px", borderRadius: 10, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: asking ? 12 : 15, fontWeight: 700, flexShrink: 0, background: asking ? "var(--color-danger-strong)" : "transparent", color: asking ? "#fff" : "var(--color-text-muted)" }}>
         {asking ? t(lang, "deleteSure") : "🗑"}
       </button>
@@ -702,14 +715,14 @@ export default function ItemDetail({
         </select>
       </div>
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" onClick={() => { setShowAddPriceForm(false); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
-        <button type="button" onClick={handleAddPrice} disabled={!newPriceStore.trim() || !newPriceValue.trim()} style={{ flex: 1, padding: "8px 0", borderRadius: 8, background: "linear-gradient(135deg,color-mix(in srgb, var(--color-accent) 85%, #fff),color-mix(in srgb, var(--color-accent) 85%, #000))", border: "none", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: (!newPriceStore.trim() || !newPriceValue.trim()) ? 0.5 : 1 }}>{t(lang, "save")}</button>
+        <button type="button" onClick={() => { setShowAddPriceForm(false); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
+        <button type="button" onClick={handleAddPrice} disabled={!newPriceStore.trim() || !newPriceValue.trim()} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "var(--color-accent)", border: "none", color: "var(--color-on-accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: (!newPriceStore.trim() || !newPriceValue.trim()) ? 0.5 : 1 }}>{t(lang, "save")}</button>
       </div>
     </div>
   ) : null;
 
   const addPriceButton = !showAddPriceForm ? (
-    <button type="button" onClick={() => setShowAddPriceForm(true)} style={{ marginTop: "auto", width: "100%", padding: "10px 0", borderRadius: 10, background: "transparent", border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>+ {t(lang, "addPrice")}</button>
+    <button type="button" onClick={() => setShowAddPriceForm(true)} style={{ marginTop: "auto", width: "100%", minHeight: 44, padding: "10px 0", borderRadius: 10, background: "transparent", border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>+ {t(lang, "addPrice")}</button>
   ) : null;
 
   const pricePane = (
@@ -746,9 +759,9 @@ export default function ItemDetail({
       <div style={{ display: "flex", gap: 6 }}>
         {(["list", "all"] as const).map(s => (
           <button key={s} type="button" onClick={() => setStatsScope(s)}
-            style={{ flex: 1, minHeight: 40, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600,
+            style={{ flex: 1, minHeight: 44, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600,
               background: statsScope === s ? "var(--color-accent)" : "color-mix(in srgb, var(--color-text) 6%, transparent)",
-              color: statsScope === s ? "#fff" : "var(--color-text-soft)" }}>
+              color: statsScope === s ? "var(--color-on-accent)" : "var(--color-text-soft)" }}>
             {t(lang, s === "list" ? "thisList" : "allMyLists")}
           </button>
         ))}
@@ -800,7 +813,7 @@ export default function ItemDetail({
         onKeyDown={e => { if (e.key === "Enter") handleAddComment(); }}
         style={{ flex: 1, fontSize: 12, padding: "8px 12px" }}
       />
-      <button type="button" aria-label={t(lang, "sendComment")} onClick={handleAddComment} disabled={!newCommentText.trim()} style={{ padding: "8px 14px", borderRadius: 10, background: btnBg, border: "none", color: "#fff", fontSize: 14, cursor: "pointer", opacity: newCommentText.trim() ? 1 : 0.5 }}>{btnIcon}</button>
+      <button type="button" aria-label={t(lang, "sendComment")} onClick={handleAddComment} disabled={!newCommentText.trim()} style={{ minHeight: 44, minWidth: 44, padding: "8px 14px", borderRadius: 10, background: btnBg, border: "none", color: "var(--color-on-accent)", fontSize: 14, cursor: "pointer", opacity: newCommentText.trim() ? 1 : 0.5 }}>{btnIcon}</button>
     </div>
   );
 
@@ -815,7 +828,7 @@ export default function ItemDetail({
           <div style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: 2, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>{c.t}{c.isMe && deleteButton(c.id, handleDeleteComment)}</div>
         </div>
       ))}
-      {commInputRow(t(lang, "writeComment"), "linear-gradient(135deg,color-mix(in srgb, var(--color-accent) 85%, #fff),color-mix(in srgb, var(--color-accent) 85%, #000))", "→")}
+      {commInputRow(t(lang, "writeComment"), "var(--color-accent)", "→")}
     </div>
   );
 

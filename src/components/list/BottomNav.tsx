@@ -10,11 +10,16 @@ interface BottomNavProps {
   lang: string;
   /** Badge on Members (pending join requests). */
   pendingCount?: number;
+  /** The +: in its place; hidden while a big one is in the middle of an
+   *  empty list; or coming down from there once it isn't empty. */
+  plus?: "still" | "hidden" | "landing";
+  /** It has come down. */
+  onLanded?: () => void;
 }
 
 // 60px bottom bar, icons only (labels in aria-label). The active tab gets a
 // soft orange pill; the + on the far right opens the add sheet (3.3).
-export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0 }: BottomNavProps) {
+export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, plus = "still", onLanded }: BottomNavProps) {
   const tabs: Array<{ id: ListTab; label: string; Icon: typeof IconList }> = [
     { id: "list", label: t(lang, "tabList"), Icon: IconList },
     { id: "store", label: t(lang, "tabStore"), Icon: IconStore },
@@ -58,9 +63,10 @@ export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0 }:
         <button
           type="button"
           onClick={onAdd}
+          onAnimationEnd={onLanded}
           aria-label={t(lang, "addProduct")}
-          className="shrink-0 w-12 h-12 ml-1 rounded-2xl flex items-center justify-center text-on-accent cursor-pointer active:brightness-90"
-          style={{ background: "var(--color-accent)" }}
+          className={`${plus === "landing" ? "plus-landing" : ""} shrink-0 w-12 h-12 ml-1 rounded-2xl flex items-center justify-center text-on-accent cursor-pointer active:brightness-90`}
+          style={{ background: "var(--color-accent)", visibility: plus === "hidden" ? "hidden" : undefined }}
         >
           <IconPlus size={26} strokeWidth={2.6} />
         </button>

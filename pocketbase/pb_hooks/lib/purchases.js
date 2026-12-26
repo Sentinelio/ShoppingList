@@ -13,9 +13,14 @@ function productKey(record) {
   return { tr, key: String(tr.en || record.getString("original") || "").trim().toLowerCase() }
 }
 
-function logPurchase(app, item, userId) {
+// `again`: it was ticked already, so its purchase may be from hours ago.
+function logPurchase(app, item, userId, again) {
   const { tr, key } = productKey(item)
   if (!key) return
+  // Two people ticking it at once both arrive here: only the first one counts.
+  // (Unticked in that time, its purchase would have been deleted.)
+  const since = again ? "" : pbDate(new Date(Date.now() - UNDO_MS))
+  if (app.findRecordsByFilter("purchases", "item_id = {:id} && created_at >= {:since}", "", 1, 0, { id: item.id, since: since }).length) return
   let buyer = userId || item.getString("added_by")
   // An admin working in a list they aren't a member of isn't named in it
   // (babelcart_admin.pb.js), nor in its purchases.

@@ -1,0 +1,169 @@
+# N categoría | en | es | pl | de | fr | pt | nl  [| otros nombres: es:a,b;pl:c]      = producto nuevo
+# A nombre en inglés | es:a,b;pl:c;en:d                                                = otros nombres de uno que ya existe
+A baguette | es:barra de pan
+A cotton swab | es:bastoncillos,bastoncillos para los oídos;pl:patyczki do uszu;en:cotton buds
+A dishwasher tablet | es:pastillas para el lavavajillas,pastillas lavabajillas;en:dishwasher pods
+A chicken drumstick | pl:podudzie z kurczaka;es:jamoncitos de pollo
+A chicken wing | es:alitas de pollo
+A gherkin | pl:ogórki konserwowe;es:pepinillos en vinagre;en:pickles
+A flaxseed | pl:siemię lniane;es:linaza
+A cream cheese | es:queso de untar,queso crema para untar;pl:serek do smarowania
+A stock cube | es:pastillas de caldo,cubitos de caldo;pl:kostka bulionowa
+A pork loin | es:lomo;pl:schab
+A pork ribs | es:costillas;pl:żeberka;en:ribs
+A mixed nuts | es:frutos secos;pl:bakalie;en:nuts
+A peanut butter | es:crema de cacahuete
+A peanut | pl:orzeszki ziemne;es:maní
+A floor cleaner | es:limpiasuelos;pl:płyn do mycia podłóg
+A cleaning cloth | es:bayetas,trapos;pl:ściereczki
+A shaving cream | es:espuma de afeitar;pl:pianka do golenia;en:shaving foam
+A moisturizer | es:crema hidratante
+A sunscreen | es:crema solar,protección solar;pl:krem z filtrem
+A baby food | es:potitos;pl:słoiczki dla dzieci
+A oat milk | es:bebida de avena;pl:napój owsiany
+A almond milk | es:bebida de almendras;pl:napój migdałowy
+A soy milk | es:bebida de soja;pl:napój sojowy
+A plant-based milk | pl:mleko roślinne;es:leche vegetal
+A freezer bag | es:bolsas de congelación,bolsas para congelar;pl:woreczki do mrożenia
+A sandwich bag | es:bolsas para bocadillos;pl:woreczki śniadaniowe
+A vegetable soup | es:crema de verduras;pl:zupa warzywna
+A baking soda | es:bicarbonato;en:bicarbonate of soda
+A sesame seed | es:sésamo;pl:sezam
+A cottage cheese | pl:serek wiejski
+A quark | pl:twaróg półtłusty,twaróg chudy,twaróg tłusty;es:queso quark
+A processed cheese | pl:serek topiony;es:queso fundido
+A ghee | pl:masło klarowane;es:mantequilla clarificada;en:clarified butter
+A crispbread | pl:chleb chrupki
+A millet | pl:kasza jaglana
+A jam | es:confitura
+A turkey breast | pl:filet z indyka
+A onion | pl:cebula
+A parsley | pl:natka pietruszki
+A mineral water | pl:woda niegazowana;es:agua sin gas;en:still water
+A potato chips | pl:chipsy;en:crisps
+A laundry detergent | pl:płyn do prania;es:detergente líquido;en:washing liquid
+A laundry capsule | en:laundry pods;es:cápsulas para la ropa
+A dish soap | pl:płyn do naczyń;en:washing-up liquid;es:lavavajillas a mano
+A rinse aid | pl:nabłyszczacz do zmywarki,nabłyszczacz
+A drain cleaner | pl:kret do rur,kret;en:drain unblocker
+A conditioner | pl:odżywka do włosów;en:hair conditioner;es:suavizante para el pelo
+A descaler | en:limescale remover;es:antical
+A bacon | en:bacon rashers
+A french fries | en:oven chips;es:patatas congeladas
+A trash bag | en:bin bags,bin liners
+A aluminum foil | en:kitchen foil,tin foil
+A oats | en:porridge oats,oatmeal,rolled oats;es:copos de avena
+A barbecue sauce | en:bbq sauce;es:salsa bbq
+A tomato paste | es:tomate concentrado
+A blackcurrant | pl:porzeczki
+N dairy | sliced cheese | queso en lonchas | ser w plastrach | Käsescheiben | fromage en tranches | queijo fatiado | plakjes kaas | es:queso para sándwich
+N dairy | yellow cheese | queso amarillo | ser żółty | Schnittkäse | fromage à pâte pressée | queijo amarelo | jonge kaas
+N dairy | sour cream 12% | nata agria 12% | śmietana 12% | Sauerrahm 12% | crème aigre 12% | creme azedo 12% | zure room 12%
+N dairy | sour cream 18% | nata agria 18% | śmietana 18% | Sauerrahm 18% | crème aigre 18% | creme azedo 18% | zure room 18%
+N dairy | whipping cream 30% | nata para montar 30% | śmietanka 30% | Schlagsahne 30% | crème entière 30% | natas para bater 30% | slagroom 30% | pl:śmietana 30%;en:cream 30%
+N breads | breadcrumbs | pan rallado | bułka tarta | Paniermehl | chapelure | pão ralado | paneermeel
+N breads | flour tortillas | tortillas de trigo | tortille pszenne | Weizentortillas | tortillas de blé | tortilhas de trigo | tarwetortilla's | en:wraps,tortilla wraps;es:wraps;pl:wrapy
+A sandwich loaf | en:sliced bread,sandwich bread,toast bread;es:pan de sándwich
+A whole grain bread | en:wholemeal bread,whole wheat bread;pl:chleb razowy
+N breads | kaiser rolls | panecillos kaiser | kajzerki | Kaisersemmeln | petits pains Kaiser | pãezinhos kaiser | kaiserbroodjes
+N frozen | garlic bread | pan de ajo | chleb czosnkowy | Knoblauchbrot | pain à l'ail | pão de alho | knoflookbrood
+N condiments | tomato sauce | tomate frito | sos pomidorowy | Tomatensauce | sauce tomate | molho de tomate | tomatensaus | es:salsa de tomate
+N condiments | crushed tomatoes | tomate triturado | pomidory krojone w puszce | gehackte Tomaten | tomates concassées | tomate triturado | gehakte tomaten | es:tomate natural triturado
+N condiments | passata | passata de tomate | passata | passierte Tomaten | purée de tomates | polpa de tomate | gezeefde tomaten | es:tomate tamizado
+N condiments | broth | caldo | bulion | Brühe | bouillon | caldo | bouillon | pl:rosołek;en:stock
+N condiments | chicken broth | caldo de pollo | bulion drobiowy | Hühnerbrühe | bouillon de poulet | caldo de galinha | kippenbouillon | en:chicken stock
+N condiments | vegetable broth | caldo de verduras | bulion warzywny | Gemüsebrühe | bouillon de légumes | caldo de legumes | groentebouillon | en:vegetable stock
+N grains | beans | alubias | fasola | Bohnen | haricots secs | feijão | bonen | es:judías,habichuelas
+N frozen | canned corn | maíz en lata | kukurydza w puszce | Mais aus der Dose | maïs en boîte | milho em lata | maïs in blik | es:maíz dulce;en:sweetcorn,sweet corn;pl:kukurydza konserwowa
+N beef_pork | ground meat | carne picada | mięso mielone | Hackfleisch | viande hachée | carne picada | gehakt | en:minced meat,mince;es:carne molida
+N cold_cuts | serrano ham | jamón serrano | szynka serrano | Serrano-Schinken | jambon serrano | presunto serrano | serranoham | es:jamón curado
+N cold_cuts | cooked ham | jamón cocido | szynka gotowana | Kochschinken | jambon cuit | fiambre | gekookte ham | es:jamón york,jamón de york
+N cold_cuts | sobrasada | sobrasada | sobrasada | Sobrasada | soubressade | sobrasada | sobrasada
+N cold_cuts | Silesian sausage | salchicha de Silesia | kiełbasa śląska | Schlesische Wurst | saucisse de Silésie | salsicha da Silésia | Silezische worst
+N cold_cuts | smoked pork loin | lomo de cerdo ahumado | polędwica sopocka | geräucherter Schweinelachs | filet de porc fumé | lombo de porco fumado | gerookte varkenshaas
+N cold_cuts | head cheese | cabeza de jabalí | salceson | Presskopf | fromage de tête | queijo de cabeça | hoofdkaas
+N cold_cuts | pâté | paté | pasztet | Pastete | pâté | patê | paté
+N condiments | lard | manteca de cerdo | smalec | Schmalz | saindoux | banha de porco | reuzel
+N beef_pork | rabbit | conejo | królik | Kaninchen | lapin | coelho | konijn
+N beef_pork | lamb | cordero | jagnięcina | Lammfleisch | agneau | borrego | lamsvlees
+N frozen | ice cubes | cubitos de hielo | kostki lodu | Eiswürfel | glaçons | cubos de gelo | ijsblokjes | es:hielo;pl:lód;en:ice
+N frozen | frozen vegetables | verduras congeladas | mrożone warzywa | Tiefkühlgemüse | légumes surgelés | legumes congelados | diepvriesgroenten | pl:mrożonka warzywna
+N frozen | frozen berries | frutos rojos congelados | mrożone owoce leśne | Tiefkühlbeeren | fruits rouges surgelés | frutos vermelhos congelados | diepvriesbessen
+N frozen | hash browns | tortitas de patata rallada | placki hash brown | Rösti-Ecken | galettes hash brown | batata rosti | rösti rondjes
+N frozen | croquettes | croquetas | krokiety | Kroketten | croquettes | croquetes | kroketten
+N frozen | small empanadas | empanadillas | pierożki empanadas | kleine Empanadas | petites empanadas | empanadilhas | kleine empanada's
+N frozen | potato omelette | tortilla de patatas | omlet ziemniaczany | Kartoffeltortilla | omelette aux pommes de terre | tortilha de batata | aardappeltortilla | en:Spanish omelette
+N frozen | gazpacho | gazpacho | gazpacho | Gazpacho | gaspacho | gaspacho | gazpacho
+N frozen | puff pastry | masa de hojaldre | ciasto francuskie | Blätterteig | pâte feuilletée | massa folhada | bladerdeeg | es:hojaldre
+N frozen | pizza dough | masa de pizza | ciasto na pizzę | Pizzateig | pâte à pizza | massa de pizza | pizzadeeg
+N frozen | pierogi | pierogi | pierogi | Pierogi | pierogi | pierogi | pierogi
+N frozen | potato and cheese pierogi | pierogi de patata y queso | pierogi ruskie | Pierogi mit Kartoffeln und Käse | pierogi pommes de terre et fromage | pierogi de batata e queijo | pierogi met aardappel en kaas
+N frozen | small pierogi for borscht | pierogi pequeños para sopa | uszka | kleine Teigtaschen für Borschtsch | petits pierogi pour bortsch | pierogi pequenos para sopa | kleine pierogi voor borsjt
+N frozen | potato dumplings | ñoquis polacos de patata | kopytka | polnische Kartoffelklöße | quenelles de pommes de terre | nhoques polacos de batata | Poolse aardappelknoedels
+N frozen | stuffed potato dumplings | bolas de patata rellenas | pyzy | gefüllte Kartoffelklöße | boulettes de pommes de terre farcies | bolinhos de batata recheados | gevulde aardappelknoedels
+N frozen | Silesian dumplings | ñoquis de Silesia | kluski śląskie | Schlesische Klöße | quenelles silésiennes | nhoques da Silésia | Silezische knoedels
+N frozen | fruit dumplings | bolas de patata rellenas de fruta | knedle | Obstknödel | boulettes aux fruits | bolinhos recheados de fruta | fruitknoedels
+N frozen | cabbage rolls | rollitos de col rellenos | gołąbki | Kohlrouladen | choux farcis | charutos de couve | koolrolletjes
+N frozen | bigos | bigos | bigos | Bigos | bigos | bigos | bigos | en:hunter's stew
+N frozen | potato pancakes | tortitas de patata | placki ziemniaczane | Kartoffelpuffer | galettes de pommes de terre | panquecas de batata | aardappelpannenkoekjes
+N frozen | thin pancakes | crepes | naleśniki | Pfannkuchen | crêpes | crepes | pannenkoeken | en:pancakes,crepes;es:tortitas
+N frozen | small sweet pancakes | tortitas dulces polacas | racuchy | kleine Hefepfannkuchen | petites crêpes épaisses | panquecas polacas | kleine gistpannenkoekjes
+N frozen | tripe soup | sopa de callos | flaki | Kuttelsuppe | soupe aux tripes | sopa de tripas | penssoep | es:callos
+A chicken soup | pl:rosół;es:caldo con fideos
+N frozen | sour rye soup | sopa agria de centeno | żurek | saure Roggensuppe | soupe aigre de seigle | sopa azeda de centeio | zure roggesoep
+N frozen | red borscht | sopa de remolacha | barszcz czerwony | Rote-Bete-Suppe | bortsch rouge | sopa de beterraba | rodebietensoep | en:borscht,beetroot soup;pl:barszcz;es:borsch
+N frozen | white borscht | sopa blanca polaca | barszcz biały | weiße Barszcz-Suppe | bortsch blanc | borsch branco | witte borsjt
+N frozen | cucumber soup | sopa de pepinillos | zupa ogórkowa | Salzgurkensuppe | soupe aux cornichons | sopa de pepino em conserva | augurkensoep | pl:ogórkowa
+N frozen | instant soup | sopa instantánea | zupa w proszku | Tütensuppe | soupe instantanée | sopa instantânea | instantsoep | es:sopa de sobre
+N frozen | mashed potatoes | puré de patatas | puree ziemniaczane | Kartoffelpüree | purée de pommes de terre | puré de batata | aardappelpuree
+N frozen | vegetable salad with mayonnaise | ensaladilla | sałatka jarzynowa | Gemüsesalat mit Mayonnaise | macédoine à la mayonnaise | salada russa | huzarensalade | es:ensaladilla rusa
+N frozen | coleslaw | ensalada de col | surówka | Krautsalat | salade de chou | salada de repolho | koolsalade | pl:surówka z kapusty,colesław
+N vegetables | fermented cucumbers | pepinillos fermentados | ogórki kiszone | Salzgurken | cornichons fermentés | pepinos fermentados | zure augurken | es:pepinillos agrios;en:sour pickles;pl:kiszone ogórki
+N vegetables | lightly fermented cucumbers | pepinillos poco fermentados | ogórki małosolne | halbsaure Gurken | cornichons demi-sel | pepinos meio fermentados | halfzure augurken
+N condiments | horseradish with beetroot | rábano picante con remolacha | ćwikła | Meerrettich mit Roter Bete | raifort à la betterave | raiz-forte com beterraba | mierikswortel met biet
+N condiments | strawberry jam | mermelada de fresa | dżem truskawkowy | Erdbeermarmelade | confiture de fraises | compota de morango | aardbeienjam
+N condiments | cranberry jam | mermelada de arándanos rojos | dżem żurawinowy | Preiselbeermarmelade | confiture de canneberges | compota de arando vermelho | cranberryjam
+N condiments | plum butter | mermelada espesa de ciruela | powidła śliwkowe | Pflaumenmus | confiture épaisse de prunes | compota de ameixa | pruimenmoes | pl:powidła;en:plum jam;es:mermelada de ciruela
+N condiments | vanilla sugar | azúcar vainillado | cukier waniliowy | Vanillezucker | sucre vanillé | açúcar baunilhado | vanillesuiker | pl:cukier wanilinowy;es:azúcar avainillado
+N condiments | caraway | alcaravea | kminek | Kümmel | carvi | alcaravia | karwij | en:caraway seeds
+N condiments | chicken seasoning | condimento para pollo | przyprawa do kurczaka | Hähnchengewürz | épices pour poulet | tempero para frango | kipkruiden | es:especias para pollo
+N condiments | capers | alcaparras | kapary | Kapern | câpres | alcaparras | kappertjes
+N condiments | sweetener | edulcorante | słodzik | Süßstoff | édulcorant | adoçante | zoetstof | es:sacarina
+N condiments | garlic sauce | salsa de ajo | sos czosnkowy | Knoblauchsauce | sauce à l'ail | molho de alho | knoflooksaus
+N condiments | tartar sauce | salsa tártara | sos tatarski | Remoulade | sauce tartare | molho tártaro | tartaarsaus
+N condiments | Korean BBQ sauce | salsa barbacoa coreana | koreański sos BBQ | koreanische BBQ-Sauce | sauce barbecue coréenne | molho barbecue coreano | Koreaanse bbq-saus
+N condiments | gochujang | gochujang | gochujang | Gochujang | gochujang | gochujang | gochujang
+N condiments | gravy | salsa de carne | sos pieczeniowy | Bratensoße | sauce au jus | molho de carne | jus
+N condiments | cooking spray | aceite en espray | olej w sprayu | Backspray | huile en spray | óleo em spray | bakspray | en:olive oil spray;es:aceite en spray
+N grains | noodles | fideos chinos | makaron azjatycki | asiatische Nudeln | nouilles | massa chinesa | noedels | es:noodles
+N grains | gluten-free noodles | fideos sin gluten | makaron nitki bezglutenowy | glutenfreie Fadennudeln | nouilles sans gluten | aletria sem glúten | glutenvrije noedels
+N grains | popcorn kernels | maíz para palomitas | kukurydza na popcorn | Popcornmais | maïs à pop-corn | milho para pipocas | popcornmaïs
+N snacks | gluten-free cookies | galletas sin gluten | ciastka bezglutenowe | glutenfreie Kekse | biscuits sans gluten | bolachas sem glúten | glutenvrije koekjes
+N dairy | custard | natillas | krem budyniowy | Vanillecreme | crème anglaise | creme de ovos | vla | es:crema de vainilla
+N snacks | pudding | pudin | budyń | Pudding | pudding | pudim | pudding | es:pudding
+N snacks | fruit kissel | gelatina ligera de fruta | kisiel | Fruchtgrütze | kissel aux fruits | gelatina leve de fruta | vruchtenkissel
+N snacks | jelly | gelatina de postre | galaretka | Götterspeise | gelée dessert | gelatina de sobremesa | gelatinepudding | en:jello
+N cold_cuts | meat in aspic | carne en gelatina | galareta | Sülze | viande en gelée | carne em gelatina | vlees in gelei
+N drinks | fruit compote drink | bebida de fruta cocida | kompot | Kompottgetränk | boisson aux fruits cuits | bebida de fruta cozida | vruchtencompotedrank
+N pastries | gingerbread | pan de jengibre | piernik | Lebkuchen | pain d'épices | pão de gengibre | peperkoek | pl:pierniki
+N pastries | filled doughnuts | berlinas | pączki | Berliner | beignets fourrés | bolas de Berlim | berlinerbollen | en:doughnuts,donuts;es:donuts;pl:pączek,donuty
+N snacks | chocolate-covered marshmallow | malvavisco cubierto de chocolate | ptasie mleczko | Schaumkonfekt mit Schokolade | guimauve au chocolat | marshmallow com chocolate | chocolademarshmallow
+N snacks | pretzel sticks | palitos salados | paluszki | Salzstangen | bretzels bâtonnets | palitos salgados | zoute sticks | pl:paluszki słone,słone paluszki
+N snacks | breadsticks | colines | paluszki chlebowe | Grissini | gressins | grissini | soepstengels | es:picos,grisines;pl:grissini
+N drinks | coffee capsules | cápsulas de café | kapsułki do kawy | Kaffeekapseln | capsules de café | cápsulas de café | koffiecapsules | en:coffee pods;pl:kawa w kapsułkach
+N smoked_cured_fish | herring in oil | arenques en aceite | śledzie w oleju | Heringe in Öl | harengs à l'huile | arenques em óleo | haring in olie
+N smoked_cured_fish | herring in cream | arenques en nata | śledzie w śmietanie | Heringe in Sahnesauce | harengs à la crème | arenques em natas | haring in roomsaus
+N vitamins | protein powder | proteína en polvo | odżywka białkowa | Proteinpulver | protéine en poudre | proteína em pó | eiwitpoeder | pl:białko w proszku
+N household | insecticide | insecticida | środek owadobójczy | Insektenspray | insecticide | inseticida | insecticide | es:matamoscas,matamosquitos;pl:spray na owady
+N household | matches | cerillas | zapałki | Streichhölzer | allumettes | fósforos | lucifers | es:fósforos
+N household | lighter | mechero | zapalniczka | Feuerzeug | briquet | isqueiro | aansteker | es:encendedor
+A clothes pegs | en:clothespins;es:pinzas de la ropa,pinzas para tender;pl:klamerki do bielizny,spinacze do bielizny
+N household | clothes hangers | perchas | wieszaki | Kleiderbügel | cintres | cabides | kledinghangers | en:hangers,coat hangers
+N household | light bulbs | bombillas | żarówki | Glühbirnen | ampoules | lâmpadas | gloeilampen
+N household | grave candles | velas para el cementerio | znicze | Grablichter | bougies de cimetière | velas de cemitério | grafkaarsen
+N pet_food | cat food | comida para gatos | karma dla kota | Katzenfutter | nourriture pour chat | comida para gatos | kattenvoer | es:pienso para gatos
+A herring | pl:śledzie
+A adhesive bandage | pl:plastry
+A hamburger bun | en:burger buns
+A panty liner | pl:wkładki higieniczne;es:salvaslips
+N computers | tablet computer | tablet | tablet | Tablet | tablette | tablet | tablet

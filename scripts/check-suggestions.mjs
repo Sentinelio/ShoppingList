@@ -4,28 +4,35 @@
 // list must satisfy the rules in src/lib/suggestRank.ts.
 //
 // Usage: npm run check:suggest -- [path/to/data.db]
+//   --every N: only one query in N, spread over the dictionary (all of them
+//   take over half an hour).
 //   (default <repo>/Servidor/pb_data/data.db, the live server, opened read-only)
 
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import {
   normalize, rankSuggestions, matchTier, exactSuggestion, shownName, otherNames, sameName,
-  localToEntry, remoteToEntry, mergeEntries,
+  localToEntry, remoteToEntry, mergeEntries, aliasEntries,
 } from "../src/lib/suggestRank.ts";
 import { LOCAL_DICTIONARY } from "../src/data/localDictionary.ts";
 
-const DB = process.argv[2] || fileURLToPath(new URL("../Servidor/pb_data/data.db", import.meta.url));
+const args = process.argv.slice(2);
+const at = args.indexOf("--every");
+const EVERY = at >= 0 ? Number(args.splice(at, 2)[1]) || 1 : 1;
+const DB = args[0] || fileURLToPath(new URL("../Servidor/pb_data/data.db", import.meta.url));
 const USER_LANGS = ["es", "en", "pl"];
 const LIMIT = 8; // what the add sheet asks for
 
 const db = new DatabaseSync(DB, { readOnly: true });
-const remote = db.prepare("SELECT key, translations, category, store_type FROM dictionary").all()
-  .map(r => remoteToEntry({ ...r, translations: JSON.parse(r.translations || "{}") }));
-const entries = mergeEntries(LOCAL_DICTIONARY.map(localToEntry), remote);
+const rows = db.prepare("SELECT * FROM dictionary").all()
+  .map(r => ({ ...r, translations: JSON.parse(r.translations || "{}"), aliases: JSON.parse(r.aliases || "null") }));
+const remote = rows.map(remoteToEntry);
+const entries = mergeEntries(LOCAL_DICTIONARY.map(localToEntry), remote).concat(rows.flatMap(aliasEntries));
 
 const words = n => n.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const wordStarts = (n, q) => n.startsWith(q) || words(n).some(w => w.startsWith(q));
-const names = e => Object.values(e.translations).filter(Boolean).map(normalize);
+const own = e => Object.entries(e.translations).filter(([l, n]) => n && (!e.aliasLang || l === e.aliasLang));
+const names = e => own(e).map(([, n]) => normalize(n));
 
 // Every word prefix of 2–5 letters, plus every whole name.
 const queries = new Set();
@@ -44,8 +51,9 @@ const flag = (rule, detail) => {
 };
 let lists = 0, withExact = 0, withTyped = 0, totalResults = 0;
 
+let turn = 0;
 for (const q of queries) {
-  if (q.length < 2) continue;
+  if (q.length < 2 || turn++ % EVERY) continue;
   for (const ul of USER_LANGS) {
     const res = rankSuggestions(entries, q, ul, LIMIT);
     lists++;
@@ -55,7 +63,9 @@ for (const q of queries) {
     const startsExist = tiers.some(t => t >= 0 && t <= 4);
     // Tiers 0-1 (what was typed, or its singular/plural) are offered once.
     const eligible = Math.min(1, tiers.filter(t => t === 0 || t === 1).length) + tiers.filter(t => t >= 2 && (t <= 4 || (!startsExist && q.length >= 4))).length;
-    const anyExact = entries.some(e => Object.entries(e.translations).some(([l, n]) => n && sameName(normalize(n).trim(), q, l)));
+    // "What was typed", only in my language (and its variants) or English:
+    // other languages' equal words are offered, never taken for it.
+    const anyExact = entries.some(e => own(e).some(([l, n]) => (l.split("-")[0] === ul || l === "en") && sameName(normalize(n).trim(), q, l)));
 
     // 1. Tiers never go back up.
     for (let i = 1; i < res.length; i++) {
@@ -84,7 +94,7 @@ for (const q of queries) {
     // 6. Supermarket first within a tier.
     for (let i = 1; i < res.length; i++) {
       const a = res[i - 1], b = res[i];
-      if (a.tier === b.tier && a.storeType !== "grocery" && b.storeType === "grocery") { flag("grocery first", `${where}: ${a.key} (${a.storeType}) before ${b.key}`); break; }
+      if (a.tier === b.tier && a.tier > 1 && a.storeType !== "grocery" && b.storeType === "grocery") { flag("grocery first", `${where}: ${a.key} (${a.storeType}) before ${b.key}`); break; }
     }
     // 7. Nothing missing: as many results as allowed and available.
     if (res.length !== Math.min(LIMIT, eligible)) flag("result count", `${where}: ${res.length} shown, ${eligible} eligible`);
@@ -92,7 +102,7 @@ for (const q of queries) {
 }
 
 console.log(`Dictionary: ${entries.length} entries (${remote.length} from the server, ${LOCAL_DICTIONARY.length} built in)`);
-console.log(`Checked ${lists} result lists (${queries.size} queries × ${USER_LANGS.length} user languages), ${(totalResults / lists).toFixed(1)} results each on average`);
+console.log(`Checked ${lists} result lists (${Math.ceil(queries.size / EVERY)} of ${queries.size} queries × ${USER_LANGS.length} user languages), ${(totalResults / lists).toFixed(1)} results each on average`);
 console.log(`Exact match first: ${withExact} · «as typed» row shown: ${withTyped}`);
 if (violations.size === 0) {
   console.log("All rules hold.");

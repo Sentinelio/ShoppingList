@@ -1,4 +1,5 @@
-import { pb, IS_DEMO, pbFirst, callRoute, type DictEntry as DbDictEntry } from './pocketbase';
+import { IS_DEMO } from './pocketbase';
+import { lookupProduct } from './dictSuggest';
 import { LOCAL_DICTIONARY, type DictEntry } from '../data/localDictionary';
 
 export interface TranslateResult {
@@ -30,16 +31,6 @@ LOCAL_DICTIONARY.forEach(entry => {
     }
   }
 });
-
-export function addToDictIndex(entry: DictEntry) {
-  for (const k of LANG_KEYS) {
-    const v = entry[k];
-    if (typeof v === 'string') {
-      DICT_INDEX[v.toLowerCase()] = entry;
-      DICT_INDEX[normalizeKey(v)] = entry;
-    }
-  }
-}
 
 interface LocalMatch {
   translations?: Record<string, string>;
@@ -106,136 +97,29 @@ export function findInLocalDict(text: string): LocalMatch | null {
   return null;
 }
 
+/** Names and category of a product, from the dictionary (all languages at
+ *  once, kept on the device). A name it doesn't have is kept as typed, and the
+ *  server notes it to be translated later (pb_hooks/lib/pending.js): no
+ *  paid AI, nothing to wait for. */
 export async function translateProduct(
   text: string,
   targetLangs: string[],
-  userLang: string = 'en'
+  userLang: string = 'en',
+  shelfLang?: string,
 ): Promise<TranslateResult> {
-  // 1. Local dictionary — only use if exact match
-  const local = findInLocalDict(text);
-  if (local?.exact && local.translations) {
-    // Preserve the user's input for their language if it differs from the
-    // dict entry (e.g. they typed "pimientos" but the dict has "pimiento").
-    // This keeps plurals and typos-as-typed visible to the user.
-    const userInput = text.trim();
-    const dictUserLang = local.translations[userLang];
-    if (dictUserLang && dictUserLang.toLowerCase() !== userInput.toLowerCase()) {
-      local.translations[userLang] = userInput;
-    }
-    // Check if local dict covers ALL requested languages
-    const missingLangs = targetLangs.filter(l => !local.translations![l]);
-    if (missingLangs.length === 0) {
-      return { translations: local.translations, category: local.category };
-    }
-    // Local dict has partial coverage — continue to API for missing langs
-    // but keep the local translations as a base
+  const typed = text.trim();
+  const found = await lookupProduct(typed, userLang, shelfLang);
+  if (found) {
+    const translations = { ...found.translations };
+    // Typed in my language: my word stays ("tomates", dictionary "tomate").
+    if (found.matchLang === userLang) translations[userLang] = typed;
+    // A brand is the same everywhere: the languages it lacks get it too.
+    const names = Object.values(found.translations);
+    const isBrand = names.length >= 3 && names.every(n => n === names[0]);
+    if (isBrand) for (const lang of targetLangs) translations[lang] ||= names[0];
+    return { translations, category: found.category || 'other', isBrand };
   }
-
-  // In demo mode without a backend, skip API calls
-  if (IS_DEMO) {
-    const translations: Record<string, string> = {};
-    for (const lang of targetLangs) {
-      translations[lang] = text;
-    }
-    if (!translations.en) translations.en = text;
-    return { translations, category: local?.category ?? 'other' };
-  }
-
-  // 2. PocketBase dictionary collection. Brands live there under their canonical
-  // form, but the user may type any variant ("coca cola", "COCA-COLA") —
-  // we query by the punctuation-stripped key.
-  const normalizedKey = normalizeKey(text);
-  // Names already known (server dictionary, incomplete): kept if Claude fails.
-  let known: { translations: Record<string, string>; category?: string } | null = null;
-  try {
-    // First try the exact (lowercased) key for back-compat with older rows.
-    let dbEntry: DbDictEntry | null = null;
-    const exactHit = await pbFirst<DbDictEntry>('dictionary', 'key = {:key}', { key: text.toLowerCase().trim() });
-    if (exactHit) dbEntry = exactHit;
-
-    // If nothing, look for any row whose `en` translation collapses to the
-    // same normalized key (typical for brands stored as "Coca-Cola").
-    if (!dbEntry) {
-      const candidates = await pb.collection('dictionary').getFullList<DbDictEntry>({ filter: 'is_brand = true' });
-      if (candidates) {
-        for (const row of candidates) {
-          const canonical = row.translations?.en ?? row.key;
-          if (canonical && normalizeKey(canonical) === normalizedKey) {
-            dbEntry = row;
-            break;
-          }
-        }
-      }
-    }
-
-    if (dbEntry?.translations) {
-      const translations: Record<string, string> = {};
-      for (const lang of targetLangs) {
-        if (dbEntry.translations[lang]) {
-          translations[lang] = dbEntry.translations[lang];
-        }
-      }
-      // For brands, fill any missing language with the canonical string —
-      // brand names don't translate.
-      if (dbEntry.is_brand) {
-        const canonical = dbEntry.translations.en ?? Object.values(dbEntry.translations)[0] ?? text;
-        for (const lang of targetLangs) {
-          if (!translations[lang]) translations[lang] = canonical;
-        }
-      }
-      const missingLangs = targetLangs.filter(l => !translations[l]);
-      if (missingLangs.length === 0) {
-        return {
-          translations,
-          category: dbEntry.category ?? 'other',
-          isBrand: dbEntry.is_brand ?? false,
-        };
-      }
-      // Partial coverage — continue to API but merge with what we have
-      known = { translations, category: dbEntry.category };
-    }
-  } catch { /* continue to API */ }
-
-  // 3. Server route (Claude API). It also saves the result to the
-  //    dictionary, which clients can't write to.
-  try {
-    const fnData = await callRoute<{
-      t?: Record<string, string>; c?: string; b?: boolean;
-      translations?: Record<string, string>; category?: string; isBrand?: boolean;
-    }>('translate', { text, langs: targetLangs });
-
-    // Handle both formats: {translations, category, isBrand} or {t, c, b}
-    const apiTranslations = fnData.translations ?? fnData.t ?? {};
-    const category = fnData.category ?? fnData.c ?? local?.category ?? 'other';
-    const isBrand: boolean = fnData.isBrand ?? fnData.b ?? false;
-
-    // Merge: local dict + API + DB (the shared dictionary wins: it has the
-    // names corrected by hand).
-    const translations: Record<string, string> = {
-      ...(local?.translations ?? {}),
-      ...apiTranslations,
-      ...(known?.translations ?? {}),
-    };
-
-    // For brands, backfill any missing language with the canonical string —
-    // brand names are identical in every language.
-    if (isBrand) {
-      const canonical = translations.en ?? Object.values(translations)[0] ?? text;
-      for (const lang of targetLangs) {
-        if (!translations[lang]) translations[lang] = canonical;
-      }
-    }
-
-    return { translations, category, isBrand };
-  } catch {
-    // No translation available now: keep every name we do know, and use the
-    // typed text only where there is nothing better.
-    const translations: Record<string, string> = {
-      ...(local?.translations ?? {}),
-      ...(known?.translations ?? {}),
-    };
-    if (!translations[userLang]) translations[userLang] = text;
-    if (!translations.en) translations.en = text;
-    return { translations, category: known?.category ?? local?.category ?? 'other' };
-  }
+  const translations: Record<string, string> = { [userLang]: typed, en: typed };
+  if (IS_DEMO) for (const lang of targetLangs) translations[lang] = typed;
+  return { translations, category: findInLocalDict(typed)?.category ?? 'other' };
 }

@@ -1,4 +1,4 @@
-// Nightly copy of the live PocketBase data to another disk, with the service
+// Weekly copy (Sundays 3:30) of the live PocketBase data to another disk, with the service
 // running. Scheduled task "BabelCart - copia nocturna".
 //
 //   node scripts/backup-nightly.mjs [--to J:\Backups\BabelCart] [--data <pb_data>] [--quiet]
@@ -9,7 +9,7 @@
 // ".partial" and no older copy is removed.
 // Kept: the last 30 copies, plus the first one of each of the last 12 months.
 // If the people, lists or purchases drop sharply against the last good copy,
-// the copy is kept but marked with SOSPECHOSA.txt, it warns every night and no
+// the copy is kept but marked with SOSPECHOSA.txt, it warns every time and no
 // old copy is removed. If the drop was right, delete that file.
 // To restore: stop the service and put a copy's pb_data in Servidor\.
 import { DatabaseSync, backup } from "node:sqlite";
@@ -223,7 +223,7 @@ try {
   console.error(line);
   if (!quiet) {
     try {
-      execFileSync("msg.exe", ["*", "/TIME:86400", `BabelCart: la copia de esta noche ha fallado. ${line}`], { stdio: "ignore" });
+      execFileSync("msg.exe", ["*", "/TIME:86400", `BabelCart: la copia de seguridad ha fallado. ${line}`], { stdio: "ignore" });
     } catch { /* nobody is logged in: the log has it */ }
   }
   process.exitCode = 1;

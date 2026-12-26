@@ -348,8 +348,12 @@ export async function getProductAvgsByKeys(
 
 // Helper to format currency
 export function formatPrice(value: number, currency: string): string {
-  const symbol = currency === "EUR" ? "€" : currency === "USD" ? "$" : currency === "PLN" ? "zł" : currency === "GBP" ? "£" : currency;
-  return `${value.toFixed(2)}${symbol}`;
+  // As written in the person's language ("3,49 zł"); App.tsx keeps it in <html lang>.
+  try {
+    return new Intl.NumberFormat(document.documentElement.lang || "en", { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(value);
+  } catch {
+    return `${value.toFixed(2)} ${currency}`; // not a currency code
+  }
 }
 
 // Map country code → default currency

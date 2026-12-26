@@ -1,0 +1,3498 @@
+{
+ "format": "babelcart-catalog",
+ "version": 1,
+ "exported_at": "2026-12-25T23:21:31.783Z",
+ "langs": [
+  "en",
+  "es",
+  "pl",
+  "de",
+  "fr",
+  "pt",
+  "nl"
+ ],
+ "store_types": [],
+ "categories": [],
+ "entries": [
+  {
+   "key": "baguette",
+   "translations": {
+    "de": "Baguette",
+    "en": "baguette",
+    "es": "baguette",
+    "es-ES": "barra",
+    "fr": "baguette",
+    "nl": "stokbrood",
+    "pl": "bagietka",
+    "pt": "baguete"
+   },
+   "category": "breads",
+   "store_type": "bakery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "barra de pan"
+    ]
+   }
+  },
+  {
+   "key": "cotton swab",
+   "translations": {
+    "de": "Wattestäbchen",
+    "en": "cotton swab",
+    "en-AU": "cotton bud",
+    "en-GB": "cotton bud",
+    "en-IE": "cotton bud",
+    "en-NZ": "cotton bud",
+    "es": "bastoncillo de algodón",
+    "es-AR": "hisopo",
+    "es-CL": "cotonete",
+    "es-CO": "cotonete",
+    "es-CR": "cotonete",
+    "es-EC": "hisopo",
+    "es-MX": "cotonete",
+    "es-PE": "hisopo",
+    "es-UY": "hisopo",
+    "es-VE": "cotonete",
+    "fr": "coton-tige",
+    "nl": "wattenstaafje",
+    "pl": "patyczek higieniczny",
+    "pt": "cotonete"
+   },
+   "category": "baby",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bastoncillos",
+     "bastoncillos para los oídos"
+    ],
+    "pl": [
+     "patyczki do uszu"
+    ],
+    "en": [
+     "cotton buds"
+    ]
+   }
+  },
+  {
+   "key": "dishwasher tablet",
+   "translations": {
+    "de": "Spültablette",
+    "en": "dishwasher tablet",
+    "en-US": "dishwasher pod",
+    "es": "pastilla lavavajillas",
+    "fr": "pastille lave-vaisselle",
+    "nl": "vaatwastablet",
+    "pl": "tabletka do zmywarki",
+    "pt": "pastilha para máquina de louça"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "pastillas para el lavavajillas",
+     "pastillas lavabajillas"
+    ],
+    "en": [
+     "dishwasher pods"
+    ]
+   }
+  },
+  {
+   "key": "chicken drumstick",
+   "translations": {
+    "de": "Hähnchenkeule",
+    "en": "chicken drumstick",
+    "es": "contramuslo de pollo",
+    "es-AR": "pata muslo de pollo",
+    "es-CL": "pierna de pollo",
+    "es-CR": "pierna de pollo",
+    "es-EC": "pierna de pollo",
+    "es-MX": "pierna de pollo",
+    "es-PE": "pierna de pollo",
+    "es-UY": "pata muslo de pollo",
+    "es-VE": "pierna de pollo",
+    "fr": "pilon de poulet",
+    "nl": "kippenbout",
+    "pl": "udko z kurczaka",
+    "pt": "perna de frango"
+   },
+   "category": "poultry",
+   "store_type": "butcher",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "podudzie z kurczaka"
+    ],
+    "es": [
+     "jamoncitos de pollo"
+    ]
+   }
+  },
+  {
+   "key": "chicken wing",
+   "translations": {
+    "de": "Hähnchenflügel",
+    "en": "chicken wing",
+    "es": "ala de pollo",
+    "fr": "aile de poulet",
+    "nl": "kippenvleugel",
+    "pl": "skrzydełko z kurczaka",
+    "pt": "asa de frango"
+   },
+   "category": "poultry",
+   "store_type": "butcher",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "alitas de pollo"
+    ]
+   }
+  },
+  {
+   "key": "gherkin",
+   "translations": {
+    "de": "Gewürzgurke",
+    "en": "gherkin",
+    "es": "pepinillo",
+    "fr": "cornichon",
+    "nl": "augurk",
+    "pl": "korniszon",
+    "pt": "pepininho"
+   },
+   "category": "vegetables",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "ogórki konserwowe"
+    ],
+    "es": [
+     "pepinillos en vinagre"
+    ],
+    "en": [
+     "pickles"
+    ]
+   }
+  },
+  {
+   "key": "flaxseed",
+   "translations": {
+    "de": "Leinsamen",
+    "en": "flaxseed",
+    "es": "semilla de lino",
+    "fr": "graine de lin",
+    "nl": "lijnzaad",
+    "pl": "nasiono lnu",
+    "pt": "semente de linho"
+   },
+   "category": "fruits",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "siemię lniane"
+    ],
+    "es": [
+     "linaza"
+    ]
+   }
+  },
+  {
+   "key": "cream cheese",
+   "translations": {
+    "de": "Frischkäse",
+    "en": "cream cheese",
+    "es": "queso crema",
+    "fr": "fromage à la crème",
+    "it": "formaggio spalmabile",
+    "nl": "roomkaas",
+    "pl": "serek śmietankowy",
+    "pt": "queijo cremoso"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "queso de untar",
+     "queso crema para untar"
+    ],
+    "pl": [
+     "serek do smarowania"
+    ]
+   }
+  },
+  {
+   "key": "stock cube",
+   "translations": {
+    "de": "Brühwürfel",
+    "en": "stock cube",
+    "es": "caldo en cubo",
+    "fr": "bouillon cube",
+    "nl": "bouillonblokje",
+    "pl": "kostka rosołowa",
+    "pt": "cubo de caldo"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "pastillas de caldo",
+     "cubitos de caldo"
+    ],
+    "pl": [
+     "kostka bulionowa"
+    ]
+   }
+  },
+  {
+   "key": "pork loin",
+   "translations": {
+    "de": "Schweinelende",
+    "en": "pork loin",
+    "es": "lomo de cerdo",
+    "fr": "longe de porc",
+    "nl": "varkenslende",
+    "pl": "schab wieprzowy",
+    "pt": "lombo de porco"
+   },
+   "category": "beef_pork",
+   "store_type": "butcher",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "lomo"
+    ],
+    "pl": [
+     "schab"
+    ]
+   }
+  },
+  {
+   "key": "pork ribs",
+   "translations": {
+    "de": "Schweinerippchen",
+    "en": "pork ribs",
+    "es": "costillas de cerdo",
+    "fr": "travers de porc",
+    "nl": "varkensribbetjes",
+    "pl": "żeberka wieprzowe",
+    "pt": "costela de porco"
+   },
+   "category": "beef_pork",
+   "store_type": "butcher",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "costillas"
+    ],
+    "pl": [
+     "żeberka"
+    ],
+    "en": [
+     "ribs"
+    ]
+   }
+  },
+  {
+   "key": "mixed nuts",
+   "translations": {
+    "de": "Mischnüsse",
+    "en": "mixed nuts",
+    "es": "frutos secos mixtos",
+    "fr": "mélange de noix",
+    "nl": "notenmix",
+    "pl": "mieszanka orzechów",
+    "pt": "mix de castanhas"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "frutos secos"
+    ],
+    "pl": [
+     "bakalie"
+    ],
+    "en": [
+     "nuts"
+    ]
+   }
+  },
+  {
+   "key": "peanut butter",
+   "translations": {
+    "de": "Erdnussbutter",
+    "en": "peanut butter",
+    "es": "mantequilla de cacahuete",
+    "es-AR": "manteca de maní",
+    "es-CL": "mantequilla de maní",
+    "es-CO": "mantequilla de maní",
+    "es-CR": "crema de maní",
+    "es-EC": "crema de maní",
+    "es-MX": "crema de cacahuate",
+    "es-PE": "mantequilla de maní",
+    "es-UY": "manteca de maní",
+    "es-VE": "mantequilla de maní",
+    "fr": "beurre de cacahuète",
+    "nl": "pindakaas",
+    "pl": "masło orzechowe",
+    "pt": "manteiga de amendoim"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "crema de cacahuete"
+    ]
+   }
+  },
+  {
+   "key": "peanut",
+   "translations": {
+    "de": "Erdnuss",
+    "en": "peanut",
+    "es": "cacahuete",
+    "es-AR": "maní",
+    "es-CL": "maní",
+    "es-CO": "maní",
+    "es-CR": "maní",
+    "es-EC": "maní",
+    "es-MX": "cacahuate",
+    "es-PE": "maní",
+    "es-UY": "maní",
+    "es-VE": "maní",
+    "fr": "cacahuète",
+    "it": "arachide",
+    "nl": "pindanoot",
+    "pl": "orzeszek ziemny",
+    "pt": "amendoim"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "orzeszki ziemne"
+    ],
+    "es": [
+     "maní"
+    ]
+   }
+  },
+  {
+   "key": "floor cleaner",
+   "translations": {
+    "de": "Bodenreiniger",
+    "en": "floor cleaner",
+    "es": "limpiador de suelos",
+    "fr": "nettoyant sols",
+    "nl": "vloerreiniger",
+    "pl": "płyn do podłóg",
+    "pt": "limpador de pisos"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "limpiasuelos"
+    ],
+    "pl": [
+     "płyn do mycia podłóg"
+    ]
+   }
+  },
+  {
+   "key": "cleaning cloth",
+   "translations": {
+    "de": "Putztuch",
+    "en": "cleaning cloth",
+    "es": "paño de limpieza",
+    "fr": "chiffon de nettoyage",
+    "nl": "schoonmaakdoek",
+    "pl": "ścierka",
+    "pt": "pano de limpeza"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bayetas",
+     "trapos"
+    ],
+    "pl": [
+     "ściereczki"
+    ]
+   }
+  },
+  {
+   "key": "shaving cream",
+   "translations": {
+    "de": "Rasiercreme",
+    "en": "shaving cream",
+    "en-GB": "shaving foam",
+    "en-IE": "shaving foam",
+    "es": "crema de afeitar",
+    "es-MX": "crema de rasurar",
+    "fr": "crème à raser",
+    "nl": "scheerschuim",
+    "pl": "krem do golenia",
+    "pt": "creme de barbear"
+   },
+   "category": "bodycare",
+   "store_type": "drugstore",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "espuma de afeitar"
+    ],
+    "pl": [
+     "pianka do golenia"
+    ],
+    "en": [
+     "shaving foam"
+    ]
+   }
+  },
+  {
+   "key": "moisturizer",
+   "translations": {
+    "de": "Feuchtigkeitscreme",
+    "en": "moisturizer",
+    "en-AU": "moisturiser",
+    "en-GB": "moisturiser",
+    "en-IE": "moisturiser",
+    "en-NZ": "moisturiser",
+    "es": "hidratante",
+    "fr": "hydratant",
+    "nl": "vochtinbrengende crème",
+    "pl": "krem nawilżający",
+    "pt": "hidratante"
+   },
+   "category": "skincare",
+   "store_type": "drugstore",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "crema hidratante"
+    ]
+   }
+  },
+  {
+   "key": "sunscreen",
+   "translations": {
+    "de": "Sonnencreme",
+    "en": "sunscreen",
+    "en-GB": "sun cream",
+    "en-IE": "sun cream",
+    "es": "protector solar",
+    "fr": "crème solaire",
+    "it": "crema solare",
+    "nl": "zonnebrandcrème",
+    "pl": "krem przeciwsłoneczny",
+    "pt": "protetor solar"
+   },
+   "category": "water_sports",
+   "store_type": "sports",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "crema solar",
+     "protección solar"
+    ],
+    "pl": [
+     "krem z filtrem"
+    ]
+   }
+  },
+  {
+   "key": "baby food",
+   "translations": {
+    "de": "Babygläschen",
+    "en": "baby food",
+    "es": "papilla",
+    "fr": "petit pot",
+    "nl": "babyvoeding",
+    "pl": "przecier dla niemowląt",
+    "pt": "papinha"
+   },
+   "category": "baby",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "potitos"
+    ],
+    "pl": [
+     "słoiczki dla dzieci"
+    ]
+   }
+  },
+  {
+   "key": "oat milk",
+   "translations": {
+    "de": "Hafermilch",
+    "en": "oat milk",
+    "es": "leche de avena",
+    "fr": "lait d'avoine",
+    "it": "latte d'avena",
+    "nl": "havermelk",
+    "pl": "mleko owsiane",
+    "pt": "leite de aveia"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bebida de avena"
+    ],
+    "pl": [
+     "napój owsiany"
+    ]
+   }
+  },
+  {
+   "key": "almond milk",
+   "translations": {
+    "de": "Mandelmilch",
+    "en": "almond milk",
+    "es": "leche de almendras",
+    "fr": "lait d'amande",
+    "it": "latte di mandorla",
+    "nl": "amandelmelk",
+    "pl": "mleko migdałowe",
+    "pt": "leite de amêndoa"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bebida de almendras"
+    ],
+    "pl": [
+     "napój migdałowy"
+    ]
+   }
+  },
+  {
+   "key": "soy milk",
+   "translations": {
+    "de": "Sojamilch",
+    "en": "soy milk",
+    "en-GB": "soya milk",
+    "en-IE": "soya milk",
+    "es": "leche de soja",
+    "es-CL": "leche de soya",
+    "es-CO": "leche de soya",
+    "es-CR": "leche de soya",
+    "es-EC": "leche de soya",
+    "es-MX": "leche de soya",
+    "es-PE": "leche de soya",
+    "es-VE": "leche de soya",
+    "fr": "lait de soja",
+    "it": "latte di soia",
+    "nl": "sojamelk",
+    "pl": "mleko sojowe",
+    "pt": "leite de soja"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bebida de soja"
+    ],
+    "pl": [
+     "napój sojowy"
+    ]
+   }
+  },
+  {
+   "key": "plant-based milk",
+   "translations": {
+    "de": "Pflanzendrink",
+    "en": "plant-based milk",
+    "es": "bebida vegetal",
+    "fr": "boisson végétale",
+    "nl": "plantaardige drank",
+    "pl": "napój roślinny",
+    "pt": "bebida vegetal"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "mleko roślinne"
+    ],
+    "es": [
+     "leche vegetal"
+    ]
+   }
+  },
+  {
+   "key": "freezer bag",
+   "translations": {
+    "de": "Gefrierbeutel",
+    "en": "freezer bag",
+    "es": "bolsa para congelar",
+    "fr": "sac congélation",
+    "nl": "diepvriezakje",
+    "pl": "woreczek do mrożenia",
+    "pt": "saco para congelar"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bolsas de congelación",
+     "bolsas para congelar"
+    ],
+    "pl": [
+     "woreczki do mrożenia"
+    ]
+   }
+  },
+  {
+   "key": "sandwich bag",
+   "translations": {
+    "de": "Brotbeutel",
+    "en": "sandwich bag",
+    "es": "bolsa para sándwiches",
+    "fr": "sachet pour sandwich",
+    "nl": "boterhamzakje",
+    "pl": "woreczek na kanapki",
+    "pt": "saco para sanduíches"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bolsas para bocadillos"
+    ],
+    "pl": [
+     "woreczki śniadaniowe"
+    ]
+   }
+  },
+  {
+   "key": "vegetable soup",
+   "translations": {
+    "de": "Gemüsesuppe",
+    "en": "vegetable soup",
+    "es": "sopa de verduras",
+    "fr": "soupe de légumes",
+    "nl": "groentesoep",
+    "pl": "zupa jarzynowa",
+    "pt": "sopa de legumes"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "crema de verduras"
+    ],
+    "pl": [
+     "zupa warzywna"
+    ]
+   }
+  },
+  {
+   "key": "baking soda",
+   "translations": {
+    "de": "Natron",
+    "en": "baking soda",
+    "en-AU": "bicarb soda",
+    "en-GB": "bicarbonate of soda",
+    "en-IE": "bicarbonate of soda",
+    "es": "bicarbonato de sodio",
+    "fr": "bicarbonate de soude",
+    "nl": "bakingsoda",
+    "pl": "soda oczyszczona",
+    "pt": "bicarbonato de sódio"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "bicarbonato"
+    ],
+    "en": [
+     "bicarbonate of soda"
+    ]
+   }
+  },
+  {
+   "key": "sesame seed",
+   "translations": {
+    "de": "Sesam",
+    "en": "sesame seed",
+    "es": "semilla de sésamo",
+    "fr": "graine de sésame",
+    "nl": "sesamzaad",
+    "pl": "ziarno sezamu",
+    "pt": "semente de gergelim"
+   },
+   "category": "fruits",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "sésamo"
+    ],
+    "pl": [
+     "sezam"
+    ]
+   }
+  },
+  {
+   "key": "cottage cheese",
+   "translations": {
+    "de": "Hüttenkäse",
+    "en": "cottage cheese",
+    "es": "requesón",
+    "es-CL": "queso cottage",
+    "es-MX": "queso cottage",
+    "es-PE": "queso cottage",
+    "fr": "fromage cottage",
+    "it": "fiocchi di latte",
+    "nl": "cottage cheese",
+    "pl": "twaróg",
+    "pt": "queijo cottage"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "serek wiejski"
+    ]
+   }
+  },
+  {
+   "key": "quark",
+   "translations": {
+    "de": "Quark",
+    "en": "quark",
+    "es": "quark",
+    "fr": "quark",
+    "nl": "kwark",
+    "pl": "twaróg",
+    "pt": "quark"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "twaróg półtłusty",
+     "twaróg chudy",
+     "twaróg tłusty"
+    ],
+    "es": [
+     "queso quark"
+    ]
+   }
+  },
+  {
+   "key": "processed cheese",
+   "translations": {
+    "de": "Schmelzkäse",
+    "en": "processed cheese",
+    "es": "queso procesado",
+    "fr": "fromage fondu",
+    "nl": "smeltkaas",
+    "pl": "ser przetworzony",
+    "pt": "queijo processado"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "serek topiony"
+    ],
+    "es": [
+     "queso fundido"
+    ]
+   }
+  },
+  {
+   "key": "ghee",
+   "translations": {
+    "de": "Ghee",
+    "en": "ghee",
+    "es": "ghee",
+    "fr": "ghee",
+    "it": "ghee",
+    "pl": "ghee",
+    "pt": "ghee"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "masło klarowane"
+    ],
+    "es": [
+     "mantequilla clarificada"
+    ],
+    "en": [
+     "clarified butter"
+    ]
+   }
+  },
+  {
+   "key": "crispbread",
+   "translations": {
+    "de": "Knäckebrot",
+    "en": "crispbread",
+    "es": "pan crujiente",
+    "fr": "pain croustillant",
+    "nl": "knäckebrood",
+    "pl": "pieczywo chrupkie",
+    "pt": "pão crocante"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "chleb chrupki"
+    ]
+   }
+  },
+  {
+   "key": "millet",
+   "translations": {
+    "de": "Hirse",
+    "en": "millet",
+    "es": "mijo",
+    "fr": "millet",
+    "nl": "gierst",
+    "pl": "proso",
+    "pt": "milho-miúdo"
+   },
+   "category": "grains",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "kasza jaglana"
+    ]
+   }
+  },
+  {
+   "key": "jam",
+   "translations": {
+    "de": "Konfitüre",
+    "en": "jam",
+    "es": "mermelada",
+    "fr": "confiture",
+    "nl": "jam",
+    "pl": "dżem",
+    "pt": "geleia"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "confitura"
+    ]
+   }
+  },
+  {
+   "key": "turkey breast",
+   "translations": {
+    "de": "Putenbrust",
+    "en": "turkey breast",
+    "es": "pechuga de pavo",
+    "fr": "blanc de dinde",
+    "nl": "kalkenfilet",
+    "pl": "pierś z indyka",
+    "pt": "peito de peru"
+   },
+   "category": "poultry",
+   "store_type": "butcher",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "filet z indyka"
+    ]
+   }
+  },
+  {
+   "key": "cebulka",
+   "translations": {
+    "de": "Zwiebel",
+    "en": "onion",
+    "es": "cebolla",
+    "fr": "oignon",
+    "nl": "ui",
+    "pl": "cebulka",
+    "pt": "cebola"
+   },
+   "category": "vegetables",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "cebula"
+    ]
+   }
+  },
+  {
+   "key": "parsley",
+   "translations": {
+    "de": "Petersilie",
+    "en": "parsley",
+    "es": "perejil",
+    "fr": "persil",
+    "it": "prezzemolo",
+    "nl": "peterselie",
+    "pl": "pietruszka",
+    "pt": "salsa"
+   },
+   "category": "vegetables",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "natka pietruszki"
+    ]
+   }
+  },
+  {
+   "key": "mineral water",
+   "translations": {
+    "de": "Mineralwasser",
+    "en": "mineral water",
+    "es": "agua mineral",
+    "fr": "eau minérale",
+    "nl": "mineraalwater",
+    "pl": "woda mineralna",
+    "pt": "água mineral"
+   },
+   "category": "drinks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "woda niegazowana"
+    ],
+    "es": [
+     "agua sin gas"
+    ],
+    "en": [
+     "still water"
+    ]
+   }
+  },
+  {
+   "key": "potato chips",
+   "translations": {
+    "de": "Kartoffelchips",
+    "en": "potato chips",
+    "en-AU": "chips",
+    "en-CA": "chips",
+    "en-GB": "crisps",
+    "en-IE": "crisps",
+    "en-NZ": "chips",
+    "es": "patatas fritas",
+    "es-AR": "papas fritas",
+    "es-CL": "papas fritas",
+    "es-CO": "papitas",
+    "es-CR": "papitas",
+    "es-EC": "papas fritas",
+    "es-MX": "papitas",
+    "es-PE": "papitas",
+    "es-UY": "papas fritas",
+    "es-VE": "papitas",
+    "fr": "chips",
+    "it": "patatine fritte",
+    "nl": "chips",
+    "pl": "chipsy ziemniaczane",
+    "pt": "batata frita de pacote"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "chipsy"
+    ],
+    "en": [
+     "crisps"
+    ]
+   }
+  },
+  {
+   "key": "laundry detergent",
+   "translations": {
+    "de": "Waschmittel",
+    "en": "laundry detergent",
+    "en-AU": "laundry powder",
+    "en-GB": "washing powder",
+    "en-IE": "washing powder",
+    "en-NZ": "laundry powder",
+    "es": "detergente para la ropa",
+    "fr": "lessive",
+    "nl": "wasmiddel",
+    "pl": "proszek do prania",
+    "pt": "detergente para roupa"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "płyn do prania"
+    ],
+    "es": [
+     "detergente líquido"
+    ],
+    "en": [
+     "washing liquid"
+    ]
+   }
+  },
+  {
+   "key": "laundry capsule",
+   "translations": {
+    "de": "Waschkapsel",
+    "en": "laundry capsule",
+    "en-CA": "laundry pod",
+    "en-GB": "washing capsule",
+    "en-IE": "washing capsule",
+    "en-US": "laundry pod",
+    "es": "cápsula de detergente",
+    "fr": "capsule de lessive",
+    "nl": "wasmiddelcapsule",
+    "pl": "kapsułka do prania",
+    "pt": "cápsula de detergente"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "laundry pods"
+    ],
+    "es": [
+     "cápsulas para la ropa"
+    ]
+   }
+  },
+  {
+   "key": "jabón vajilla",
+   "translations": {
+    "de": "Spülmittel",
+    "en": "dish soap",
+    "es": "jabón lavavajillas",
+    "fr": "liquide vaisselle",
+    "nl": "afwasmiddel",
+    "pl": "płyn do mycia naczyń",
+    "pt": "detergente para louça"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "płyn do naczyń"
+    ],
+    "en": [
+     "washing-up liquid"
+    ],
+    "es": [
+     "lavavajillas a mano"
+    ]
+   }
+  },
+  {
+   "key": "rinse aid",
+   "translations": {
+    "de": "Klarspüler",
+    "en": "rinse aid",
+    "es": "abrillantador",
+    "fr": "liquide de rinçage",
+    "nl": "glansmiddel",
+    "pl": "płyn nabłyszczający",
+    "pt": "abrilhantador"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "nabłyszczacz do zmywarki",
+     "nabłyszczacz"
+    ]
+   }
+  },
+  {
+   "key": "drain cleaner",
+   "translations": {
+    "de": "Rohrreiniger",
+    "en": "drain cleaner",
+    "es": "desatascador",
+    "fr": "déboucheur",
+    "nl": "ontstopper",
+    "pl": "środek do udrażniania rur",
+    "pt": "desentupidor"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "kret do rur",
+     "kret"
+    ],
+    "en": [
+     "drain unblocker"
+    ]
+   }
+  },
+  {
+   "key": "conditioner",
+   "translations": {
+    "de": "Spülung",
+    "en": "conditioner",
+    "es": "acondicionador",
+    "fr": "après-shampooing",
+    "nl": "conditioner",
+    "pl": "odżywka",
+    "pt": "condicionador"
+   },
+   "category": "haircare",
+   "store_type": "drugstore",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "odżywka do włosów"
+    ],
+    "en": [
+     "hair conditioner"
+    ],
+    "es": [
+     "suavizante para el pelo"
+    ]
+   }
+  },
+  {
+   "key": "descaler",
+   "translations": {
+    "de": "Entkalker",
+    "en": "descaler",
+    "es": "descalcificador",
+    "es-AR": "desincrustante",
+    "es-MX": "quitasarro",
+    "fr": "détartrant",
+    "nl": "ontkalker",
+    "pl": "odkamieniacz",
+    "pt": "descalcificante"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "limescale remover"
+    ],
+    "es": [
+     "antical"
+    ]
+   }
+  },
+  {
+   "key": "bacon",
+   "translations": {
+    "de": "Bacon",
+    "en": "bacon",
+    "es": "tocino",
+    "es-AR": "panceta",
+    "es-ES": "bacon",
+    "fr": "bacon",
+    "nl": "bacon",
+    "pl": "boczek",
+    "pt": "bacon"
+   },
+   "category": "beef_pork",
+   "store_type": "butcher",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "bacon rashers"
+    ]
+   }
+  },
+  {
+   "key": "french fries",
+   "translations": {
+    "de": "Pommes frites",
+    "en": "french fries",
+    "es": "patatas fritas",
+    "fr": "frites",
+    "nl": "friet",
+    "pl": "frytki",
+    "pt": "batata frita"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "oven chips"
+    ],
+    "es": [
+     "patatas congeladas"
+    ]
+   }
+  },
+  {
+   "key": "trash bag",
+   "translations": {
+    "de": "Müllbeutel",
+    "en": "trash bag",
+    "en-AU": "bin bag",
+    "en-CA": "garbage bag",
+    "en-GB": "bin bag",
+    "en-IE": "bin bag",
+    "en-NZ": "rubbish bag",
+    "es": "bolsa de basura",
+    "fr": "sac poubelle",
+    "nl": "vuilniszak",
+    "pl": "worek na śmieci",
+    "pt": "saco do lixo"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "bin bags",
+     "bin liners"
+    ]
+   }
+  },
+  {
+   "key": "aluminum foil",
+   "translations": {
+    "de": "Alufolie",
+    "en": "aluminum foil",
+    "en-AU": "aluminium foil",
+    "en-GB": "aluminium foil",
+    "en-IE": "aluminium foil",
+    "en-NZ": "aluminium foil",
+    "es": "papel de aluminio",
+    "fr": "papier aluminium",
+    "nl": "aluminiumfolie",
+    "pl": "folia aluminiowa",
+    "pt": "papel alumínio"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "kitchen foil",
+     "tin foil"
+    ]
+   }
+  },
+  {
+   "key": "oats",
+   "translations": {
+    "de": "Haferflocken",
+    "en": "oats",
+    "es": "avena",
+    "fr": "flocons d'avoine",
+    "nl": "havermout",
+    "pl": "płatki owsiane",
+    "pt": "aveia"
+   },
+   "category": "grains",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "porridge oats",
+     "oatmeal",
+     "rolled oats"
+    ],
+    "es": [
+     "copos de avena"
+    ]
+   }
+  },
+  {
+   "key": "barbecue sauce",
+   "translations": {
+    "de": "Barbecuesauce",
+    "en": "barbecue sauce",
+    "es": "salsa barbacoa",
+    "fr": "sauce barbecue",
+    "nl": "barbecuesaus",
+    "pl": "sos barbecue",
+    "pt": "molho barbecue"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "bbq sauce"
+    ],
+    "es": [
+     "salsa bbq"
+    ]
+   }
+  },
+  {
+   "key": "tomato paste",
+   "translations": {
+    "de": "Tomatenmark",
+    "en": "tomato paste",
+    "en-GB": "tomato purée",
+    "es": "concentrado de tomate",
+    "es-AR": "puré de tomate",
+    "es-CL": "pasta de tomate",
+    "es-CO": "pasta de tomate",
+    "es-CR": "pasta de tomate",
+    "es-EC": "pasta de tomate",
+    "es-MX": "pasta de tomate",
+    "es-PE": "pasta de tomate",
+    "es-UY": "puré de tomate",
+    "es-VE": "pasta de tomate",
+    "fr": "concentré de tomates",
+    "nl": "tomatenpuree",
+    "pl": "koncentrat pomidorowy",
+    "pt": "extrato de tomate"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "tomate concentrado"
+    ]
+   }
+  },
+  {
+   "key": "blackcurrant",
+   "translations": {
+    "de": "Schwarze Johannisbeere",
+    "en": "blackcurrant",
+    "es": "grosella negra",
+    "fr": "cassis",
+    "nl": "zwarte bes",
+    "pl": "czarna porzeczka",
+    "pt": "cassis"
+   },
+   "category": "fruits",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "porzeczki"
+    ]
+   }
+  },
+  {
+   "key": "sliced cheese",
+   "translations": {
+    "en": "sliced cheese",
+    "es": "queso en lonchas",
+    "pl": "ser w plastrach",
+    "de": "Käsescheiben",
+    "fr": "fromage en tranches",
+    "pt": "queijo fatiado",
+    "nl": "plakjes kaas"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "queso para sándwich"
+    ]
+   }
+  },
+  {
+   "key": "yellow cheese",
+   "translations": {
+    "en": "yellow cheese",
+    "es": "queso amarillo",
+    "pl": "ser żółty",
+    "de": "Schnittkäse",
+    "fr": "fromage à pâte pressée",
+    "pt": "queijo amarelo",
+    "nl": "jonge kaas"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "sour cream 12%",
+   "translations": {
+    "en": "sour cream 12%",
+    "es": "nata agria 12%",
+    "pl": "śmietana 12%",
+    "de": "Sauerrahm 12%",
+    "fr": "crème aigre 12%",
+    "pt": "creme azedo 12%",
+    "nl": "zure room 12%"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "sour cream 18%",
+   "translations": {
+    "en": "sour cream 18%",
+    "es": "nata agria 18%",
+    "pl": "śmietana 18%",
+    "de": "Sauerrahm 18%",
+    "fr": "crème aigre 18%",
+    "pt": "creme azedo 18%",
+    "nl": "zure room 18%"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "whipping cream 30%",
+   "translations": {
+    "en": "whipping cream 30%",
+    "es": "nata para montar 30%",
+    "pl": "śmietanka 30%",
+    "de": "Schlagsahne 30%",
+    "fr": "crème entière 30%",
+    "pt": "natas para bater 30%",
+    "nl": "slagroom 30%"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "śmietana 30%"
+    ],
+    "en": [
+     "cream 30%"
+    ]
+   }
+  },
+  {
+   "key": "breadcrumbs",
+   "translations": {
+    "en": "breadcrumbs",
+    "es": "pan rallado",
+    "pl": "bułka tarta",
+    "de": "Paniermehl",
+    "fr": "chapelure",
+    "pt": "pão ralado",
+    "nl": "paneermeel"
+   },
+   "category": "breads",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "flour tortillas",
+   "translations": {
+    "en": "flour tortillas",
+    "es": "tortillas de trigo",
+    "pl": "tortille pszenne",
+    "de": "Weizentortillas",
+    "fr": "tortillas de blé",
+    "pt": "tortilhas de trigo",
+    "nl": "tarwetortilla's"
+   },
+   "category": "breads",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "wraps",
+     "tortilla wraps"
+    ],
+    "es": [
+     "wraps"
+    ],
+    "pl": [
+     "wrapy"
+    ]
+   }
+  },
+  {
+   "key": "sandwich loaf",
+   "translations": {
+    "de": "Toastbrot",
+    "en": "sandwich loaf",
+    "en-US": "sandwich bread",
+    "es": "pan de molde",
+    "es-AR": "pan de miga",
+    "es-MX": "pan de caja",
+    "es-UY": "pan de miga",
+    "fr": "pain de mie",
+    "nl": "toastbrood",
+    "pl": "chleb tostowy",
+    "pt": "pão de forma"
+   },
+   "category": "breads",
+   "store_type": "bakery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "sliced bread",
+     "sandwich bread",
+     "toast bread"
+    ],
+    "es": [
+     "pan de sándwich"
+    ]
+   }
+  },
+  {
+   "key": "whole grain bread",
+   "translations": {
+    "de": "Vollkornbrot",
+    "en": "whole grain bread",
+    "en-AU": "wholegrain bread",
+    "en-GB": "wholegrain bread",
+    "en-IE": "wholegrain bread",
+    "en-NZ": "wholegrain bread",
+    "es": "pan integral",
+    "fr": "pain complet",
+    "nl": "volkorenbrood",
+    "pl": "chleb pełnoziarnisty",
+    "pt": "pão integral"
+   },
+   "category": "breads",
+   "store_type": "bakery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "wholemeal bread",
+     "whole wheat bread"
+    ],
+    "pl": [
+     "chleb razowy"
+    ]
+   }
+  },
+  {
+   "key": "kaiser rolls",
+   "translations": {
+    "en": "kaiser rolls",
+    "es": "panecillos kaiser",
+    "pl": "kajzerki",
+    "de": "Kaisersemmeln",
+    "fr": "petits pains Kaiser",
+    "pt": "pãezinhos kaiser",
+    "nl": "kaiserbroodjes"
+   },
+   "category": "breads",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "garlic bread",
+   "translations": {
+    "en": "garlic bread",
+    "es": "pan de ajo",
+    "pl": "chleb czosnkowy",
+    "de": "Knoblauchbrot",
+    "fr": "pain à l'ail",
+    "pt": "pão de alho",
+    "nl": "knoflookbrood"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "tomato sauce",
+   "translations": {
+    "en": "tomato sauce",
+    "es": "tomate frito",
+    "pl": "sos pomidorowy",
+    "de": "Tomatensauce",
+    "fr": "sauce tomate",
+    "pt": "molho de tomate",
+    "nl": "tomatensaus"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "salsa de tomate"
+    ]
+   }
+  },
+  {
+   "key": "crushed tomatoes",
+   "translations": {
+    "en": "crushed tomatoes",
+    "es": "tomate triturado",
+    "pl": "pomidory krojone w puszce",
+    "de": "gehackte Tomaten",
+    "fr": "tomates concassées",
+    "pt": "tomate triturado",
+    "nl": "gehakte tomaten"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "tomate natural triturado"
+    ]
+   }
+  },
+  {
+   "key": "passata",
+   "translations": {
+    "en": "passata",
+    "es": "passata de tomate",
+    "pl": "passata",
+    "de": "passierte Tomaten",
+    "fr": "purée de tomates",
+    "pt": "polpa de tomate",
+    "nl": "gezeefde tomaten"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "tomate tamizado"
+    ]
+   }
+  },
+  {
+   "key": "broth",
+   "translations": {
+    "en": "broth",
+    "es": "caldo",
+    "pl": "bulion",
+    "de": "Brühe",
+    "fr": "bouillon",
+    "pt": "caldo",
+    "nl": "bouillon"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "rosołek"
+    ],
+    "en": [
+     "stock"
+    ]
+   }
+  },
+  {
+   "key": "chicken broth",
+   "translations": {
+    "en": "chicken broth",
+    "es": "caldo de pollo",
+    "pl": "bulion drobiowy",
+    "de": "Hühnerbrühe",
+    "fr": "bouillon de poulet",
+    "pt": "caldo de galinha",
+    "nl": "kippenbouillon"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "chicken stock"
+    ]
+   }
+  },
+  {
+   "key": "vegetable broth",
+   "translations": {
+    "en": "vegetable broth",
+    "es": "caldo de verduras",
+    "pl": "bulion warzywny",
+    "de": "Gemüsebrühe",
+    "fr": "bouillon de légumes",
+    "pt": "caldo de legumes",
+    "nl": "groentebouillon"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "vegetable stock"
+    ]
+   }
+  },
+  {
+   "key": "beans",
+   "translations": {
+    "en": "beans",
+    "es": "alubias",
+    "pl": "fasola",
+    "de": "Bohnen",
+    "fr": "haricots secs",
+    "pt": "feijão",
+    "nl": "bonen"
+   },
+   "category": "grains",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "judías",
+     "habichuelas"
+    ]
+   }
+  },
+  {
+   "key": "canned corn",
+   "translations": {
+    "en": "canned corn",
+    "es": "maíz en lata",
+    "pl": "kukurydza w puszce",
+    "de": "Mais aus der Dose",
+    "fr": "maïs en boîte",
+    "pt": "milho em lata",
+    "nl": "maïs in blik"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "maíz dulce"
+    ],
+    "en": [
+     "sweetcorn",
+     "sweet corn"
+    ],
+    "pl": [
+     "kukurydza konserwowa"
+    ]
+   }
+  },
+  {
+   "key": "ground meat",
+   "translations": {
+    "en": "ground meat",
+    "es": "carne picada",
+    "pl": "mięso mielone",
+    "de": "Hackfleisch",
+    "fr": "viande hachée",
+    "pt": "carne picada",
+    "nl": "gehakt"
+   },
+   "category": "beef_pork",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "minced meat",
+     "mince"
+    ],
+    "es": [
+     "carne molida"
+    ]
+   }
+  },
+  {
+   "key": "serrano ham",
+   "translations": {
+    "en": "serrano ham",
+    "es": "jamón serrano",
+    "pl": "szynka serrano",
+    "de": "Serrano-Schinken",
+    "fr": "jambon serrano",
+    "pt": "presunto serrano",
+    "nl": "serranoham"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "jamón curado"
+    ]
+   }
+  },
+  {
+   "key": "cooked ham",
+   "translations": {
+    "en": "cooked ham",
+    "es": "jamón cocido",
+    "pl": "szynka gotowana",
+    "de": "Kochschinken",
+    "fr": "jambon cuit",
+    "pt": "fiambre",
+    "nl": "gekookte ham"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "jamón york",
+     "jamón de york"
+    ]
+   }
+  },
+  {
+   "key": "sobrasada",
+   "translations": {
+    "en": "sobrasada",
+    "es": "sobrasada",
+    "pl": "sobrasada",
+    "de": "Sobrasada",
+    "fr": "soubressade",
+    "pt": "sobrasada",
+    "nl": "sobrasada"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "silesian sausage",
+   "translations": {
+    "en": "Silesian sausage",
+    "es": "salchicha de Silesia",
+    "pl": "kiełbasa śląska",
+    "de": "Schlesische Wurst",
+    "fr": "saucisse de Silésie",
+    "pt": "salsicha da Silésia",
+    "nl": "Silezische worst"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "smoked pork loin",
+   "translations": {
+    "en": "smoked pork loin",
+    "es": "lomo de cerdo ahumado",
+    "pl": "polędwica sopocka",
+    "de": "geräucherter Schweinelachs",
+    "fr": "filet de porc fumé",
+    "pt": "lombo de porco fumado",
+    "nl": "gerookte varkenshaas"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "head cheese",
+   "translations": {
+    "en": "head cheese",
+    "es": "cabeza de jabalí",
+    "pl": "salceson",
+    "de": "Presskopf",
+    "fr": "fromage de tête",
+    "pt": "queijo de cabeça",
+    "nl": "hoofdkaas"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "pâté",
+   "translations": {
+    "en": "pâté",
+    "es": "paté",
+    "pl": "pasztet",
+    "de": "Pastete",
+    "fr": "pâté",
+    "pt": "patê",
+    "nl": "paté"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "lard",
+   "translations": {
+    "en": "lard",
+    "es": "manteca de cerdo",
+    "pl": "smalec",
+    "de": "Schmalz",
+    "fr": "saindoux",
+    "pt": "banha de porco",
+    "nl": "reuzel"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "rabbit",
+   "translations": {
+    "en": "rabbit",
+    "es": "conejo",
+    "pl": "królik",
+    "de": "Kaninchen",
+    "fr": "lapin",
+    "pt": "coelho",
+    "nl": "konijn"
+   },
+   "category": "beef_pork",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "lamb",
+   "translations": {
+    "en": "lamb",
+    "es": "cordero",
+    "pl": "jagnięcina",
+    "de": "Lammfleisch",
+    "fr": "agneau",
+    "pt": "borrego",
+    "nl": "lamsvlees"
+   },
+   "category": "beef_pork",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "ice cubes",
+   "translations": {
+    "en": "ice cubes",
+    "es": "cubitos de hielo",
+    "pl": "kostki lodu",
+    "de": "Eiswürfel",
+    "fr": "glaçons",
+    "pt": "cubos de gelo",
+    "nl": "ijsblokjes"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "hielo"
+    ],
+    "pl": [
+     "lód"
+    ],
+    "en": [
+     "ice"
+    ]
+   }
+  },
+  {
+   "key": "frozen vegetables",
+   "translations": {
+    "en": "frozen vegetables",
+    "es": "verduras congeladas",
+    "pl": "mrożone warzywa",
+    "de": "Tiefkühlgemüse",
+    "fr": "légumes surgelés",
+    "pt": "legumes congelados",
+    "nl": "diepvriesgroenten"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "mrożonka warzywna"
+    ]
+   }
+  },
+  {
+   "key": "frozen berries",
+   "translations": {
+    "en": "frozen berries",
+    "es": "frutos rojos congelados",
+    "pl": "mrożone owoce leśne",
+    "de": "Tiefkühlbeeren",
+    "fr": "fruits rouges surgelés",
+    "pt": "frutos vermelhos congelados",
+    "nl": "diepvriesbessen"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "hash browns",
+   "translations": {
+    "en": "hash browns",
+    "es": "tortitas de patata rallada",
+    "pl": "placki hash brown",
+    "de": "Rösti-Ecken",
+    "fr": "galettes hash brown",
+    "pt": "batata rosti",
+    "nl": "rösti rondjes"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "croquettes",
+   "translations": {
+    "en": "croquettes",
+    "es": "croquetas",
+    "pl": "krokiety",
+    "de": "Kroketten",
+    "fr": "croquettes",
+    "pt": "croquetes",
+    "nl": "kroketten"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "small empanadas",
+   "translations": {
+    "en": "small empanadas",
+    "es": "empanadillas",
+    "pl": "pierożki empanadas",
+    "de": "kleine Empanadas",
+    "fr": "petites empanadas",
+    "pt": "empanadilhas",
+    "nl": "kleine empanada's"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "potato omelette",
+   "translations": {
+    "en": "potato omelette",
+    "es": "tortilla de patatas",
+    "pl": "omlet ziemniaczany",
+    "de": "Kartoffeltortilla",
+    "fr": "omelette aux pommes de terre",
+    "pt": "tortilha de batata",
+    "nl": "aardappeltortilla"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "Spanish omelette"
+    ]
+   }
+  },
+  {
+   "key": "gazpacho",
+   "translations": {
+    "en": "gazpacho",
+    "es": "gazpacho",
+    "pl": "gazpacho",
+    "de": "Gazpacho",
+    "fr": "gaspacho",
+    "pt": "gaspacho",
+    "nl": "gazpacho"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "puff pastry",
+   "translations": {
+    "en": "puff pastry",
+    "es": "masa de hojaldre",
+    "pl": "ciasto francuskie",
+    "de": "Blätterteig",
+    "fr": "pâte feuilletée",
+    "pt": "massa folhada",
+    "nl": "bladerdeeg"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "hojaldre"
+    ]
+   }
+  },
+  {
+   "key": "pizza dough",
+   "translations": {
+    "en": "pizza dough",
+    "es": "masa de pizza",
+    "pl": "ciasto na pizzę",
+    "de": "Pizzateig",
+    "fr": "pâte à pizza",
+    "pt": "massa de pizza",
+    "nl": "pizzadeeg"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "pierogi",
+   "translations": {
+    "en": "pierogi",
+    "es": "pierogi",
+    "pl": "pierogi",
+    "de": "Pierogi",
+    "fr": "pierogi",
+    "pt": "pierogi",
+    "nl": "pierogi"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "potato and cheese pierogi",
+   "translations": {
+    "en": "potato and cheese pierogi",
+    "es": "pierogi de patata y queso",
+    "pl": "pierogi ruskie",
+    "de": "Pierogi mit Kartoffeln und Käse",
+    "fr": "pierogi pommes de terre et fromage",
+    "pt": "pierogi de batata e queijo",
+    "nl": "pierogi met aardappel en kaas"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "small pierogi for borscht",
+   "translations": {
+    "en": "small pierogi for borscht",
+    "es": "pierogi pequeños para sopa",
+    "pl": "uszka",
+    "de": "kleine Teigtaschen für Borschtsch",
+    "fr": "petits pierogi pour bortsch",
+    "pt": "pierogi pequenos para sopa",
+    "nl": "kleine pierogi voor borsjt"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "potato dumplings",
+   "translations": {
+    "en": "potato dumplings",
+    "es": "ñoquis polacos de patata",
+    "pl": "kopytka",
+    "de": "polnische Kartoffelklöße",
+    "fr": "quenelles de pommes de terre",
+    "pt": "nhoques polacos de batata",
+    "nl": "Poolse aardappelknoedels"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "stuffed potato dumplings",
+   "translations": {
+    "en": "stuffed potato dumplings",
+    "es": "bolas de patata rellenas",
+    "pl": "pyzy",
+    "de": "gefüllte Kartoffelklöße",
+    "fr": "boulettes de pommes de terre farcies",
+    "pt": "bolinhos de batata recheados",
+    "nl": "gevulde aardappelknoedels"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "silesian dumplings",
+   "translations": {
+    "en": "Silesian dumplings",
+    "es": "ñoquis de Silesia",
+    "pl": "kluski śląskie",
+    "de": "Schlesische Klöße",
+    "fr": "quenelles silésiennes",
+    "pt": "nhoques da Silésia",
+    "nl": "Silezische knoedels"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "fruit dumplings",
+   "translations": {
+    "en": "fruit dumplings",
+    "es": "bolas de patata rellenas de fruta",
+    "pl": "knedle",
+    "de": "Obstknödel",
+    "fr": "boulettes aux fruits",
+    "pt": "bolinhos recheados de fruta",
+    "nl": "fruitknoedels"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "cabbage rolls",
+   "translations": {
+    "en": "cabbage rolls",
+    "es": "rollitos de col rellenos",
+    "pl": "gołąbki",
+    "de": "Kohlrouladen",
+    "fr": "choux farcis",
+    "pt": "charutos de couve",
+    "nl": "koolrolletjes"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "bigos",
+   "translations": {
+    "en": "bigos",
+    "es": "bigos",
+    "pl": "bigos",
+    "de": "Bigos",
+    "fr": "bigos",
+    "pt": "bigos",
+    "nl": "bigos"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "hunter's stew"
+    ]
+   }
+  },
+  {
+   "key": "potato pancakes",
+   "translations": {
+    "en": "potato pancakes",
+    "es": "tortitas de patata",
+    "pl": "placki ziemniaczane",
+    "de": "Kartoffelpuffer",
+    "fr": "galettes de pommes de terre",
+    "pt": "panquecas de batata",
+    "nl": "aardappelpannenkoekjes"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "thin pancakes",
+   "translations": {
+    "en": "thin pancakes",
+    "es": "crepes",
+    "pl": "naleśniki",
+    "de": "Pfannkuchen",
+    "fr": "crêpes",
+    "pt": "crepes",
+    "nl": "pannenkoeken"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "pancakes",
+     "crepes"
+    ],
+    "es": [
+     "tortitas"
+    ]
+   }
+  },
+  {
+   "key": "small sweet pancakes",
+   "translations": {
+    "en": "small sweet pancakes",
+    "es": "tortitas dulces polacas",
+    "pl": "racuchy",
+    "de": "kleine Hefepfannkuchen",
+    "fr": "petites crêpes épaisses",
+    "pt": "panquecas polacas",
+    "nl": "kleine gistpannenkoekjes"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "tripe soup",
+   "translations": {
+    "en": "tripe soup",
+    "es": "sopa de callos",
+    "pl": "flaki",
+    "de": "Kuttelsuppe",
+    "fr": "soupe aux tripes",
+    "pt": "sopa de tripas",
+    "nl": "penssoep"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "callos"
+    ]
+   }
+  },
+  {
+   "key": "chicken soup",
+   "translations": {
+    "de": "Hühnersuppe",
+    "en": "chicken soup",
+    "es": "sopa de pollo",
+    "fr": "soupe au poulet",
+    "nl": "kippensoep",
+    "pl": "zupa z kurczaka",
+    "pt": "sopa de frango"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "rosół"
+    ],
+    "es": [
+     "caldo con fideos"
+    ]
+   }
+  },
+  {
+   "key": "sour rye soup",
+   "translations": {
+    "en": "sour rye soup",
+    "es": "sopa agria de centeno",
+    "pl": "żurek",
+    "de": "saure Roggensuppe",
+    "fr": "soupe aigre de seigle",
+    "pt": "sopa azeda de centeio",
+    "nl": "zure roggesoep"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "red borscht",
+   "translations": {
+    "en": "red borscht",
+    "es": "sopa de remolacha",
+    "pl": "barszcz czerwony",
+    "de": "Rote-Bete-Suppe",
+    "fr": "bortsch rouge",
+    "pt": "sopa de beterraba",
+    "nl": "rodebietensoep"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "borscht",
+     "beetroot soup"
+    ],
+    "pl": [
+     "barszcz"
+    ],
+    "es": [
+     "borsch"
+    ]
+   }
+  },
+  {
+   "key": "white borscht",
+   "translations": {
+    "en": "white borscht",
+    "es": "sopa blanca polaca",
+    "pl": "barszcz biały",
+    "de": "weiße Barszcz-Suppe",
+    "fr": "bortsch blanc",
+    "pt": "borsch branco",
+    "nl": "witte borsjt"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "cucumber soup",
+   "translations": {
+    "en": "cucumber soup",
+    "es": "sopa de pepinillos",
+    "pl": "zupa ogórkowa",
+    "de": "Salzgurkensuppe",
+    "fr": "soupe aux cornichons",
+    "pt": "sopa de pepino em conserva",
+    "nl": "augurkensoep"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "ogórkowa"
+    ]
+   }
+  },
+  {
+   "key": "instant soup",
+   "translations": {
+    "en": "instant soup",
+    "es": "sopa instantánea",
+    "pl": "zupa w proszku",
+    "de": "Tütensuppe",
+    "fr": "soupe instantanée",
+    "pt": "sopa instantânea",
+    "nl": "instantsoep"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "sopa de sobre"
+    ]
+   }
+  },
+  {
+   "key": "mashed potatoes",
+   "translations": {
+    "en": "mashed potatoes",
+    "es": "puré de patatas",
+    "pl": "puree ziemniaczane",
+    "de": "Kartoffelpüree",
+    "fr": "purée de pommes de terre",
+    "pt": "puré de batata",
+    "nl": "aardappelpuree"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "vegetable salad with mayonnaise",
+   "translations": {
+    "en": "vegetable salad with mayonnaise",
+    "es": "ensaladilla",
+    "pl": "sałatka jarzynowa",
+    "de": "Gemüsesalat mit Mayonnaise",
+    "fr": "macédoine à la mayonnaise",
+    "pt": "salada russa",
+    "nl": "huzarensalade"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "ensaladilla rusa"
+    ]
+   }
+  },
+  {
+   "key": "coleslaw",
+   "translations": {
+    "en": "coleslaw",
+    "es": "ensalada de col",
+    "pl": "surówka",
+    "de": "Krautsalat",
+    "fr": "salade de chou",
+    "pt": "salada de repolho",
+    "nl": "koolsalade"
+   },
+   "category": "frozen",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "surówka z kapusty",
+     "colesław"
+    ]
+   }
+  },
+  {
+   "key": "fermented cucumbers",
+   "translations": {
+    "en": "fermented cucumbers",
+    "es": "pepinillos fermentados",
+    "pl": "ogórki kiszone",
+    "de": "Salzgurken",
+    "fr": "cornichons fermentés",
+    "pt": "pepinos fermentados",
+    "nl": "zure augurken"
+   },
+   "category": "vegetables",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "pepinillos agrios"
+    ],
+    "en": [
+     "sour pickles"
+    ],
+    "pl": [
+     "kiszone ogórki"
+    ]
+   }
+  },
+  {
+   "key": "lightly fermented cucumbers",
+   "translations": {
+    "en": "lightly fermented cucumbers",
+    "es": "pepinillos poco fermentados",
+    "pl": "ogórki małosolne",
+    "de": "halbsaure Gurken",
+    "fr": "cornichons demi-sel",
+    "pt": "pepinos meio fermentados",
+    "nl": "halfzure augurken"
+   },
+   "category": "vegetables",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "horseradish with beetroot",
+   "translations": {
+    "en": "horseradish with beetroot",
+    "es": "rábano picante con remolacha",
+    "pl": "ćwikła",
+    "de": "Meerrettich mit Roter Bete",
+    "fr": "raifort à la betterave",
+    "pt": "raiz-forte com beterraba",
+    "nl": "mierikswortel met biet"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "strawberry jam",
+   "translations": {
+    "en": "strawberry jam",
+    "es": "mermelada de fresa",
+    "pl": "dżem truskawkowy",
+    "de": "Erdbeermarmelade",
+    "fr": "confiture de fraises",
+    "pt": "compota de morango",
+    "nl": "aardbeienjam"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "cranberry jam",
+   "translations": {
+    "en": "cranberry jam",
+    "es": "mermelada de arándanos rojos",
+    "pl": "dżem żurawinowy",
+    "de": "Preiselbeermarmelade",
+    "fr": "confiture de canneberges",
+    "pt": "compota de arando vermelho",
+    "nl": "cranberryjam"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "plum butter",
+   "translations": {
+    "en": "plum butter",
+    "es": "mermelada espesa de ciruela",
+    "pl": "powidła śliwkowe",
+    "de": "Pflaumenmus",
+    "fr": "confiture épaisse de prunes",
+    "pt": "compota de ameixa",
+    "nl": "pruimenmoes"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "powidła"
+    ],
+    "en": [
+     "plum jam"
+    ],
+    "es": [
+     "mermelada de ciruela"
+    ]
+   }
+  },
+  {
+   "key": "vanilla sugar",
+   "translations": {
+    "en": "vanilla sugar",
+    "es": "azúcar vainillado",
+    "pl": "cukier waniliowy",
+    "de": "Vanillezucker",
+    "fr": "sucre vanillé",
+    "pt": "açúcar baunilhado",
+    "nl": "vanillesuiker"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "cukier wanilinowy"
+    ],
+    "es": [
+     "azúcar avainillado"
+    ]
+   }
+  },
+  {
+   "key": "caraway",
+   "translations": {
+    "en": "caraway",
+    "es": "alcaravea",
+    "pl": "kminek",
+    "de": "Kümmel",
+    "fr": "carvi",
+    "pt": "alcaravia",
+    "nl": "karwij"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "caraway seeds"
+    ]
+   }
+  },
+  {
+   "key": "chicken seasoning",
+   "translations": {
+    "en": "chicken seasoning",
+    "es": "condimento para pollo",
+    "pl": "przyprawa do kurczaka",
+    "de": "Hähnchengewürz",
+    "fr": "épices pour poulet",
+    "pt": "tempero para frango",
+    "nl": "kipkruiden"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "especias para pollo"
+    ]
+   }
+  },
+  {
+   "key": "capers",
+   "translations": {
+    "en": "capers",
+    "es": "alcaparras",
+    "pl": "kapary",
+    "de": "Kapern",
+    "fr": "câpres",
+    "pt": "alcaparras",
+    "nl": "kappertjes"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "sweetener",
+   "translations": {
+    "en": "sweetener",
+    "es": "edulcorante",
+    "pl": "słodzik",
+    "de": "Süßstoff",
+    "fr": "édulcorant",
+    "pt": "adoçante",
+    "nl": "zoetstof"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "sacarina"
+    ]
+   }
+  },
+  {
+   "key": "garlic sauce",
+   "translations": {
+    "en": "garlic sauce",
+    "es": "salsa de ajo",
+    "pl": "sos czosnkowy",
+    "de": "Knoblauchsauce",
+    "fr": "sauce à l'ail",
+    "pt": "molho de alho",
+    "nl": "knoflooksaus"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "tartar sauce",
+   "translations": {
+    "en": "tartar sauce",
+    "es": "salsa tártara",
+    "pl": "sos tatarski",
+    "de": "Remoulade",
+    "fr": "sauce tartare",
+    "pt": "molho tártaro",
+    "nl": "tartaarsaus"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "korean bbq sauce",
+   "translations": {
+    "en": "Korean BBQ sauce",
+    "es": "salsa barbacoa coreana",
+    "pl": "koreański sos BBQ",
+    "de": "koreanische BBQ-Sauce",
+    "fr": "sauce barbecue coréenne",
+    "pt": "molho barbecue coreano",
+    "nl": "Koreaanse bbq-saus"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "gochujang",
+   "translations": {
+    "en": "gochujang",
+    "es": "gochujang",
+    "pl": "gochujang",
+    "de": "Gochujang",
+    "fr": "gochujang",
+    "pt": "gochujang",
+    "nl": "gochujang"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "gravy",
+   "translations": {
+    "en": "gravy",
+    "es": "salsa de carne",
+    "pl": "sos pieczeniowy",
+    "de": "Bratensoße",
+    "fr": "sauce au jus",
+    "pt": "molho de carne",
+    "nl": "jus"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "cooking spray",
+   "translations": {
+    "en": "cooking spray",
+    "es": "aceite en espray",
+    "pl": "olej w sprayu",
+    "de": "Backspray",
+    "fr": "huile en spray",
+    "pt": "óleo em spray",
+    "nl": "bakspray"
+   },
+   "category": "condiments",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "olive oil spray"
+    ],
+    "es": [
+     "aceite en spray"
+    ]
+   }
+  },
+  {
+   "key": "noodles",
+   "translations": {
+    "en": "noodles",
+    "es": "fideos chinos",
+    "pl": "makaron azjatycki",
+    "de": "asiatische Nudeln",
+    "fr": "nouilles",
+    "pt": "massa chinesa",
+    "nl": "noedels"
+   },
+   "category": "grains",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "noodles"
+    ]
+   }
+  },
+  {
+   "key": "gluten-free noodles",
+   "translations": {
+    "en": "gluten-free noodles",
+    "es": "fideos sin gluten",
+    "pl": "makaron nitki bezglutenowy",
+    "de": "glutenfreie Fadennudeln",
+    "fr": "nouilles sans gluten",
+    "pt": "aletria sem glúten",
+    "nl": "glutenvrije noedels"
+   },
+   "category": "grains",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "popcorn kernels",
+   "translations": {
+    "en": "popcorn kernels",
+    "es": "maíz para palomitas",
+    "pl": "kukurydza na popcorn",
+    "de": "Popcornmais",
+    "fr": "maïs à pop-corn",
+    "pt": "milho para pipocas",
+    "nl": "popcornmaïs"
+   },
+   "category": "grains",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "gluten-free cookies",
+   "translations": {
+    "en": "gluten-free cookies",
+    "es": "galletas sin gluten",
+    "pl": "ciastka bezglutenowe",
+    "de": "glutenfreie Kekse",
+    "fr": "biscuits sans gluten",
+    "pt": "bolachas sem glúten",
+    "nl": "glutenvrije koekjes"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "custard",
+   "translations": {
+    "en": "custard",
+    "es": "natillas",
+    "pl": "krem budyniowy",
+    "de": "Vanillecreme",
+    "fr": "crème anglaise",
+    "pt": "creme de ovos",
+    "nl": "vla"
+   },
+   "category": "dairy",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "crema de vainilla"
+    ]
+   }
+  },
+  {
+   "key": "pudding",
+   "translations": {
+    "en": "pudding",
+    "es": "pudin",
+    "pl": "budyń",
+    "de": "Pudding",
+    "fr": "pudding",
+    "pt": "pudim",
+    "nl": "pudding"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "pudding"
+    ]
+   }
+  },
+  {
+   "key": "fruit kissel",
+   "translations": {
+    "en": "fruit kissel",
+    "es": "gelatina ligera de fruta",
+    "pl": "kisiel",
+    "de": "Fruchtgrütze",
+    "fr": "kissel aux fruits",
+    "pt": "gelatina leve de fruta",
+    "nl": "vruchtenkissel"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "jelly",
+   "translations": {
+    "en": "jelly",
+    "es": "gelatina de postre",
+    "pl": "galaretka",
+    "de": "Götterspeise",
+    "fr": "gelée dessert",
+    "pt": "gelatina de sobremesa",
+    "nl": "gelatinepudding"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "jello"
+    ]
+   }
+  },
+  {
+   "key": "meat in aspic",
+   "translations": {
+    "en": "meat in aspic",
+    "es": "carne en gelatina",
+    "pl": "galareta",
+    "de": "Sülze",
+    "fr": "viande en gelée",
+    "pt": "carne em gelatina",
+    "nl": "vlees in gelei"
+   },
+   "category": "cold_cuts",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "fruit compote drink",
+   "translations": {
+    "en": "fruit compote drink",
+    "es": "bebida de fruta cocida",
+    "pl": "kompot",
+    "de": "Kompottgetränk",
+    "fr": "boisson aux fruits cuits",
+    "pt": "bebida de fruta cozida",
+    "nl": "vruchtencompotedrank"
+   },
+   "category": "drinks",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "gingerbread",
+   "translations": {
+    "en": "gingerbread",
+    "es": "pan de jengibre",
+    "pl": "piernik",
+    "de": "Lebkuchen",
+    "fr": "pain d'épices",
+    "pt": "pão de gengibre",
+    "nl": "peperkoek"
+   },
+   "category": "pastries",
+   "store_type": "bakery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "pierniki"
+    ]
+   }
+  },
+  {
+   "key": "filled doughnuts",
+   "translations": {
+    "en": "filled doughnuts",
+    "es": "berlinas",
+    "pl": "pączki",
+    "de": "Berliner",
+    "fr": "beignets fourrés",
+    "pt": "bolas de Berlim",
+    "nl": "berlinerbollen"
+   },
+   "category": "pastries",
+   "store_type": "bakery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "doughnuts",
+     "donuts"
+    ],
+    "es": [
+     "donuts"
+    ],
+    "pl": [
+     "pączek",
+     "donuty"
+    ]
+   }
+  },
+  {
+   "key": "chocolate-covered marshmallow",
+   "translations": {
+    "en": "chocolate-covered marshmallow",
+    "es": "malvavisco cubierto de chocolate",
+    "pl": "ptasie mleczko",
+    "de": "Schaumkonfekt mit Schokolade",
+    "fr": "guimauve au chocolat",
+    "pt": "marshmallow com chocolate",
+    "nl": "chocolademarshmallow"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "pretzel sticks",
+   "translations": {
+    "en": "pretzel sticks",
+    "es": "palitos salados",
+    "pl": "paluszki",
+    "de": "Salzstangen",
+    "fr": "bretzels bâtonnets",
+    "pt": "palitos salgados",
+    "nl": "zoute sticks"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "paluszki słone",
+     "słone paluszki"
+    ]
+   }
+  },
+  {
+   "key": "breadsticks",
+   "translations": {
+    "en": "breadsticks",
+    "es": "colines",
+    "pl": "paluszki chlebowe",
+    "de": "Grissini",
+    "fr": "gressins",
+    "pt": "grissini",
+    "nl": "soepstengels"
+   },
+   "category": "snacks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "picos",
+     "grisines"
+    ],
+    "pl": [
+     "grissini"
+    ]
+   }
+  },
+  {
+   "key": "coffee capsules",
+   "translations": {
+    "en": "coffee capsules",
+    "es": "cápsulas de café",
+    "pl": "kapsułki do kawy",
+    "de": "Kaffeekapseln",
+    "fr": "capsules de café",
+    "pt": "cápsulas de café",
+    "nl": "koffiecapsules"
+   },
+   "category": "drinks",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "coffee pods"
+    ],
+    "pl": [
+     "kawa w kapsułkach"
+    ]
+   }
+  },
+  {
+   "key": "herring in oil",
+   "translations": {
+    "en": "herring in oil",
+    "es": "arenques en aceite",
+    "pl": "śledzie w oleju",
+    "de": "Heringe in Öl",
+    "fr": "harengs à l'huile",
+    "pt": "arenques em óleo",
+    "nl": "haring in olie"
+   },
+   "category": "smoked_cured_fish",
+   "store_type": "fishmonger",
+   "is_brand": false
+  },
+  {
+   "key": "herring in cream",
+   "translations": {
+    "en": "herring in cream",
+    "es": "arenques en nata",
+    "pl": "śledzie w śmietanie",
+    "de": "Heringe in Sahnesauce",
+    "fr": "harengs à la crème",
+    "pt": "arenques em natas",
+    "nl": "haring in roomsaus"
+   },
+   "category": "smoked_cured_fish",
+   "store_type": "fishmonger",
+   "is_brand": false
+  },
+  {
+   "key": "protein powder",
+   "translations": {
+    "en": "protein powder",
+    "es": "proteína en polvo",
+    "pl": "odżywka białkowa",
+    "de": "Proteinpulver",
+    "fr": "protéine en poudre",
+    "pt": "proteína em pó",
+    "nl": "eiwitpoeder"
+   },
+   "category": "vitamins",
+   "store_type": "pharmacy",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "białko w proszku"
+    ]
+   }
+  },
+  {
+   "key": "insecticide",
+   "translations": {
+    "en": "insecticide",
+    "es": "insecticida",
+    "pl": "środek owadobójczy",
+    "de": "Insektenspray",
+    "fr": "insecticide",
+    "pt": "inseticida",
+    "nl": "insecticide"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "matamoscas",
+     "matamosquitos"
+    ],
+    "pl": [
+     "spray na owady"
+    ]
+   }
+  },
+  {
+   "key": "matches",
+   "translations": {
+    "en": "matches",
+    "es": "cerillas",
+    "pl": "zapałki",
+    "de": "Streichhölzer",
+    "fr": "allumettes",
+    "pt": "fósforos",
+    "nl": "lucifers"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "fósforos"
+    ]
+   }
+  },
+  {
+   "key": "lighter",
+   "translations": {
+    "en": "lighter",
+    "es": "mechero",
+    "pl": "zapalniczka",
+    "de": "Feuerzeug",
+    "fr": "briquet",
+    "pt": "isqueiro",
+    "nl": "aansteker"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "encendedor"
+    ]
+   }
+  },
+  {
+   "key": "clothes pegs",
+   "translations": {
+    "de": "Wäscheklammern",
+    "en": "clothes pegs",
+    "es": "pinzas de tender",
+    "fr": "pinces à linge",
+    "nl": "wasknijpers",
+    "pl": "klamerki do prania",
+    "pt": "molas de roupa"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "clothespins"
+    ],
+    "es": [
+     "pinzas de la ropa",
+     "pinzas para tender"
+    ],
+    "pl": [
+     "klamerki do bielizny",
+     "spinacze do bielizny"
+    ]
+   }
+  },
+  {
+   "key": "clothes hangers",
+   "translations": {
+    "en": "clothes hangers",
+    "es": "perchas",
+    "pl": "wieszaki",
+    "de": "Kleiderbügel",
+    "fr": "cintres",
+    "pt": "cabides",
+    "nl": "kledinghangers"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "hangers",
+     "coat hangers"
+    ]
+   }
+  },
+  {
+   "key": "light bulbs",
+   "translations": {
+    "en": "light bulbs",
+    "es": "bombillas",
+    "pl": "żarówki",
+    "de": "Glühbirnen",
+    "fr": "ampoules",
+    "pt": "lâmpadas",
+    "nl": "gloeilampen"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "grave candles",
+   "translations": {
+    "en": "grave candles",
+    "es": "velas para el cementerio",
+    "pl": "znicze",
+    "de": "Grablichter",
+    "fr": "bougies de cimetière",
+    "pt": "velas de cemitério",
+    "nl": "grafkaarsen"
+   },
+   "category": "household",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "cat food",
+   "translations": {
+    "en": "cat food",
+    "es": "comida para gatos",
+    "pl": "karma dla kota",
+    "de": "Katzenfutter",
+    "fr": "nourriture pour chat",
+    "pt": "comida para gatos",
+    "nl": "kattenvoer"
+   },
+   "category": "pet_food",
+   "store_type": "grocery",
+   "is_brand": false,
+   "aliases": {
+    "es": [
+     "pienso para gatos"
+    ]
+   }
+  },
+  {
+   "key": "herring",
+   "translations": {
+    "de": "Hering",
+    "en": "herring",
+    "es": "arenque",
+    "fr": "hareng",
+    "nl": "haring",
+    "pl": "śledź",
+    "pt": "arenque"
+   },
+   "category": "smoked_cured_fish",
+   "store_type": "fishmonger",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "śledzie"
+    ]
+   }
+  },
+  {
+   "key": "adhesive bandage",
+   "translations": {
+    "de": "Pflaster",
+    "en": "adhesive bandage",
+    "en-AU": "plaster",
+    "en-GB": "plaster",
+    "en-IE": "plaster",
+    "en-NZ": "plaster",
+    "es": "apósito adhesivo",
+    "es-AR": "vendita",
+    "es-CL": "curita",
+    "es-CO": "curita",
+    "es-CR": "curita",
+    "es-EC": "curita",
+    "es-ES": "tirita",
+    "es-MX": "curita",
+    "es-PE": "curita",
+    "es-UY": "curita",
+    "es-VE": "curita",
+    "fr": "pansement adhésif",
+    "nl": "pleister",
+    "pl": "plaster",
+    "pt": "penso adesivo"
+   },
+   "category": "firstaid",
+   "store_type": "pharmacy",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "plastry"
+    ]
+   }
+  },
+  {
+   "key": "hamburger bun",
+   "translations": {
+    "de": "Hamburgerbrötchen",
+    "en": "hamburger bun",
+    "en-AU": "burger bun",
+    "en-GB": "burger bun",
+    "en-IE": "burger bun",
+    "en-NZ": "burger bun",
+    "es": "pan de hamburguesa",
+    "fr": "pain à hamburger",
+    "nl": "hamburgerbroodje",
+    "pl": "bułka do hamburgera",
+    "pt": "pão de hambúrguer"
+   },
+   "category": "breads",
+   "store_type": "bakery",
+   "is_brand": false,
+   "aliases": {
+    "en": [
+     "burger buns"
+    ]
+   }
+  },
+  {
+   "key": "panty liner",
+   "translations": {
+    "de": "Slipeinlage",
+    "en": "panty liner",
+    "en-GB": "pantyliner",
+    "es": "protector diario",
+    "es-ES": "salvaslip",
+    "fr": "protège-slip",
+    "nl": "inlegkruisje",
+    "pl": "wkładka higieniczna",
+    "pt": "protetor diário"
+   },
+   "category": "bodycare",
+   "store_type": "drugstore",
+   "is_brand": false,
+   "aliases": {
+    "pl": [
+     "wkładki higieniczne"
+    ],
+    "es": [
+     "salvaslips"
+    ]
+   }
+  },
+  {
+   "key": "tablet computer",
+   "translations": {
+    "en": "tablet computer",
+    "es": "tablet",
+    "pl": "tablet",
+    "de": "Tablet",
+    "fr": "tablette",
+    "pt": "tablet",
+    "nl": "tablet"
+   },
+   "category": "computers",
+   "store_type": "electronics",
+   "is_brand": false
+  }
+ ]
+}

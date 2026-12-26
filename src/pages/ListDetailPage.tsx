@@ -13,7 +13,7 @@ import { setLocallyImportant } from "../lib/importantStore";
 import { t } from "../data/i18n";
 import { CATEGORY_ORDER } from "../data/categories";
 import { getCountryFlag } from "../data/countries";
-import { listLangOf, categoryNames, primaryName, secondaryName } from "../lib/names";
+import { capitalize, listLangOf, categoryNames, primaryName, secondaryName } from "../lib/names";
 import { matchesSearch } from "../lib/highlight";
 import { dictionaryReady, dictionaryVariantsSync, onDictionaryUpdated } from "../lib/dictSuggest";
 
@@ -33,7 +33,7 @@ import ShareSheet from "../components/list/ShareSheet";
 import ListMenu from "../components/list/ListMenu";
 import ListSettingsSheet from "../components/list/ListSettingsSheet";
 import ImportReceiptModal from "../components/receipts/ImportReceiptModal";
-import { IconBack, IconCamera, IconChevronDown, IconClose, IconMore, IconSearch, IconShare } from "../components/ui/icons";
+import { IconBack, IconCamera, IconChevronDown, IconClose, IconMore, IconPlus, IconSearch, IconShare } from "../components/ui/icons";
 
 interface ListDetailPageProps {
   listId: string;
@@ -196,9 +196,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     return () => clearTimeout(id);
   }, [roNudge]);
   const nudge = useCallback(() => setRoNudge(true), []);
-  const ro = <A extends unknown[]>(fn: (...args: A) => unknown) => (...args: A) => {
-    if (readOnly) { nudge(); return; }
-    void fn(...args);
+  const ro = <A extends unknown[], R>(fn: (...args: A) => R) => (...args: A): R | undefined => {
+    if (readOnly) { nudge(); return undefined; }
+    return fn(...args);
   };
 
   const pendingMembers = members.filter(m => m.status === "pending");
@@ -213,14 +213,42 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const progressTotal = counts.pending + counts.bought;
   const progressPct = progressTotal ? Math.round((counts.bought / progressTotal) * 100) : 0;
 
+  // Just ticked: the row stays a moment where it was, crossed out, before it
+  // goes to "Bought" (vanishing at once looked like it had been deleted), and
+  // a notice says where it went and can undo it.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const [justBought, setJustBought] = useState<{ id: string; name: string } | null>(null);
+  // The crossed-out rows go all together, after a moment without touching the
+  // list: moving it under a finger ticked the wrong product.
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const waitToLeave = useCallback(() => {
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => setLeaving(prev => (prev.size ? new Set() : prev)), 1500);
+  }, []);
+  useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);
+  const lastTick = useRef({ id: "", at: 0 });
+  useEffect(() => {
+    if (!justBought) return;
+    const id = setTimeout(() => setJustBought(null), 7000);
+    return () => clearTimeout(id);
+  }, [justBought]);
+  // The first product was added from the big + in the middle: the small one
+  // comes down from there to its corner, to show where it lives.
+  const [wasEmpty, setWasEmpty] = useState(false);
+  if (!loading && list && !items.length && !wasEmpty) setWasEmpty(true);
+  const inFilter = useCallback((i: Item) => {
+    const status = statusOf(i);
+    return status === filter || (filter === "pending" && status === "bought" && leaving.has(i.id));
+  }, [filter, leaving]);
+
   const categoryGroups = useMemo<CategoryGroup[]>(() => {
     if (!sortByCategory) {
-      const all = sortByImportance(shown.filter(i => statusOf(i) === filter));
+      const all = sortByImportance(shown.filter(inFilter));
       return all.length ? [{ key: "all", name: "", nameMine: "", items: all }] : [];
     }
     const grouped: Record<string, Item[]> = {};
     for (const item of shown) {
-      if (statusOf(item) !== filter) continue;
+      if (!inFilter(item)) continue;
       const cat = item.category || "other";
       (grouped[cat] ??= []).push(item);
     }
@@ -229,7 +257,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       const names = categoryNames(cat, shelfLang, userLang);
       return { key: cat, name: names.primary, nameMine: names.secondary, items: sortByImportance(grouped[cat]) };
     });
-  }, [shown, filter, shelfLang, userLang, sortByCategory, byBuying]);
+  }, [shown, inFilter, shelfLang, userLang, sortByCategory, byBuying]);
 
   // Store tab (3.7): pending items in the same order as the list.
   const storeItems = useMemo(() => {
@@ -251,13 +279,15 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
 
   // A change the server didn't take: put back what was there and say so (it
   // used to look saved until the next reload).
-  const [saveFailed, setSaveFailed] = useState(false);
+  // When, so that a second one stays its own six seconds.
+  const [saveFailed, setFailedAt] = useState(0);
+  const setSaveFailed = useCallback((failed: boolean) => setFailedAt(failed ? Date.now() : 0), []);
   useEffect(() => {
     if (!saveFailed) return;
     const id = setTimeout(() => setSaveFailed(false), 6000);
     return () => clearTimeout(id);
-  }, [saveFailed]);
-  const { change, send } = useSavedChanges(items, setItems, refresh, useCallback(() => setSaveFailed(true), []));
+  }, [saveFailed, setSaveFailed]);
+  const { change, send } = useSavedChanges(items, setItems, refresh, useCallback(() => setSaveFailed(true), [setSaveFailed]));
 
   const handleToggle = useCallback(async (itemId: string, checked: boolean) => {
     // Buying a "No hay" item takes it out of "No hay" (the server does the same).
@@ -290,6 +320,24 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     }
   }, [change, user, reloadPurchases]);
 
+  // Ticking by hand, with its notice.
+  const tick = useCallback((id: string, checked: boolean) => {
+    // The second tap of a double tap.
+    if (lastTick.current.id === id && Date.now() - lastTick.current.at < 350) return;
+    lastTick.current = { id, at: Date.now() };
+    waitToLeave();
+    if (checked) {
+      const item = items.find(i => i.id === id);
+      setLeaving(prev => new Set(prev).add(id));
+      if (item) setJustBought({ id, name: item.translations?.[userLang] || item.original });
+    } else {
+      setJustBought(prev => (prev?.id === id ? null : prev));
+    }
+    return handleToggle(id, checked);
+  }, [handleToggle, items, userLang, waitToLeave]);
+  // Not when it couldn't be saved, or someone has unticked or deleted it.
+  const stillBought = justBought && items.some(i => i.id === justBought.id && i.checked) ? justBought : null;
+
   const handleUpdate = useCallback(async (
     itemId: string,
     updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at">>,
@@ -299,7 +347,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     if (typeof updates.important === "boolean") setLocallyImportant(itemId, updates.important);
     if (!await change(itemId, updates, () => updateItem(itemId, updates))) {
       if (prevItem && "important" in updates) setLocallyImportant(itemId, !!prevItem.important);
-      return;
+      return false;
     }
 
     // Log history events for changes
@@ -327,6 +375,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       }
       Promise.all(tasks).catch(err => console.error("[logItemHistory:update]", err));
     }
+    return true;
   }, [change, items, user]);
 
   const handleDelete = useCallback(async (deletedId: string) => {
@@ -445,7 +494,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
 
   const countryFlag = list ? getCountryFlag(list.country || user?.country || "") : "";
 
-  const iconBtn = "shrink-0 w-11 h-11 flex items-center justify-center rounded-full text-text-soft active:bg-text/5 cursor-pointer";
+  const iconBtn = "shrink-0 w-10 min-[360px]:w-11 h-11 flex items-center justify-center rounded-full text-text-soft active:bg-text/5 cursor-pointer";
   const filters: Array<{ id: Filter; label: string }> = [
     { id: "pending", label: t(lang, "filterToBuy") },
     { id: "bought", label: t(lang, "filterBought") },
@@ -497,7 +546,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       {/* Admin mode: an admin working in a list they are not a member of. */}
       {adminMode && (
         <div className="shrink-0 mx-3 mb-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-center"
-          style={{ background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", color: "var(--color-accent)" }}>
+          style={{ background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", color: "var(--color-accent-ink)" }}>
           🛡️ {t(lang, readOnly ? "adminReadOnlyBanner" : "adminModeBanner")}
           {roNudge && <div className="font-normal mt-0.5">{t(lang, "adminReadOnlyHint")}</div>}
         </div>
@@ -515,7 +564,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           {searchResults.length > 0 && (
             <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
               {searchResults.map(item => (
-                <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} query={searchQuery} onToggle={ro(handleToggle)} onOpen={openItem} />
+                <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} query={searchQuery} onToggle={ro(tick)} onOpen={openItem} />
               ))}
             </div>
           )}
@@ -566,7 +615,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(f.id)}
-                  className="flex-1 min-w-0 h-8 rounded-full text-[12.5px] font-semibold truncate px-2 cursor-pointer transition-colors"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-full text-[12.5px] leading-tight font-semibold px-1.5 cursor-pointer transition-colors"
                   style={{
                     background: active ? "var(--color-accent-soft)" : "var(--color-card)",
                     color: active ? "var(--color-accent-ink)" : "var(--color-text-soft)",
@@ -578,16 +627,26 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             })}
           </div>
 
-          <main className="flex-1 overflow-y-auto px-3 pb-4">
+          <main className="flex-1 overflow-y-auto px-3 pb-4" onPointerDown={waitToLeave} onScroll={waitToLeave}>
             {loading ? (
               <div className="flex items-center justify-center py-20">
                 <p className="text-text-muted animate-pulse">{t(lang, "translating")}</p>
               </div>
+            ) : items.length === 0 && filter === "pending" ? (
+              <div className="flex flex-col items-center justify-center min-h-full pb-10 text-center px-6 gap-5">
+                <p className="text-[20px] font-bold text-text">{t(lang, "emptyList")}</p>
+                <button type="button" onClick={ro(() => setShowAdd(true))} aria-label={t(lang, "addFirstProduct")}
+                  className="first-add w-24 h-24 rounded-[28px] flex items-center justify-center text-on-accent cursor-pointer"
+                  style={{ background: "var(--color-accent)" }}>
+                  <IconPlus size={52} strokeWidth={2.6} />
+                </button>
+                <p className="text-[16px] text-text-soft max-w-[280px]">{t(lang, "addFirstProduct")}</p>
+              </div>
             ) : categoryGroups.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center px-6">
-                <div className="text-5xl mb-3 opacity-40">{filter === "pending" && items.length > 0 ? "🎉" : "🛒"}</div>
+                <div className="text-5xl mb-3 opacity-40">{filter === "pending" && items.length > 0 && !counts.unavailable ? "🎉" : "🛒"}</div>
                 <p className="text-text-soft font-medium">
-                  {filter === "pending" && items.length > 0 ? t(lang, "allBought") : t(lang, "emptyFilter")}
+                  {filter !== "pending" ? t(lang, "emptyFilter") : counts.unavailable ? t(lang, "onlyUnavailable").replace("{n}", String(counts.unavailable)) : t(lang, "allBought")}
                 </p>
               </div>
             ) : (
@@ -600,7 +659,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                       aria-expanded={!collapsed}
                       className="w-full min-h-[44px] flex items-center gap-2 px-1 cursor-pointer"
                     >
-                      <span className="text-[14px] font-bold truncate" style={{ color: "var(--color-accent)" }}>{group.name}</span>
+                      <span className="text-[14px] font-bold truncate" style={{ color: "var(--color-accent-ink)" }}>{group.name}</span>
                       {group.nameMine && (
                         <span className="text-[12px] truncate" style={{ color: "var(--color-secondary-name)" }}>{group.nameMine}</span>
                       )}
@@ -611,7 +670,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                     {(!collapsed || group.key === "all") && (
                       <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
                         {group.items.map(item => (
-                          <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} onToggle={ro(handleToggle)} onOpen={openItem} />
+                          <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} onToggle={ro(tick)} onOpen={openItem} />
                         ))}
                       </div>
                     )}
@@ -627,24 +686,43 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         </>
       )}
 
-      {saveFailed && (
+      {saveFailed > 0 && (
         <div role="alert" className="fixed left-3 right-3 z-[60] mx-auto max-w-[460px] rounded-xl px-4 py-3 text-[15px] font-semibold shadow-lg"
           style={{ top: "calc(env(safe-area-inset-top, 0px) + 60px)", background: "var(--color-danger-strong)", color: "#fff" }}>
           {t(lang, "saveFailed")}
         </div>
       )}
 
-      <BottomNav tab={tab} onTab={openTab} onAdd={ro(() => setShowAdd(true))} lang={lang} pendingCount={pendingMembers.length} />
+      {stillBought && !showAdd && !itemId && (
+        <div role="status" className="shrink-0 mx-3 mb-2 pl-4 pr-1 min-h-[52px] rounded-xl flex items-center gap-2 bg-card border border-border-light">
+          <span className="flex-1 min-w-0 truncate text-[15px] font-semibold text-text">
+            <span style={{ color: "var(--color-success)" }}>✓ </span>{t(lang, "boughtToast").replace("{name}", capitalize(stillBought.name))}
+          </span>
+          <button type="button" onClick={() => void tick(stillBought.id, false)}
+            className="shrink-0 min-h-[44px] px-4 rounded-lg text-[15px] font-bold cursor-pointer" style={{ color: "var(--color-accent-ink)" }}>
+            {t(lang, "undo")}
+          </button>
+        </div>
+      )}
+
+      <BottomNav tab={tab} onLanded={() => setWasEmpty(false)}
+        plus={loading || tab !== "list" || searching || filter !== "pending" ? "still" : !items.length || (wasEmpty && showAdd) ? "hidden" : wasEmpty ? "landing" : "still"} onTab={openTab} onAdd={ro(() => setShowAdd(true))} lang={lang} pendingCount={pendingMembers.length} />
 
       {user && (
         <AddItemSheet
           open={showAdd}
           onClose={() => setShowAdd(false)}
           listId={listId}
+          items={items}
           userLang={userLang}
           shelfLang={shelfLang}
           userId={user.id}
           userName={user.name}
+          onPutBack={(item, amount) => {
+            void handleSetUnavailable(item.id, false);
+            if (amount.qty) void handleUpdate(item.id, amount);
+          }}
+          onSaveFailed={() => setSaveFailed(true)}
           onItemAdded={(newItem) => {
             if (newItem && user) {
               logItemHistory({

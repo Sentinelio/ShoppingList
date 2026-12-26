@@ -1,10 +1,11 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useAuth, NoStorageError } from "../../hooks/useAuth";
 import { t, type Lang, strings } from "../../data/i18n";
 import { LANGS } from "../../data/langs";
 import { getCountries } from "../../data/countries";
 import { isNetworkError, isRejectedCredentials } from "../../lib/netError";
 import { savedAccounts, type SavedAccount } from "../../lib/savedAccounts";
+import { useThemeView } from "../../lib/themeStore";
 import { readJoinHash } from "../../lib/joinLink";
 
 interface SetupWizardProps {
@@ -36,6 +37,7 @@ function Chevron() {
 
 export default function SetupWizard({ onComplete }: SetupWizardProps) {
   const { createUser, returnToAccount } = useAuth();
+  useThemeView("lists");
   const [accounts] = useState(savedAccounts);
   const [invited] = useState(() => !!readJoinHash());
   const [returnError, setReturnError] = useState<"errNetwork" | "errSession" | "accountGone" | null>(null);
@@ -52,6 +54,8 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
     if (lang && lang in strings) return lang as Lang;
     return "en";
   }, [lang]);
+
+  useEffect(() => { document.documentElement.lang = ui; }, [ui]);
 
   const canSubmit = !!name.trim() && !!lang && !!country && !submitting;
 
@@ -188,13 +192,13 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
         <button
           type="submit"
           disabled={!canSubmit}
-          className="mt-auto w-full py-4 rounded-xl text-white font-semibold text-lg transition-opacity active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          style={{ background: "linear-gradient(135deg, #f09848, #e07028)" }}
+          className="mt-auto w-full py-4 rounded-xl font-semibold text-lg transition-opacity active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}
         >
           {submitting ? "..." : error ? t(ui, "retry") : t(ui, "getStarted")}
         </button>
         {error && (
-          <p role="alert" className="-mt-4 text-sm leading-snug px-1" style={{ color: "#ff9d9d" }}>
+          <p role="alert" className="-mt-4 text-sm leading-snug px-1" style={{ color: "var(--color-danger-ink)" }}>
             {t(ui, error === "network" ? "errNetwork" : error === "storage" ? "errNoStorage" : "errCreateProfile")}
           </p>
         )}

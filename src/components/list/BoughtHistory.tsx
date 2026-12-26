@@ -88,7 +88,7 @@ export default function BoughtHistory({ purchases, listLang, userLang, lang, pen
                           <button type="button" onClick={() => { setAdded(s => new Set(s).add(p.product_key)); onAddAgain(p); }}
                             aria-label={t(lang, "addAgain")} title={t(lang, "addAgain")}
                             className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-[18px] cursor-pointer active:bg-text/10"
-                            style={{ color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 12%, transparent)" }}>↺</button>
+                            style={{ color: "var(--color-accent-ink)", background: "color-mix(in srgb, var(--color-accent) 12%, transparent)" }}>↺</button>
                         )}
                       </div>
                     );

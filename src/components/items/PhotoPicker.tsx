@@ -95,7 +95,7 @@ export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
     color: active ? "var(--color-accent)" : "var(--color-text-soft)",
     background: active ? "color-mix(in srgb, var(--color-accent) 8%, transparent)" : "transparent",
   });
-  const field = "flex-1 min-w-0 h-10 px-3 rounded-[10px] bg-bg border border-border-light text-text text-[16px] outline-none focus:border-accent";
+  const field = "flex-1 min-w-0 h-11 px-3 rounded-[10px] bg-bg border border-border-light text-text text-[16px] outline-none focus:border-accent";
 
   return (
     <div className="mb-2">
@@ -129,7 +129,7 @@ export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
             onKeyDown={e => { if (e.key === "Enter") applyUrl(url); if (e.key === "Escape") setMode("none"); }}
             onPaste={onPasteEvent} className={field} />
           <button type="button" onClick={() => applyUrl(url)} disabled={busy || !isUrl(url)}
-            className="h-10 px-4 rounded-[10px] text-[13px] font-bold text-white cursor-pointer disabled:opacity-40" style={{ background: "var(--color-accent)" }}>OK</button>
+            className="h-11 px-4 rounded-[10px] text-[13px] font-bold text-on-accent cursor-pointer disabled:opacity-40" style={{ background: "var(--color-accent)" }}>OK</button>
         </div>
       )}
       {mode === "paste" && (

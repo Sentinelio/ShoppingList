@@ -47,7 +47,7 @@ export const PALETTES: Palette[] = [
   {
     id: "babelcart", name: "BabelCart", mode: "dark",
     colors: {
-      bg: "#0d1017", card: "#161b24", text: "#e6e8ee", textSoft: "#8b92a8", textMuted: "#555d74",
+      bg: "#0d1017", card: "#161b24", text: "#e6e8ee", textSoft: "#8b92a8", textMuted: "#7982a1",
       accent: "#f0883e", onAccent: "#0d1017", accentSoft: "#3a2a1c", accentInk: "#ffb27a",
       primaryName: "#e8c364", secondaryName: "#a3aac0",
       success: "#3dd68c", danger: "#ff5c5c", dangerStrong: "#b71c1c", dangerSoft: "#2b1f24", dangerInk: "#ff9d9d",
@@ -57,7 +57,7 @@ export const PALETTES: Palette[] = [
   {
     id: "midnight", name: "Medianoche", mode: "dark",
     colors: {
-      bg: "#0a0f1e", card: "#131b31", text: "#e7ecfa", textSoft: "#93a0c4", textMuted: "#5b6788",
+      bg: "#0a0f1e", card: "#131b31", text: "#e7ecfa", textSoft: "#93a0c4", textMuted: "#7683ac",
       accent: "#5b9cff", onAccent: "#07101f", accentSoft: "#1a2a4d", accentInk: "#a9c8ff",
       primaryName: "#ffd27a", secondaryName: "#a9b4d6",
       success: "#3dd68c", danger: "#ff6470", dangerStrong: "#b3202f", dangerSoft: "#2a1a26", dangerInk: "#ffa3ab",
@@ -67,7 +67,7 @@ export const PALETTES: Palette[] = [
   {
     id: "forest", name: "Bosque", mode: "dark",
     colors: {
-      bg: "#0b130f", card: "#14201a", text: "#e4efe8", textSoft: "#8fa89a", textMuted: "#587063",
+      bg: "#0b130f", card: "#14201a", text: "#e4efe8", textSoft: "#8fa89a", textMuted: "#708b7b",
       accent: "#4fc98a", onAccent: "#06140d", accentSoft: "#173325", accentInk: "#9fe6c0",
       primaryName: "#f0d27a", secondaryName: "#a6bcb0",
       success: "#6fdc9a", danger: "#ff6b5e", dangerStrong: "#a8291d", dangerSoft: "#2a1d19", dangerInk: "#ffa79e",
@@ -77,7 +77,7 @@ export const PALETTES: Palette[] = [
   {
     id: "plum", name: "Ciruela", mode: "dark",
     colors: {
-      bg: "#120d17", card: "#1d1625", text: "#efe7f5", textSoft: "#a796b8", textMuted: "#6c5c7c",
+      bg: "#120d17", card: "#1d1625", text: "#efe7f5", textSoft: "#a796b8", textMuted: "#8e7aa3",
       accent: "#c77dff", onAccent: "#14081f", accentSoft: "#33204a", accentInk: "#e2bcff",
       primaryName: "#ffcf70", secondaryName: "#b9abc8",
       success: "#4fd99a", danger: "#ff5c7a", dangerStrong: "#a3193a", dangerSoft: "#2b1822", dangerInk: "#ff9fb3",
@@ -87,7 +87,7 @@ export const PALETTES: Palette[] = [
   {
     id: "graphite", name: "Grafito", mode: "dark",
     colors: {
-      bg: "#111214", card: "#1b1c1f", text: "#ececec", textSoft: "#9a9a9f", textMuted: "#616167",
+      bg: "#111214", card: "#1b1c1f", text: "#ececec", textSoft: "#9a9a9f", textMuted: "#83838b",
       accent: "#2dd4bf", onAccent: "#04110f", accentSoft: "#133733", accentInk: "#8ff0e2",
       primaryName: "#f5c451", secondaryName: "#b0b0b5",
       success: "#4ade80", danger: "#f87171", dangerStrong: "#b91c1c", dangerSoft: "#2a1d1d", dangerInk: "#fca5a5",
@@ -107,21 +107,21 @@ export const PALETTES: Palette[] = [
   {
     id: "paper", name: "Papel", mode: "light",
     colors: {
-      bg: "#f6f1e7", card: "#fffdf8", text: "#2a2420", textSoft: "#6f655c", textMuted: "#9d9286",
-      accent: "#d9622b", onAccent: "#ffffff", accentSoft: "#f8dcc8", accentInk: "#a6451a",
+      bg: "#f6f1e7", card: "#fffdf8", text: "#2a2420", textSoft: "#6f655c", textMuted: "#776c62",
+      accent: "#e0703a", onAccent: "#1f0f05", accentSoft: "#f8dcc8", accentInk: "#9c3f16",
       primaryName: "#8a5a00", secondaryName: "#6f655c",
-      success: "#1f9d5c", danger: "#d93a3a", dangerStrong: "#b71c1c", dangerSoft: "#fbe1dd", dangerInk: "#b42318",
-      important: "#d93a3a", info: "#3d5fd9", scroll: "#d6cbbb",
+      success: "#197c49", danger: "#d93a3a", dangerStrong: "#b71c1c", dangerSoft: "#fbe1dd", dangerInk: "#b42318",
+      important: "#c22f2f", info: "#3d5fd9", scroll: "#d6cbbb",
     },
   },
   {
     id: "daylight", name: "Día", mode: "light",
     colors: {
-      bg: "#eef2f8", card: "#ffffff", text: "#18202e", textSoft: "#556179", textMuted: "#929cb0",
-      accent: "#e8742a", onAccent: "#ffffff", accentSoft: "#fde3d0", accentInk: "#b4510f",
-      primaryName: "#9a6400", secondaryName: "#556179",
-      success: "#16a34a", danger: "#dc2626", dangerStrong: "#b91c1c", dangerSoft: "#fde2e2", dangerInk: "#b91c1c",
-      important: "#dc2626", info: "#2563eb", scroll: "#c9d1de",
+      bg: "#eef2f8", card: "#ffffff", text: "#18202e", textSoft: "#556179", textMuted: "#646e7e",
+      accent: "#e8742a", onAccent: "#1d0f04", accentSoft: "#fde3d0", accentInk: "#a4470b",
+      primaryName: "#946000", secondaryName: "#556179",
+      success: "#117a38", danger: "#dc2626", dangerStrong: "#b91c1c", dangerSoft: "#fde2e2", dangerInk: "#b91c1c",
+      important: "#c81e1e", info: "#2563eb", scroll: "#c9d1de",
     },
   },
 ];

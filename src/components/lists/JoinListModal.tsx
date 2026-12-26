@@ -100,7 +100,7 @@ export default function JoinListModal({
         <button
           type="button"
           onClick={handleClose}
-          className="w-full min-h-12 rounded-xl bg-accent text-white font-semibold text-base mt-4 active:brightness-90 transition-colors cursor-pointer"
+          className="w-full min-h-12 rounded-xl bg-accent text-on-accent font-semibold text-base mt-4 active:brightness-90 transition-colors cursor-pointer"
         >
           {t(lang, "ok")}
         </button>
@@ -113,7 +113,7 @@ export default function JoinListModal({
       <Modal open={open} onClose={handleClose}>
         <div className="flex flex-col items-center text-center py-4">
           <div className="text-[44px] mb-3">❌</div>
-          <h2 className="text-red-400 font-bold text-lg mb-1">
+          <h2 className="text-[var(--color-danger-ink)] font-bold text-lg mb-1">
             {t(lang, "notFound")}
           </h2>
           <p className="text-text-muted text-sm max-w-[260px]">
@@ -146,7 +146,7 @@ export default function JoinListModal({
         <button
           type="button"
           onClick={handleClose}
-          className="w-full min-h-12 rounded-xl bg-accent text-white font-semibold text-base mt-4 active:brightness-90 transition-colors cursor-pointer"
+          className="w-full min-h-12 rounded-xl bg-accent text-on-accent font-semibold text-base mt-4 active:brightness-90 transition-colors cursor-pointer"
         >
           {t(lang, "ok")}
         </button>
@@ -159,7 +159,7 @@ export default function JoinListModal({
       <h2 className="text-text font-bold text-lg mb-1">
         {t(lang, "joinList")}
       </h2>
-      <p className="text-text-muted text-sm mb-5">{t(lang, "enterCode")}</p>
+      <p className="text-text-soft text-[15px] mb-5">{t(lang, "enterCode")}. {t(lang, "startCodeHint")}</p>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <input
@@ -180,7 +180,7 @@ export default function JoinListModal({
         <button
           type="submit"
           disabled={code.length !== 6 || loading}
-          className="w-full min-h-12 rounded-xl bg-gradient-to-r from-orange-400 to-orange-600 text-white font-semibold text-base transition-all active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          className="w-full min-h-12 rounded-xl bg-accent text-on-accent font-semibold text-base transition-all active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
         >
           {t(lang, "requestJoin")} →
         </button>

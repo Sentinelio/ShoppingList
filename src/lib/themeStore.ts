@@ -45,6 +45,41 @@ function readSelection(): Selection {
   return { ...DEFAULT_SELECTION, themes: { ...DEFAULT_THEME_IDS } };
 }
 
+// ── Light, dark or like the phone: each person's choice, on their device ──
+// The admin picks the palettes; when one is of the other kind, its place is
+// taken by the plain palette of the kind the person wants.
+
+export type Look = "phone" | "light" | "dark";
+const LOOK_KEY = "babelcart_look";
+const PLAIN = { light: "daylight", dark: "babelcart" } as const;
+const phoneIsLight = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+
+export function getLook(): Look {
+  try {
+    const saved = localStorage.getItem(LOOK_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch { /* ignore */ }
+  return "phone";
+}
+
+export function setLook(look: Look) {
+  try { localStorage.setItem(LOOK_KEY, look); } catch { /* ignore quota */ }
+  applyCss(current);
+  listeners.forEach(fn => fn());
+}
+
+export function useLook(): Look {
+  return useSyncExternalStore(subscribe, getLook, getLook);
+}
+
+function shownPalette(id: string): string {
+  const look = getLook();
+  const want = look === "phone" ? (phoneIsLight?.matches ? "light" : "dark") : look;
+  return getPalette(id).mode === want ? id : PLAIN[want];
+}
+
+phoneIsLight?.addEventListener?.("change", () => applyCss(current));
+
 let current: Selection = readSelection();
 const listeners = new Set<() => void>();
 
@@ -63,7 +98,9 @@ function applyCss(selection: Selection) {
     el.id = STYLE_ID;
     document.head.appendChild(el);
   }
-  el.textContent = THEME_VIEWS.map(v => themeCss(v, selection.themes[v])).join("\n");
+  el.textContent = THEME_VIEWS.map(v => themeCss(v, shownPalette(selection.themes[v]))).join("\n");
+  // The phone's own bar above the page.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getPalette(shownPalette(selection.themes.lists)).colors.bg);
 }
 
 function changed() {

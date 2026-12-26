@@ -6,6 +6,7 @@ import { ALWAYS_ON_PREFS, OPTIONAL_PREFS } from "../../lib/notifications";
 import { IS_DEMO, IS_SERVER_COPY, SERVER_APP_URL, type User } from "../../lib/pocketbase";
 import { closeThenGo } from "../../lib/router";
 import { openOnServer } from "../../lib/sessionTransfer";
+import { setLook, useLook, type Look } from "../../lib/themeStore";
 import { IconBack } from "../ui/icons";
 import Modal from "../ui/Modal";
 import AdminProfileSection from "./AdminProfileSection";
@@ -26,6 +27,7 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
   const [moving, setMoving] = useState<"idle" | "busy" | "error">("idle");
   const [leaving, setLeaving] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
+  const look = useLook();
   const prefs = user.notification_prefs ?? {};
   const label = "text-[11px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block";
   const field = "w-full py-3 px-4 bg-card border border-border-light rounded-xl text-text text-[16px] outline-none focus:border-accent";
@@ -55,7 +57,7 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
             </div>
             <button type="button"
               onClick={() => { void navigator.clipboard?.writeText(user.tag ?? "").then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}
-              className="shrink-0 h-10 px-3 rounded-xl text-[13px] font-semibold cursor-pointer"
+              className="shrink-0 h-11 px-3 rounded-xl text-[13px] font-semibold cursor-pointer"
               style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
               {copied ? t(lang, "copied") : t(lang, "copy")}
             </button>
@@ -82,6 +84,19 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
                 {getCountries().map(c => <option key={c.code} value={c.code}>{c.flag} {c.name}</option>)}
               </select>
             </div>
+          </div>
+        </section>
+
+        <section>
+          <h2 className={label} id="profile-look">{t(lang, "look")}</h2>
+          <div role="radiogroup" aria-labelledby="profile-look" className="flex gap-1.5">
+            {([["phone", "lookPhone", "📱"], ["light", "lookLight", "☀️"], ["dark", "lookDark", "🌙"]] as [Look, "lookPhone" | "lookLight" | "lookDark", string][]).map(([id, key, icon]) => (
+              <button key={id} type="button" role="radio" aria-checked={look === id} onClick={() => setLook(id)}
+                className={`flex-1 min-h-[56px] rounded-xl text-[14px] font-semibold cursor-pointer ${look === id ? "" : "bg-card text-text"}`}
+                style={look === id ? { background: "var(--color-accent)", color: "var(--color-on-accent)" } : undefined}>
+                <span aria-hidden="true">{icon}</span> {t(lang, key)}
+              </button>
+            ))}
           </div>
         </section>
 

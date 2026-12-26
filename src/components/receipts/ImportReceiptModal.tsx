@@ -90,6 +90,7 @@ export default function ImportReceiptModal({
       console.error("[import receipt]", err);
       const msg = err instanceof Error ? err.message : "unknown";
       if (msg === "not_a_receipt") setErrorMsg(t(userLang, "receiptNotARecipe"));
+      else if (msg.toLowerCase().includes("receipt_daily_limit")) setErrorMsg(t(userLang, "receiptDailyLimit"));
       else setErrorMsg(t(userLang, "receiptParseError"));
       setStage("error");
     } finally {
@@ -411,8 +412,8 @@ function LineRow({
 // ── styles ─────────────────────────────────────────────
 const primaryBtn: React.CSSProperties = {
   padding: "10px 14px",
-  background: "var(--color-accent, #3b82f6)",
-  color: "#fff",
+  background: "var(--color-accent)",
+  color: "var(--color-on-accent)",
   border: "none",
   borderRadius: 8,
   fontSize: 14,

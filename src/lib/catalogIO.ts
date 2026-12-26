@@ -11,6 +11,8 @@ export interface CatalogEntry {
   category: string;
   store_type: string;
   is_brand: boolean;
+  /** Other names people use, by language (JSON files only). */
+  aliases?: Record<string, string[]>;
 }
 
 export interface ExistingEntry extends CatalogEntry {
@@ -43,6 +45,7 @@ function toEntry(e: ExistingEntry): CatalogEntry {
     category: e.category || "other",
     store_type: e.store_type || "grocery",
     is_brand: !!e.is_brand,
+    ...(e.aliases && Object.keys(e.aliases).length ? { aliases: e.aliases } : {}),
   };
 }
 
@@ -127,6 +130,11 @@ function validate(raw: Partial<CatalogEntry> & { translations?: unknown }, where
       if (t && LANG_CODE.test(l)) translations[l] = t;
     }
   }
+  const aliases: Record<string, string[]> = {};
+  for (const [l, v] of Object.entries((raw.aliases ?? {}) as Record<string, unknown>)) {
+    const names = (Array.isArray(v) ? v : []).map(clean).filter(Boolean);
+    if (names.length && LANG_CODE.test(l)) aliases[l] = names;
+  }
   const key = clean(raw.key) || translations.en || "";
   if (!key) { invalid.push({ where, why: "no key and no English name" }); return null; }
   if (!Object.keys(translations).length) { invalid.push({ where, why: `"${key}": no translations` }); return null; }
@@ -137,6 +145,7 @@ function validate(raw: Partial<CatalogEntry> & { translations?: unknown }, where
     category: clean(raw.category) || "other",
     store_type: clean(raw.store_type) || "grocery",
     is_brand: raw.is_brand === true || String(raw.is_brand) === "1" || String(raw.is_brand).toLowerCase() === "true",
+    ...(Object.keys(aliases).length ? { aliases } : {}),
   };
 }
 
@@ -206,6 +215,15 @@ export function planImport(entries: CatalogEntry[], existing: ExistingEntry[], m
     }
     const data: Partial<CatalogEntry> = {};
     if (changes.length) data.translations = translations;
+    // Other names are only ever added.
+    const aliases: Record<string, string[]> = { ...(cur.aliases ?? {}) };
+    for (const [l, names] of Object.entries(e.aliases ?? {})) {
+      const extra = names.filter(n => !(aliases[l] ?? []).some(have => normKey(have) === normKey(n)));
+      if (!extra.length) continue;
+      aliases[l] = [...(aliases[l] ?? []), ...extra];
+      data.aliases = aliases;
+      changes.push(`also ${l}: ${extra.join(", ")}`);
+    }
     if (mode === "overwrite") {
       if (e.category && e.category !== (cur.category || "other")) { data.category = e.category; changes.push(`category → ${e.category}`); }
       if (e.store_type && e.store_type !== (cur.store_type || "grocery")) { data.store_type = e.store_type; changes.push(`store → ${e.store_type}`); }

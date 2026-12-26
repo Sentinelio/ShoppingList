@@ -617,18 +617,99 @@ await test("routes require auth", async () => {
 });
 await test("routes validate their input (400)", async () => {
   await rejects(A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "" } }), [400], "translate");
-  await rejects(A.pb.send("/api/babelcart/translate-ui", { method: "POST", body: { strings: {} } }), [400], "translate-ui");
+  await rejects(A.pb.send("/api/babelcart/translate-ui", { method: "POST", body: { strings: { hello: "Hello" } } }), [403], "translate-ui, not an admin");
+  if (su.authStore.isValid) await rejects(D.pb.send("/api/babelcart/translate-ui", { method: "POST", body: { strings: {} } }), [400], "translate-ui");
   await rejects(A.pb.send("/api/babelcart/parse-receipt", { method: "POST", body: {} }), [400], "parse-receipt");
 });
+await test("ticked twice at once, it is one purchase; ticked again after unticking, too", async () => {
+  const list = await A.pb.collection("lists").create({ name: "Twice", created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() });
+  const item = await A.pb.collection("items").create({ list_id: list.id, original: "Milk", translations: { en: "Milk" }, category: "dairy", added_by: A.id });
+  const tick = (checked) => A.pb.collection("items").update(item.id, { checked }, { requestKey: null });
+  const log = async () => (await A.pb.collection("purchases").getFullList({ filter: A.pb.filter("item_id = {:i}", { i: item.id }), requestKey: null })).length;
+  await Promise.all([1, 2, 3, 4, 5].map(() => tick(true)));
+  eq(await log(), 1, "at once");
+  await tick(false);
+  eq(await log(), 0, "undone");
+  await tick(true);
+  eq(await log(), 1, "again");
+  await A.pb.collection("lists").delete(list.id);
+});
+await test("translate no longer calls the AI for people's products", async () => {
+  await rejects(A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "lehe", langs: ["es"] } }), [503], "translate");
+});
+if (su.authStore.isValid) {
+  const word = `Zzz${randomBytes(4).toString("hex")} Łuk 30 %`;
+  const key = word.replace(" %", "%").toLowerCase();
+  const short = randomBytes(2).toString("hex"); // 4 letters: only counts in its own language
+  const names = { en: `${word} EN`, es: `${word} ES`, pl: word };
+  const pendingRows = () => su.collection("pending_products").getFullList({ filter: su.filter("key = {:key}", { key }), requestKey: null });
+  await test("a product without translation waits for it, then gets it everywhere", async () => {
+    const list = await A.pb.collection("lists").create({ name: "Pending", country: "PL", created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() });
+    const add = (original, translations) => A.pb.collection("items").create({ list_id: list.id, original, translations, category: "other", added_by: A.id });
+    // Bought, and no longer in the list.
+    const gone = await add(word, { pl: word, en: word });
+    await A.pb.collection("items").update(gone.id, { checked: true });
+    await A.pb.collection("item_comments").create({ item_id: gone.id, text: "hi", added_by: A.id, added_by_name: "A" });
+    await A.pb.collection("items").delete(gone.id);
+    const item = await add(word, { pl: word, en: word });
+    const other = await add(word, { es: word, en: word }); // the word on the packet, typed in Spanish
+    const wrong = await add(short, { es: short, en: short });
+    let rows = await pendingRows();
+    eq(rows.map((r) => [r.lang, r.times]).sort(), [["es", 1], ["pl", 2]], "noted per language");
+    assert(!JSON.stringify(rows).includes(A.id), "says who typed it");
+    await rejects(A.pb.collection("pending_products").create({ key: "x", name: "x", lang: "es" }), [400, 403], "create");
+    eq((await A.pb.collection("pending_products").getList(1, 5)).totalItems, 0, "readable by a normal user");
+
+    const entry = await su.collection("dictionary").create({ key: `${key} en`, translations: { ...names, de: short }, aliases: { pl: [word] }, category: "dairy" });
+    names.de = short;
+    eq((await pendingRows()).length, 0, "both are done");
+    rows = await su.collection("pending_products").getFullList({ filter: su.filter("key = {:short}", { short }) });
+    eq(rows.length, 1, "a short word of another language is left alone");
+    eq((await A.pb.collection("items").getOne(wrong.id)).translations.pl, undefined, "nor translated");
+    const fresh = await A.pb.collection("items").getOne(item.id);
+    eq([fresh.translations.es, fresh.translations.pl, fresh.category, fresh.original], [names.es, word, "dairy", word], "item in the list");
+    eq((await A.pb.collection("items").getOne(other.id)).translations.es, names.es, "the one typed in Spanish");
+    const bought = await A.pb.collection("purchases").getFullList({ filter: A.pb.filter("list_id = {:l}", { l: list.id }) });
+    eq(bought.map((p) => [p.product_key, p.translations.es]), [[names.en.toLowerCase(), names.es]], "purchase");
+    const comments = await A.pb.collection("item_comments").getFullList({ filter: A.pb.filter("list_id = {:l}", { l: list.id }) });
+    eq(comments.map((c) => c.product_key), [names.en.toLowerCase()], "comment follows");
+    // In a list of another country, a word that isn't of its language stays.
+    const abroad = await A.pb.collection("lists").create({ name: "Pending DE", country: "DE", created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() });
+    const left = await A.pb.collection("items").create({ list_id: abroad.id, original: word, translations: { es: word, en: word }, added_by: A.id });
+    eq(Object.keys(left.translations).length, 2, "in Germany");
+    await A.pb.collection("lists").delete(abroad.id);
+    for (const r of await pendingRows()) await su.collection("pending_products").delete(r.id);
+    for (const r of rows) await su.collection("pending_products").delete(r.id);
+    await su.collection("dictionary").delete(entry.id);
+    await A.pb.collection("lists").delete(list.id);
+  });
+  await test("typed on a phone with an old dictionary: the server finds it", async () => {
+    const list = await A.pb.collection("lists").create({ name: "Pending 3", created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() });
+    const entry = await su.collection("dictionary").create({ key: `${key} en`, translations: { ...names, pl: "x" + key }, aliases: { pl: [word] }, category: "dairy" });
+    const item = await A.pb.collection("items").create({ list_id: list.id, original: word, translations: { pl: word, en: word }, added_by: A.id });
+    const fresh = await A.pb.collection("items").getOne(item.id);
+    eq([fresh.translations.es, fresh.translations.pl], [names.es, word], "translated on its own");
+    eq((await pendingRows()).length, 0, "nothing left waiting");
+    await su.collection("dictionary").delete(entry.id);
+    await A.pb.collection("lists").delete(list.id);
+  });
+  await test("a translated product or a brand isn't noted", async () => {
+    const list = await A.pb.collection("lists").create({ name: "Pending 2", created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() });
+    await A.pb.collection("items").create({ list_id: list.id, original: word, translations: names, added_by: A.id });
+    await A.pb.collection("items").create({ list_id: list.id, original: word, translations: { en: word, es: word, pl: word }, added_by: A.id });
+    eq((await pendingRows()).length, 0, "noted");
+    await A.pb.collection("lists").delete(list.id);
+  });
+}
 if (DRY) {
-  await test("translate builds the prompt for the translate model", async () => {
-    const r = await A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "lehe", langs: ["es", "pl", "en"] } });
+  if (su.authStore.isValid) await test("translate builds the prompt for the translate model (admin's catalog)", async () => {
+    const r = await D.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "lehe", langs: ["es", "pl", "en"] } });
     eq(r.dry_run, true, "dry_run");
     eq(r.request.model, "claude-haiku-5-5", "model");
     assert(r.request.prompt.includes('A user wants to buy: "lehe"') && r.request.prompt.includes("es, pl, en"), "prompt");
   });
-  await test("translate-ui builds the prompt for the UI model", async () => {
-    const r = await A.pb.send("/api/babelcart/translate-ui", { method: "POST", body: { strings: { hello: "Hello" }, targetLang: "pl", targetLangName: "Polish" } });
+  if (su.authStore.isValid) await test("translate-ui builds the prompt for the UI model", async () => {
+    const r = await D.pb.send("/api/babelcart/translate-ui", { method: "POST", body: { strings: { hello: "Hello" }, targetLang: "pl", targetLangName: "Polish" } });
     eq(r.request.model, "claude-haiku-5-5", "model");
     assert(r.request.prompt.includes("from English to Polish (pl)"), "prompt");
   });
@@ -644,9 +725,9 @@ if (DRY) {
     eq(r2.request.images, ["url"], "url source");
   });
 } else if (LIVE) {
-  await test("translate (live) returns {t,c} and saves to dictionary", async () => {
+  if (su.authStore.isValid) await test("translate (live) returns {t,c} and saves to dictionary", async () => {
     const word = "zanahorias";
-    const r = await A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: word, langs: ["es", "en", "pl"] } });
+    const r = await D.pb.send("/api/babelcart/translate", { method: "POST", body: { text: word, langs: ["es", "en", "pl"] } });
     assert(r.t && r.t.en && r.t.pl, `bad translations: ${JSON.stringify(r)}`);
     assert(typeof r.c === "string", "category");
     const row = await A.pb.collection("dictionary").getFirstListItem(A.pb.filter("key = {:k}", { k: word }));

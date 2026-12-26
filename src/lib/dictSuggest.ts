@@ -7,7 +7,7 @@
 import { pb, IS_DEMO } from "./pocketbase";
 import { LOCAL_DICTIONARY } from "../data/localDictionary";
 
-import { localToEntry, mergeEntries, normalize, rankSuggestions, remoteToEntry, type RankedSuggestion, type SuggestEntry } from "./suggestRank";
+import { aliasEntries, findProduct, localToEntry, mergeEntries, normalize, rankSuggestions, remoteToEntry, type DictionaryRow, type RankedSuggestion, type SuggestEntry } from "./suggestRank";
 
 /** A ranked suggestion (see suggestRank.ts). */
 export type DictSuggestion = RankedSuggestion;
@@ -18,7 +18,7 @@ export type DictSuggestion = RankedSuggestion;
 // hours, or when the admin changes it — realtime); the copy in use is only
 // swapped once the new one has arrived, so names never flicker.
 
-type RemoteRow = { key: string; translations: Record<string, string>; category: string; store_type?: string };
+type RemoteRow = DictionaryRow;
 const DEVICE_KEY = "bc_dictionary_v1";
 const STALE_MS = 6 * 60 * 60 * 1000;
 
@@ -31,7 +31,7 @@ let loadingPromise: Promise<SuggestEntry[]> | null = null;
 const listeners = new Set<() => void>();
 
 function setCache(rows: RemoteRow[] | null) {
-  CACHE = mergeEntries(LOCAL_DICTIONARY.map(localToEntry), (rows ?? []).map(remoteToEntry));
+  CACHE = mergeEntries(LOCAL_DICTIONARY.map(localToEntry), (rows ?? []).map(remoteToEntry)).concat((rows ?? []).flatMap(aliasEntries));
   BY_EN = new Map();
   for (const e of CACHE) {
     for (const k of [normalize(e.key).trim(), normalize(e.translations.en ?? "").trim()]) if (k && !BY_EN.has(k)) BY_EN.set(k, e);
@@ -53,7 +53,7 @@ async function fetchRemoteDict(): Promise<RemoteRow[] | null> {
   try {
     const rows = await pb.collection("dictionary").getFullList<RemoteRow>({
       batch: 1000,
-      fields: "key,translations,category,store_type",
+      fields: "key,translations,category,store_type,aliases",
       requestKey: "dictionary-full",
     });
     try { localStorage.setItem(DEVICE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch { /* full: memory only */ }
@@ -185,9 +185,15 @@ export async function suggest(
   query: string,
   userLang: string,
   limit = 8,
+  shelfLang?: string,
 ): Promise<DictSuggestion[]> {
   if (normalize(query).trim().length < 2) return [];
-  return rankSuggestions(await ensureLoaded(), query, userLang, limit);
+  return rankSuggestions(await ensureLoaded(), query, userLang, limit, shelfLang);
+}
+
+/** The dictionary product `text` names, if any (see findProduct). */
+export async function lookupProduct(text: string, userLang: string, shelfLang?: string): Promise<DictSuggestion | undefined> {
+  return findProduct(await ensureLoaded(), text, userLang, shelfLang);
 }
 
 /** Synchronous variant for when the dictionary is already preloaded.

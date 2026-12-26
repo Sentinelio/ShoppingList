@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { List, ListMember } from "../../lib/pocketbase";
+import { asked, tooSoon } from "../../lib/doubleTap";
 import { t } from "../../data/i18n";
 import Avatar from "../ui/Avatar";
 
@@ -26,10 +27,12 @@ export default function MembersTab({ list, members, userId, lang, onApprove, onR
   // Two taps for destructive actions; the second within 3 s.
   const confirmThen = (key: string, action: () => void) => {
     if (confirming === key) {
+      if (tooSoon()) return;
       setConfirming(null);
       action();
     } else {
       setConfirming(key);
+      asked();
       setTimeout(() => setConfirming(prev => (prev === key ? null : prev)), 3000);
     }
   };
@@ -41,7 +44,7 @@ export default function MembersTab({ list, members, userId, lang, onApprove, onR
     <div className="flex-1 overflow-y-auto px-3 pb-4">
       {pending.length > 0 && (
         <>
-          <h2 className={section} style={{ color: "var(--color-accent)" }}>{t(lang, "wantToJoin")} · {pending.length}</h2>
+          <h2 className={section} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "wantToJoin")} · {pending.length}</h2>
           <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden mb-5">
             {pending.map((m, i) => (
               <div key={m.user_id} className="flex items-center gap-3 px-3 min-h-[60px]">
@@ -50,14 +53,14 @@ export default function MembersTab({ list, members, userId, lang, onApprove, onR
                 {canApprove && (
                   <>
                     <button type="button" onClick={() => confirmThen(`reject:${m.user_id}`, () => onReject(m.user_id))}
-                      className="h-10 px-3 rounded-xl text-[13px] font-semibold cursor-pointer"
+                      className="h-11 px-3 rounded-xl text-[13px] font-semibold cursor-pointer"
                       style={confirming === `reject:${m.user_id}`
                         ? { background: "var(--color-danger-strong)", color: "#fff" }
                         : { background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
                       {confirming === `reject:${m.user_id}` ? t(lang, "confirm") : t(lang, "reject")}
                     </button>
                     <button type="button" onClick={() => onApprove(m.user_id)}
-                      className="h-10 px-3 rounded-xl text-[13px] font-bold cursor-pointer"
+                      className="h-11 px-3 rounded-xl text-[13px] font-bold cursor-pointer"
                       style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
                       {t(lang, "approve")}
                     </button>
@@ -69,7 +72,7 @@ export default function MembersTab({ list, members, userId, lang, onApprove, onR
         </>
       )}
 
-      <h2 className={section} style={{ color: "var(--color-accent)" }}>{t(lang, "inTheList")} · {active.length}</h2>
+      <h2 className={section} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "inTheList")} · {active.length}</h2>
       <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
         {active.map((m, i) => {
           const isMe = m.user_id === userId;
@@ -86,7 +89,7 @@ export default function MembersTab({ list, members, userId, lang, onApprove, onR
               </span>
               {canRemove && !isMe && !isOwner && (
                 <button type="button" onClick={() => confirmThen(key, () => onRemove(m.user_id))}
-                  className="h-10 px-3 rounded-xl text-[13px] font-semibold cursor-pointer shrink-0"
+                  className="h-11 px-3 rounded-xl text-[13px] font-semibold cursor-pointer shrink-0"
                   style={confirming === key ? { background: "var(--color-danger-strong)", color: "#fff" } : { background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
                   {confirming === key ? t(lang, "confirm") : t(lang, "expel")}
                 </button>

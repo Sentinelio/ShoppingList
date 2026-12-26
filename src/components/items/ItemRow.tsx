@@ -2,6 +2,7 @@ import { memo, type ReactNode } from "react";
 import type { Item } from "../../lib/pocketbase";
 import { t, formatQtyUnit } from "../../data/i18n";
 import { primaryName, secondaryName } from "../../lib/names";
+import { isUntranslated } from "../../lib/suggestRank";
 import { highlight } from "../../lib/highlight";
 import ItemIcon from "./ItemIcon";
 import ZoomablePhoto from "./ZoomablePhoto";
@@ -24,6 +25,7 @@ interface ItemRowProps {
 function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowProps) {
   const primary = primaryName(item, listLang);
   const mine = secondaryName(item, listLang, userLang);
+  const untranslated = isUntranslated(item.translations, listLang) || isUntranslated(item.translations, userLang);
   const qty = formatQtyUnit(item.qty, item.unit, userLang);
   const mark = (s: string): ReactNode => (query ? highlight(s, query) : s);
   const done = item.checked && !item.unavailable;
@@ -32,7 +34,7 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
     <div className="flex items-center gap-3 pl-3 min-h-[56px]" style={{ opacity: done ? 0.55 : 1 }}>
       {item.photo && (
         <ZoomablePhoto src={item.photo} name={primary} lang={userLang} className="shrink-0 min-h-[44px] flex items-center">
-          <ItemIcon name={item.original} category={item.category} photo={item.photo} size={40} />
+          <ItemIcon name={item.original} en={item.translations?.en} category={item.category} photo={item.photo} size={40} />
         </ZoomablePhoto>
       )}
       <button
@@ -40,7 +42,7 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
         onClick={() => onOpen(item)}
         className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left cursor-pointer active:opacity-70"
       >
-        {!item.photo && <ItemIcon name={item.original} category={item.category} size={40} />}
+        {!item.photo && <ItemIcon name={item.original} en={item.translations?.en} category={item.category} size={40} />}
         <span className="flex-1 min-w-0">
           <span className="flex items-center gap-1.5 min-w-0">
             <span
@@ -65,6 +67,7 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
               {mark(mine)}
             </span>
           )}
+          {untranslated && <span className="block truncate text-[12px] leading-tight mt-0.5 text-text-soft">{t(userLang, "untranslated")}</span>}
         </span>
         {qty && (
           <span
@@ -79,7 +82,7 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
         type="button"
         role="checkbox"
         aria-checked={item.checked}
-        aria-label={item.checked ? t(userLang, "uncheck") : t(userLang, "check")}
+        aria-label={`${t(userLang, item.checked ? "uncheck" : "check")}: ${mine || primary}`}
         onClick={() => onToggle(item.id, !item.checked)}
         className="shrink-0 w-12 h-14 flex items-center justify-center cursor-pointer"
       >

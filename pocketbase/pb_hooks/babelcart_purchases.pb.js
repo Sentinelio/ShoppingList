@@ -16,12 +16,20 @@ onRecordUpdateRequest((e) => {
 
   const nowChecked = e.record.getBool("checked")
   const remembered = ["photo", "brand"].some((f) => e.record.getString(f) !== before.getString(f))
-  if (nowChecked === wasChecked && !(nowChecked && remembered)) return
+  // Sent, even if it looks the same: someone else may have changed it between
+  // the reading above and the saving.
+  const sent = "checked" in e.requestInfo().body
+  if (!sent && nowChecked === wasChecked && !(nowChecked && remembered)) return
   const { logPurchase, refreshPurchase, undoPurchase } = require(`${__hooks}/lib/purchases.js`)
   try {
-    if (nowChecked && wasChecked) refreshPurchase(e.app, e.record)
-    else if (nowChecked) logPurchase(e.app, e.record, e.auth ? e.auth.id : "")
-    else undoPurchase(e.app, e.record.id)
+    if (nowChecked && wasChecked && remembered) refreshPurchase(e.app, e.record)
+    if (sent || nowChecked !== wasChecked) e.app.runInTransaction((tx) => {
+      // Someone else may have ticked or unticked it meanwhile: as it is now.
+      let item
+      try { item = tx.findRecordById("items", e.record.id) } catch (_) { return } // deleted
+      if (item.getBool("checked")) logPurchase(tx, item, e.auth ? e.auth.id : "", wasChecked)
+      else undoPurchase(tx, item.id)
+    })
   } catch (err) {
     console.error(`[babelcart/purchases] could not log item ${e.record.id}:`, err)
   }

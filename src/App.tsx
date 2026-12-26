@@ -1,4 +1,4 @@
-import { useCallback, lazy, Suspense, Fragment, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, lazy, Suspense, Fragment, useSyncExternalStore } from 'react'
 import { useAuth } from './hooks/useAuth'
 import { IS_DEMO } from './lib/pocketbase'
 import SetupWizard from './components/setup/SetupWizard'
@@ -22,6 +22,10 @@ function App() {
   // Every screen is a URL + history entry (lib/router.ts): the phone's
   // Back goes to the previous screen instead of leaving the app.
   const route = useRoute()
+
+  // For screen readers, and the way prices are written.
+  const lang = user?.lang
+  useEffect(() => { if (lang) document.documentElement.lang = lang }, [lang])
 
   const handleResetDebug = () => {
     logout()

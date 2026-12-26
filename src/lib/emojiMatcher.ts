@@ -15,6 +15,9 @@ const COMPILED = PRODUCT_EMOJIS.map(([kw, emoji, color]) => {
 
 const cache: Record<string, EmojiMatch> = {};
 
+/** Shown when no rule knows the product. */
+export const NO_EMOJI = "🛒";
+
 export function matchProductEmoji(name: string): EmojiMatch {
   const s = (name || "").toLowerCase();
   if (cache[s]) return cache[s];
@@ -24,6 +27,6 @@ export function matchProductEmoji(name: string): EmojiMatch {
       return cache[s];
     }
   }
-  cache[s] = { emoji: "🛒", color: "#7e85a0" };
+  cache[s] = { emoji: NO_EMOJI, color: "#7e85a0" };
   return cache[s];
 }

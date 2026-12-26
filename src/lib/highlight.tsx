@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { normalize } from "./suggestRank";
 
 // Accent- and case-insensitive search helpers. "lech" matches "Lèche".
 
 export function normalizeSearch(s: string): string {
-  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+  return normalize(s).trim();
 }
 
 /** [start, end) of the first match of `query` inside `text`, in `text`'s own
@@ -15,7 +16,7 @@ function findMatch(text: string, query: string): [number, number] | null {
   let norm = "";
   const origin: number[] = []; // norm index → text index
   for (let i = 0; i < text.length; i++) {
-    const n = text[i].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const n = normalize(text[i]);
     for (let k = 0; k < n.length; k++) {
       norm += n[k];
       origin.push(i);

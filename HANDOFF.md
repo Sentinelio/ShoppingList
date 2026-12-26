@@ -17,6 +17,23 @@ aquí los detalles de seguridad). Orden acordado pendiente de Manu.
   cuando un cambio no se guarda + migraciones 1792540014, 15 y 16 (sin tocar registros, probadas en copia). Pruebas en
   `Pruebas\ui\` (`account-test.mjs`, `audit1-test.mjs`, `audit2-test.mjs`, `detail-test.mjs`, `pb-test.mjs` = test:pb 102/102) y
   `Pruebas\fotos-peso\review-test.mjs`. Auditoría 2 hecha y arreglada (`Pruebas\audit5\INFORME.md`).
+- SIN PUBLICAR (2026-12-25, probado en una copia): productos sin IA de pago. `src/lib/translate.ts` busca en el diccionario del móvil
+  (`suggestRank.ts`: plurales, otros nombres, erratas); lo que falta se añade tal cual y va a `pending_products`
+  (`pb_hooks/lib/pending.js`, `babelcart_pending.pb.js`, migración aditiva 1792540017, Admin → Untranslated). `/translate` queda
+  solo para el admin. Paquetes de productos en `Paquetes/` (`hacer.mjs` pasa el .txt a .json). Pruebas: test:pb 107/107,
+  `Pruebas\ui\pending-test.mjs`, check:suggest `--every 25`. Al publicar: servidor, app y después importar,
+  EN ESTE ORDEN: 1) `Paquetes/2026-12-25-correcciones.json` con Overwrite, 2) `Paquetes/2026-12-25-basicos.json` con Merge.
+- SIN PUBLICAR (2026-12-25): marcar con «Comprado · Deshacer», aviso de producto repetido, cantidad con − + (`QuantityField.tsx`);
+  inicio con dos botones, lista vacía con + grande, claro/oscuro/como el móvil por persona (`themeStore.ts`, en el dispositivo);
+  «Ver fotos» dentro de la app (`productPhotos.ts`, `ProductPhotos.tsx`: Wikipedia y Commons, sin clave). Pruebas:
+  `Pruebas\ui\todas.sh` (resultado en `todas.log`); usan un navegador sin ventanas, nunca el Chrome de Manu.
+  Auditoría 3 (`Pruebas\audit6\`, servidor y pantallas): arreglada; pruebas nuevas en `Pruebas\ui\audit3-test.mjs`.
+  Revisión independiente de esos arreglos (`Pruebas/audit7/INFORME.md`): 9 hallazgos, arreglados (`Pruebas/carreras.mjs`, `cantidades.mjs`, `polaco.mjs`).
+  PocketBase de pruebas: arrancar SIEMPRE con `serve()` de `Pruebas/pocketbase.mjs` (crea el superusuario; si no, cada arranque abre
+  una pestaña «pbinstall» en el Chrome de Manu).
+  La ficha del producto se guarda sola (`ItemDetail.tsx`: pausa de 0,7 s y al salir; el nombre, al salir o con Guardar);
+  borrar una lista pregunta siempre con `RemoveListAsk.tsx`; dobles toques: `src/lib/doubleTap.ts`.
+  Después: registro con Google o correo (diseño en MEJORAS.md, falta la respuesta de Manu) y tickets (faltan tickets reales).
 - Decisiones: los enlaces de fotos no se guardan (el servidor trae la imagen y se sube como propia); el bloqueo de fotos
   vive en `photo_blocks`, no en users; al cambiar de cuenta la app se recarga (el tiempo real rechaza cambiar de persona).
 - Fotos: revisión con IA de cada foto antes de servirla
@@ -27,7 +44,7 @@ aquí los detalles de seguridad). Orden acordado pendiente de Manu.
   legales, fotos solo para miembros de la lista.
 - Pendiente: mirar en el registro del servidor la primera traducción real (`/api/babelcart/translate`, sin 502).
 - Tickets y precios: diseño acordado en `Pruebas\tickets\DISENO.md` (no versionado). Nada programado.
-- Copia de cada noche: `scripts/backup-nightly.mjs` → `J:\Backups\BabelCart` (tarea programada «BabelCart - copia nocturna»).
+- Copia de cada semana (domingos 3:30, decidido por Manu 2026-12-25; antes diaria): `scripts/backup-nightly.mjs` → `J:\Backups\BabelCart` (tarea programada «BabelCart - copia nocturna»).
 - El proyecto está en D:\MyProjects\ShoppingList desde el 2026-12-02 (las rutas C: de abajo son antiguas).
 
 ## Hecho (published unless noted)

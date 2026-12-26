@@ -97,3 +97,15 @@ input, textarea, select {
   box-shadow: none !important;
   filter: none !important;
 }
+
+/* An empty list: the big + in the middle breathes; once there is a product,
+   the small one comes down from there to its corner. */
+@keyframes first-add { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+@keyframes plus-landing {
+  from { transform: translate(-38vw, -42vh) scale(2); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .first-add { animation: first-add 1.6s ease-in-out 1s infinite; }
+  .plus-landing { animation: plus-landing 0.7s ease-out; }
+}

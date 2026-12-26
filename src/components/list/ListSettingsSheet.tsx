@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { List } from "../../lib/pocketbase";
+import RemoveListAsk from "./RemoveListAsk";
 import { t } from "../../data/i18n";
 import { getActiveCountries } from "../../lib/langConfig";
 import Sheet from "../ui/Sheet";
@@ -19,6 +20,8 @@ interface ListSettingsSheetProps {
   /** Owner: delete the list for everyone. Others: leave it. */
   onDeleteOrLeave: () => void;
 }
+
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "end" });
 
 // 3.6 — name, country, what happens to "No hay" items, who can approve and
 // remove, delete (or leave). No invite code here.
@@ -62,12 +65,12 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
 
   return (
     <Sheet open={open} onClose={onClose} title={t(lang, "listSettings")} closeLabel={t(lang, "close")}>
-      <label className={label} style={{ color: "var(--color-accent)", marginTop: 0 }} htmlFor="list-name">{t(lang, "name")}</label>
+      <label className={label} style={{ color: "var(--color-accent-ink)", marginTop: 0 }} htmlFor="list-name">{t(lang, "name")}</label>
       <input id="list-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={saveName}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
         className="w-full h-12 px-4 rounded-[14px] bg-bg border border-border-light text-text text-[16px] outline-none focus:border-accent" />
 
-      <label className={label} style={{ color: "var(--color-accent)" }} htmlFor="list-country">{t(lang, "listCountry")}</label>
+      <label className={label} style={{ color: "var(--color-accent-ink)" }} htmlFor="list-country">{t(lang, "listCountry")}</label>
       <select id="list-country" value={list.country || userCountry}
         onChange={(e) => onChange({ country: e.target.value })}
         className="w-full h-12 px-3 rounded-[14px] bg-bg border border-border-light text-text text-[16px] outline-none focus:border-accent">
@@ -75,21 +78,21 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
       </select>
       <p className="text-[12px] text-text-muted px-1 mt-1.5">{t(lang, "listCountryHint")}</p>
 
-      <h3 className={label} style={{ color: "var(--color-accent)" }}>{t(lang, "unavailableSection")}</h3>
+      <h3 className={label} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "unavailableSection")}</h3>
       <div className={block} role="radiogroup" aria-label={t(lang, "unavailableSection")}>
         {radio<Policy>("policy", "keep", policy, t(lang, "policyKeep"), v => onChange({ unavailable_policy: v }))}
         {radio<Policy>("policy", "next_trip", policy, t(lang, "policyNextTrip"), v => onChange({ unavailable_policy: v }))}
         {radio<Policy>("policy", "next_day", policy, t(lang, "policyNextDay"), v => onChange({ unavailable_policy: v }))}
       </div>
 
-      <h3 className={label} style={{ color: "var(--color-accent)" }}>{t(lang, "clearBoughtLabel")}</h3>
+      <h3 className={label} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "clearBoughtLabel")}</h3>
       <div className={block} role="radiogroup" aria-label={t(lang, "clearBoughtLabel")}>
         {radio<ClearBought>("clear", "daily", clearBought, t(lang, "clearDaily"), v => onChange({ clear_bought: v }))}
         {radio<ClearBought>("clear", "weekly", clearBought, t(lang, "clearWeekly"), v => onChange({ clear_bought: v }))}
         {radio<ClearBought>("clear", "manual", clearBought, t(lang, "clearManual"), v => onChange({ clear_bought: v }))}
       </div>
 
-      <h3 className={label} style={{ color: "var(--color-accent)" }}>{t(lang, "members")}</h3>
+      <h3 className={label} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "members")}</h3>
       <div className={block} role="radiogroup" aria-label={t(lang, "whoCanApprove")}>
         <div className="px-4 pt-3 pb-1 text-[13px] text-text-soft">
           {t(lang, "whoCanApprove")}{!isOwner && ` · ${t(lang, "onlyOwnerChanges")}`}
@@ -98,16 +101,19 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
         {radio<Who>("who", "any_member", who, t(lang, "anyMember"), v => onChange({ who_can_approve: v, who_can_remove: v }), !isOwner)}
       </div>
 
-      <div className={`${block} mt-5 mb-2`}>
-        <button type="button"
-          onClick={() => { if (confirmDelete) onDeleteOrLeave(); else setConfirmDelete(true); }}
-          className="w-full min-h-[52px] px-4 text-left text-[15px] font-semibold cursor-pointer"
-          style={confirmDelete ? { background: "var(--color-danger-strong)", color: "#fff" } : { color: "var(--color-important)" }}>
-          {confirmDelete
-            ? t(lang, isOwner ? "confirmDeleteList" : "confirmLeaveList")
-            : t(lang, isOwner ? "deleteList" : "leaveList")}
-        </button>
-      </div>
+      {confirmDelete ? (
+        <div ref={intoView} className="mt-5 mb-2 p-4 rounded-[14px] bg-bg">
+          <RemoveListAsk name={list.name} people={list.active_members?.length ?? 1} isOwner={isOwner} lang={lang}
+            onNo={() => setConfirmDelete(false)} onYes={onDeleteOrLeave} />
+        </div>
+      ) : (
+        <div className={`${block} mt-5 mb-2`}>
+          <button type="button" onClick={() => setConfirmDelete(true)}
+            className="w-full min-h-[52px] px-4 text-left text-[15px] font-semibold cursor-pointer" style={{ color: "var(--color-important)" }}>
+            {t(lang, isOwner ? "deleteList" : "leaveList")}
+          </button>
+        </div>
+      )}
     </Sheet>
   );
 }

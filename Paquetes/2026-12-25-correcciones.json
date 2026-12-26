@@ -1,0 +1,83 @@
+{
+ "format": "babelcart-catalog",
+ "version": 1,
+ "entries": [
+  {
+   "key": "muslo de pollo",
+   "translations": {
+    "en": "Chicken thigh",
+    "es": "Contramuslo de pollo"
+   },
+   "category": "poultry",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "chicken thigh",
+   "translations": {
+    "en": "chicken thigh",
+    "es": "contramuslo de pollo"
+   },
+   "category": "poultry",
+   "store_type": "butcher",
+   "is_brand": false
+  },
+  {
+   "key": "chicken drumstick",
+   "translations": {
+    "en": "chicken drumstick",
+    "es": "muslo de pollo"
+   },
+   "category": "poultry",
+   "store_type": "butcher",
+   "is_brand": false
+  },
+  {
+   "key": "turkey thigh",
+   "translations": {
+    "en": "turkey thigh",
+    "es": "contramuslo de pavo"
+   },
+   "category": "poultry",
+   "store_type": "butcher",
+   "is_brand": false
+  },
+  {
+   "key": "turkey drumstick",
+   "translations": {
+    "en": "turkey drumstick",
+    "es": "muslo de pavo"
+   },
+   "category": "poultry",
+   "store_type": "butcher",
+   "is_brand": false
+  },
+  {
+   "key": "contramuslos de pollo",
+   "translations": {
+    "en": "Chicken thighs",
+    "es": "Contramuslos de pollo",
+    "pl": "Uda z kurczaka"
+   },
+   "category": "poultry",
+   "store_type": "grocery",
+   "is_brand": false
+  },
+  {
+   "key": "beacon",
+   "translations": {
+    "en": "beacon",
+    "es": "baliza",
+    "en-AU": "beacon",
+    "en-CA": "beacon",
+    "en-GB": "beacon",
+    "en-IE": "beacon",
+    "en-NZ": "beacon",
+    "en-US": "beacon"
+   },
+   "category": "small_elec",
+   "store_type": "grocery",
+   "is_brand": false
+  }
+ ]
+}

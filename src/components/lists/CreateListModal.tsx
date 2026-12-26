@@ -65,7 +65,7 @@ export default function CreateListModal({
         <button
           type="submit"
           disabled={!name.trim() || loading}
-          className="w-full min-h-12 rounded-xl bg-gradient-to-r from-orange-400 to-orange-600 text-white font-semibold text-base transition-all active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          className="w-full min-h-12 rounded-xl bg-accent text-on-accent font-semibold text-base transition-all active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
         >
           {t(lang, "create")}
         </button>

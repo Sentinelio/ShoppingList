@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useBackToClose } from "../../lib/router";
+import { asked, tooSoon } from "../../lib/doubleTap";
 import { t } from "../../data/i18n";
 import { IconCheck } from "../ui/icons";
 
@@ -50,12 +51,13 @@ export default function ListMenu({ open, onClose, lang, sortByCategory, onToggle
         )}
         <button role="menuitemcheckbox" aria-checked={sortByCategory} className={item} onClick={() => { onToggleSort(); onClose(); }}>
           <span className="flex-1 text-text">{t(lang, "sortByCategory")}</span>
-          {sortByCategory && <IconCheck size={18} className="text-accent" />}
+          {sortByCategory && <IconCheck size={18} className="text-[var(--color-accent-ink)]" />}
         </button>
         <button role="menuitem" className={item} disabled={boughtCount === 0}
           style={{ color: confirmClear ? "#fff" : "var(--color-important)", background: confirmClear ? "var(--color-danger-strong)" : undefined }}
           onClick={() => {
-            if (!confirmClear) { setConfirmClear(true); return; }
+            if (!confirmClear) { setConfirmClear(true); asked(); return; }
+            if (tooSoon()) return;
             onClearBought();
             onClose();
           }}>

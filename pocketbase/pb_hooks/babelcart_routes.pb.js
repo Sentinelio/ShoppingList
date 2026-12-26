@@ -127,6 +127,10 @@ routerAdd("POST", "/api/babelcart/translate", (e) => {
   if (text.length > 200 || langs.length > 60) {
     throw new BadRequestError("Request too large")
   }
+  // People's products no longer use paid AI: they are added as typed and wait
+  // in pending_products (lib/pending.js). Only the admin's catalog calls it.
+  const { isAdmin } = require(`${__hooks}/lib/members.js`)
+  if (!isAdmin(e)) throw new ApiError(503, "Translation by AI is off")
 
   // The reply's shape is enforced (structured outputs), so it can't come with
   // text around the JSON. 4096 leaves room for the model's thinking, which
@@ -190,12 +194,15 @@ routerAdd("POST", "/api/babelcart/translate", (e) => {
 }, $apis.requireAuth())
 
 // ─────────────────────────────────────────────────────────────────────────
-// POST /api/babelcart/translate-ui   { strings, targetLang, targetLangName }
+// POST /api/babelcart/translate-ui   (admins)   { strings, targetLang, targetLangName }
 //   →  { translations }
 // ─────────────────────────────────────────────────────────────────────────
 routerAdd("POST", "/api/babelcart/translate-ui", (e) => {
   const { callClaude, extractJson } = require(`${__hooks}/lib/claude.js`)
   const { translateUiPrompt } = require(`${__hooks}/lib/prompts.js`)
+  const { isAdmin } = require(`${__hooks}/lib/members.js`)
+
+  if (!isAdmin(e)) throw new ForbiddenError("Admins only")
 
   const body = e.requestInfo().body || {}
   const { strings, targetLang, targetLangName } = body
@@ -225,6 +232,16 @@ routerAdd("POST", "/api/babelcart/parse-receipt", (e) => {
   const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : ""
   const imageUrl = typeof body.imageUrl === "string" ? body.imageUrl : ""
   if (!imageUrl && !imageBase64) throw new BadRequestError("Provide imageUrl or imageBase64")
+
+  // Each one is paid: 20 a day per person (in memory: a restart starts again).
+  const day = new Date().toISOString().slice(0, 10)
+  let today = 0
+  $app.store().setFunc("receipts:" + e.auth.id, (old) => {
+    const prev = String(old || "").split("|")
+    today = prev[0] === day ? Number(prev[1]) || 0 : 0
+    return day + "|" + (today + 1)
+  })
+  if (today >= 20) throw new TooManyRequestsError("receipt_daily_limit")
 
   const langs = Array.isArray(body.targetLangs) && body.targetLangs.length > 0 ? body.targetLangs : ["en"]
 

@@ -23,7 +23,7 @@ export default function TopProductsSheet({ open, onClose, listId, userId, listLa
   const { purchases, loading } = usePurchases({ listId: scope === "list" ? listId : undefined, userId, enabled: open });
   const top = useMemo(() => tallyByProduct(purchases).slice(0, 100), [purchases]);
   const [added, setAdded] = useState<Set<string>>(new Set());
-  const chip = (on: boolean) => `flex-1 h-10 rounded-full text-[14px] font-semibold cursor-pointer ${on ? "text-white" : "text-text-soft bg-bg"}`;
+  const chip = (on: boolean) => `flex-1 h-11 rounded-full text-[14px] font-semibold cursor-pointer ${on ? "text-on-accent" : "text-text-soft bg-bg"}`;
 
   return (
     <Sheet open={open} onClose={onClose} title={`⭐ ${t(lang, "mostBought")}`} closeLabel={t(lang, "close")}>
@@ -51,7 +51,7 @@ export default function TopProductsSheet({ open, onClose, listId, userId, listLa
                 <button type="button" onClick={() => { setAdded(s => new Set(s).add(row.key)); onAdd(row.last); }}
                   aria-label={t(lang, "addAgain")} title={t(lang, "addAgain")}
                   className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-[20px] font-bold cursor-pointer active:bg-text/10"
-                  style={{ color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 12%, transparent)" }}>+</button>
+                  style={{ color: "var(--color-accent-ink)", background: "color-mix(in srgb, var(--color-accent) 12%, transparent)" }}>+</button>
               )}
             </div>
           );

@@ -22,8 +22,8 @@ export default function SessionError({ error, onRetry }: SessionErrorProps) {
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-[48px] px-6 rounded-xl text-white font-semibold cursor-pointer active:opacity-80"
-          style={{ background: "linear-gradient(135deg, #f09848, #e07028)" }}
+          className="min-h-[48px] px-6 rounded-xl text-on-accent font-semibold cursor-pointer active:opacity-80"
+          style={{ background: "var(--color-accent)" }}
         >
           {t(ui, "retry")}
         </button>

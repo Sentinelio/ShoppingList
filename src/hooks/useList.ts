@@ -177,6 +177,8 @@ export function useMyPendingRequests(userId: string | undefined) {
     return onDemoChange(refresh);
   }, [refresh]);
 
+  useRefreshOnReturn(refresh);
+
   return { requests, refresh };
 }
 

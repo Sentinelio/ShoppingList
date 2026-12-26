@@ -1,49 +1,38 @@
-import { useState, useRef, useEffect, type FormEvent, type KeyboardEvent, type ChangeEvent } from "react";
-import { parseQty } from "../../lib/qtyParser";
+import { useState, useRef, useEffect, type FormEvent, type KeyboardEvent, type ChangeEvent, type MouseEvent } from "react";
+import { parseQty, type ParsedQty } from "../../lib/qtyParser";
 import { translateProduct } from "../../lib/translate";
 import { addItem, deleteItem, updateItem } from "../../hooks/useItems";
 import { t } from "../../data/i18n";
 import { getEnabledLangs } from "../../lib/langConfig";
-import { preloadDictionary, suggest, type DictSuggestion } from "../../lib/dictSuggest";
+import { lookupProduct, preloadDictionary, suggest, type DictSuggestion } from "../../lib/dictSuggest";
 import { exactSuggestion, otherNames, shownName } from "../../lib/suggestRank";
 import { uploadItemPhoto, photoThumb, photoErrorText } from "../../lib/photoUpload";
-import { primaryName, secondaryName } from "../../lib/names";
+import { capitalize, primaryName, secondaryName } from "../../lib/names";
 import { useKeyboardInset } from "../../hooks/useKeyboardInset";
 import { useBackToClose } from "../../lib/router";
 import type { Item } from "../../lib/pocketbase";
+import { productKeyOf } from "../../hooks/usePurchases";
 import ItemIcon from "./ItemIcon";
+import QuantityField from "./QuantityField";
 import { IconAlert, IconCamera, IconCheck, IconNote } from "../ui/icons";
 
 interface AddItemSheetProps {
   open: boolean;
   onClose: () => void;
   listId: string;
+  /** What the list has now, to say when a product is already there. */
+  items: Item[];
   userLang: string;
   /** Language of the list's country (primary names). */
   shelfLang: string;
   userId: string;
   userName: string;
   onItemAdded: (item: Item | null) => void;
-}
-
-// Quantities people pick most, per unit (shown in the ▾ menu).
-const COMMON_QTYS: Record<string, string[]> = {
-  "": ["1", "2", "3", "4", "5", "6", "8", "10", "12"],
-  x: ["1", "2", "3", "4", "5", "6", "8", "10", "12"],
-  kg: ["0.5", "1", "1.5", "2", "3"],
-  L: ["0.5", "1", "1.5", "2", "3"],
-  g: ["100", "200", "250", "500", "750"],
-  pack: ["1", "2", "3", "4", "6"],
-};
-
-function getUnits(lang: string) {
-  return [
-    { value: "x", label: t(lang, "unitPcs") },
-    { value: "kg", label: "kg" },
-    { value: "g", label: "g" },
-    { value: "L", label: "L" },
-    { value: "pack", label: t(lang, "unitPack") },
-  ];
+  /** Takes a product out of "No hay", back to the ones to buy, with the
+   *  quantity typed now (or none). */
+  onPutBack: (item: Item, amount: { qty: string; unit: string }) => void;
+  /** Something about the added product couldn't be saved. */
+  onSaveFailed: () => void;
 }
 
 // 3.3 — bottom sheet to add products, glued to the keyboard.
@@ -57,14 +46,16 @@ export default function AddItemSheet({
   open,
   onClose,
   listId,
+  items,
   userLang,
   shelfLang,
   userId,
   userName,
   onItemAdded,
+  onPutBack,
+  onSaveFailed,
 }: AddItemSheetProps) {
   const lang = userLang;
-  const UNITS = getUnits(lang);
 
   const [input, setInput] = useState("");
   const [suggestions, setSuggestions] = useState<DictSuggestion[]>([]);
@@ -78,12 +69,19 @@ export default function AddItemSheet({
   const [note, setNote] = useState("");
   const [brand, setBrand] = useState("");
   const [showExtra, setShowExtra] = useState(false);
-  const [qtyMenu, setQtyMenu] = useState(false);
+  // It is in the list, or bought and still there: asked before adding it.
+  const [repeat, setRepeat] = useState<{ item: Item; picked: DictSuggestion | null; qty: string; unit: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const suggestionReqId = useRef(0);
+  // The second tap of a double tap would land on what has just appeared in
+  // the same place.
+  const changedAt = useRef(0);
+  const ignoreDoubleTap = (e: MouseEvent) => {
+    if (Date.now() - changedAt.current < 500) { e.preventDefault(); e.stopPropagation(); }
+  };
   const keyboardInset = useKeyboardInset(open);
 
   const targetLangs = [...new Set([userLang, shelfLang, "en", ...getEnabledLangs()])];
@@ -107,12 +105,20 @@ export default function AddItemSheet({
       return;
     }
     const reqId = ++suggestionReqId.current;
-    suggest(query, userLang, 8).then(results => {
+    // "8 paquetes de leche" looks for "leche", unless all of it is a name.
+    const name = parseQty(query).text;
+    suggest(query, userLang, 8, shelfLang).then(results => (
+      name === query || exactSuggestion(results) ? results : suggest(name, userLang, 8, shelfLang)
+    )).then(results => {
       if (reqId !== suggestionReqId.current) return;
       setSuggestions(results);
       setHighlightedIdx(-1);
     });
-  }, [input, userLang]);
+  }, [input, userLang, shelfLang]);
+
+  // Whose options are on screen, for what comes back later.
+  const shownId = useRef("");
+  useEffect(() => { shownId.current = last?.id ?? ""; }, [last?.id]);
 
   // Typed quantity / brand / note reach the added item after a short pause.
   useEffect(() => {
@@ -125,13 +131,29 @@ export default function AddItemSheet({
 
   const patchLast = async (updates: Partial<Pick<Item, "qty" | "unit" | "note" | "brand" | "photo" | "important">>) => {
     if (!last) return;
+    const before = last;
     setLast(prev => (prev ? { ...prev, ...updates } : prev));
     try {
       const saved = await updateItem(last.id, updates);
       setLast(prev => (prev && prev.id === saved.id ? saved : prev));
     } catch (err) {
       console.error("[AddItem] update failed", err);
+      // Shown as it still is on the server.
+      setLast(prev => (prev && prev.id === before.id ? { ...prev, ...Object.fromEntries(Object.keys(updates).map(k => [k, before[k as keyof Item]])) } : prev));
+      if (shownId.current === before.id) {
+        if ("qty" in updates) setQty(before.qty || "");
+        if ("unit" in updates) setUnit(before.unit || "");
+        if ("note" in updates) setNote(before.note || "");
+        if ("brand" in updates) setBrand(before.brand || "");
+      }
+      onSaveFailed();
     }
+  };
+
+  // What was typed last (it is saved after a short pause) isn't lost by
+  // closing, or by going on to the next product, before that.
+  const saveOptions = () => {
+    if (last && (qty !== (last.qty || "") || note !== (last.note || "") || brand !== (last.brand || ""))) void patchLast({ qty, note, brand });
   };
 
   const clearOptions = () => {
@@ -140,7 +162,6 @@ export default function AddItemSheet({
     setNote("");
     setBrand("");
     setShowExtra(false);
-    setQtyMenu(false);
   };
 
   const reset = () => {
@@ -148,25 +169,37 @@ export default function AddItemSheet({
     setSuggestions([]);
     setHighlightedIdx(-1);
     setLast(null);
+    setRepeat(null);
     clearOptions();
   };
 
   const close = () => {
+    saveOptions();
     reset();
     onClose();
   };
   // Back closes the sheet instead of leaving the app.
   useBackToClose(open, close);
 
+  // What was typed, without its quantity, unless all of it is a product.
+  const readTyped = async (text: string): Promise<ParsedQty> => {
+    const parsed = parseQty(text);
+    if (parsed.text === text.trim()) return parsed;
+    const whole = await lookupProduct(text, userLang, shelfLang).catch(() => undefined);
+    return whole ? { qty: null, unit: null, text: text.trim() } : parsed;
+  };
+
   // Adds a dictionary product (with its translations) or the typed text
   // (translated, never blocking the add), then shows the options for it.
-  const addProduct = async (picked: DictSuggestion | null) => {
+  const addProduct = async (picked: DictSuggestion | null, again = false) => {
     const typed = input.trim();
     if (adding || (!picked && !typed)) return;
+    saveOptions();
     // Picked as the singular/plural of what was typed ("tomates" → tomate):
     // the item keeps the typed form, in my language.
-    const parsed = parseQty(picked ? picked.typed ?? mineOf(picked) : typed);
     setAdding(true);
+    const read = await readTyped(typed);
+    const parsed = picked ? { ...read, text: picked.typed ?? mineOf(picked) } : read;
     setSubmitError(null);
 
     let translations: Record<string, string> = { [userLang]: parsed.text, en: parsed.text };
@@ -178,7 +211,7 @@ export default function AddItemSheet({
     } else {
       try {
         const result = await Promise.race([
-          translateProduct(parsed.text, targetLangs, userLang),
+          translateProduct(parsed.text, targetLangs, userLang, shelfLang),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Translation timeout")), 15000)),
         ]);
         translations = result.translations;
@@ -187,6 +220,18 @@ export default function AddItemSheet({
         console.warn("[AddItem] Translation failed, adding with original text:", err);
       }
     }
+
+    const key = productKeyOf({ original: parsed.text, translations });
+    const same = again ? undefined : items.filter(i => productKeyOf(i) === key).sort((a, b) => Number(a.checked || !!a.unavailable) - Number(b.checked || !!b.unavailable))[0];
+    if (same) {
+      setLast(null);
+      setRepeat({ item: same, picked, qty: parsed.qty || "", unit: parsed.unit || "" });
+      changedAt.current = Date.now();
+      inputRef.current?.blur();
+      setAdding(false);
+      return;
+    }
+    setRepeat(null);
 
     try {
       const created = await addItem({
@@ -214,6 +259,7 @@ export default function AddItemSheet({
       setBrand(created.brand || "");
       setNote(created.note || "");
       setLast(created);
+      changedAt.current = Date.now();
       inputRef.current?.blur();
       onItemAdded(created);
     } catch (err) {
@@ -228,11 +274,15 @@ export default function AddItemSheet({
 
   const undoLast = async () => {
     if (!last) return;
-    const id = last.id;
+    const undone = last;
     setLast(null);
     clearOptions();
-    try { await deleteItem(id); } catch (err) { console.error("[AddItem] undo failed", err); }
     inputRef.current?.focus();
+    try { await deleteItem(undone.id); } catch (err) {
+      if ((err as { status?: number }).status === 404) return; // gone already
+      console.error("[AddItem] undo failed", err);
+      onSaveFailed();
+    }
   };
 
   const handleFileSelect = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -289,17 +339,16 @@ export default function AddItemSheet({
     if (!text.includes("\n")) return;
     e.preventDefault();
     const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
-    for (const line of lines) {
-      const parsed = parseQty(line);
-      void translateProduct(parsed.text, targetLangs, userLang)
+    for (const line of lines) void readTyped(line).then(parsed => {
+      void translateProduct(parsed.text, targetLangs, userLang, shelfLang)
         .catch(() => ({ translations: { [userLang]: parsed.text, en: parsed.text }, category: "other" }))
         .then(r => addItem({
           listId, original: parsed.text, translations: r.translations, category: r.category,
           qty: parsed.qty || "", unit: parsed.unit || "", note: "", addedBy: userId, addedByName: userName,
         }))
         .then(onItemAdded)
-        .catch(err => console.error("[AddItem paste] Insert failed:", err));
-    }
+        .catch(err => { console.error("[AddItem paste] Insert failed:", err); onSaveFailed(); });
+    });
   };
 
   if (!open) return null;
@@ -307,13 +356,6 @@ export default function AddItemSheet({
   const typing = input.trim().length > 0;
   const showSuggestions = input.trim().length >= 2;
   const lastNamed = last ? { original: last.original, translations: last.translations } : null;
-  const chip = (active: boolean) =>
-    `h-9 min-w-[44px] px-3 shrink-0 rounded-full text-[13px] font-semibold cursor-pointer transition-colors ${
-      active ? "text-on-accent" : "text-text"
-    }`;
-  const chipStyle = (active: boolean) => ({
-    background: active ? "var(--color-accent)" : "color-mix(in srgb, var(--color-text) 6%, transparent)",
-  });
   const toggleStyle = (active: boolean, color: string) => ({
     background: active ? `color-mix(in srgb, ${color} 15%, transparent)` : "color-mix(in srgb, var(--color-text) 6%, transparent)",
     color: active ? color : "var(--color-text-soft)",
@@ -334,7 +376,7 @@ export default function AddItemSheet({
         {/* While typing: results fill the space above the field, best match
             next to it, «as typed» right on top of it (unless there's an
             exact match). A tap adds the product. */}
-        {showSuggestions && (
+        {showSuggestions && !repeat && (
           <div className="flex-1 min-h-0 rounded-[14px] bg-bg overflow-y-auto flex flex-col-reverse" role="listbox">
             {!exact && (
               <button
@@ -372,6 +414,7 @@ export default function AddItemSheet({
                 >
                   <ItemIcon name={s.translations.en || s.key} category={s.category} size={32} />
                   <span className="flex-1 min-w-0">
+                    {s.fuzzy && <span className="block text-[12px] text-text-soft">{t(lang, "didYouMean")}</span>}
                     <span className="block text-[15px] font-semibold text-text truncate">{shown}</span>
                     {others.length > 0 && (
                       <span className="block text-[12px] truncate" style={{ color: "var(--color-primary-name)" }}>{others.join(" · ")}</span>
@@ -388,7 +431,7 @@ export default function AddItemSheet({
             ref={inputRef}
             type="text"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => { setInput(e.target.value); setRepeat(null); }}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             placeholder={last ? t(lang, "addAnother") : t(lang, "addProduct")}
@@ -397,6 +440,31 @@ export default function AddItemSheet({
           />
           {adding && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-text-muted animate-pulse">…</span>}
         </div>
+
+        {repeat && (
+          <div role="alertdialog" aria-label={t(lang, "addProduct")} onClickCapture={ignoreDoubleTap} className="flex flex-col gap-3 px-1 py-2 shrink-0">
+            <p className="text-[17px] font-semibold text-text">
+              {t(lang, repeat.item.unavailable ? "inUnavailable" : repeat.item.checked ? "alreadyBought" : "alreadyInList").replace("{name}", capitalize(repeat.item.translations?.[userLang] || repeat.item.original))}{" "}
+              {t(lang, repeat.item.checked || repeat.item.unavailable ? "putItBack" : "addItAgain")}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => { setRepeat(null); setInput(""); inputRef.current?.focus(); }}
+                className="flex-1 min-h-12 rounded-xl text-[16px] font-bold cursor-pointer bg-bg border border-border-light text-text">
+                {t(lang, "no")}
+              </button>
+              <button type="button" disabled={adding}
+                onClick={() => {
+                  if (!repeat.item.unavailable) { void addProduct(repeat.picked, true); return; }
+                  onPutBack(repeat.item, { qty: repeat.qty, unit: repeat.unit });
+                  reset();
+                  inputRef.current?.focus();
+                }}
+                className="flex-1 min-h-12 rounded-xl text-[16px] font-bold cursor-pointer text-on-accent disabled:opacity-50" style={{ background: "var(--color-accent)" }}>
+                {t(lang, "yes")}
+              </button>
+            </div>
+          </div>
+        )}
 
         {submitError && (
           <div className="px-3 py-2 rounded-xl text-[12px] font-semibold shrink-0" style={{ background: "color-mix(in srgb, var(--color-danger) 10%, transparent)", color: "var(--color-important)" }}>
@@ -412,7 +480,7 @@ export default function AddItemSheet({
 
         {/* Just added: what it is, Undo, and its options. */}
         {last && lastNamed && !typing && (
-          <>
+          <div className="contents" onClickCapture={ignoreDoubleTap}>
             <div className="flex items-center gap-3 px-1 shrink-0">
               <ItemIcon name={last.translations?.en || last.original} category={last.category} size={32} />
               <span className="flex-1 min-w-0">
@@ -420,70 +488,25 @@ export default function AddItemSheet({
                   <span style={{ color: "var(--color-success)" }}>✓ </span>{primaryName(lastNamed, shelfLang)}
                 </span>
                 <span className="block text-[12px] truncate" style={{ color: "var(--color-secondary-name)" }}>
-                  {secondaryName(lastNamed, shelfLang, userLang) ?? last.original} · {t(lang, "added")}
+                  {[secondaryName(lastNamed, shelfLang, userLang), t(lang, "added")].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <button type="button" onClick={undoLast}
-                className="shrink-0 h-9 px-3 rounded-full text-[13px] font-semibold cursor-pointer"
+                className="shrink-0 h-11 px-4 rounded-full text-[14px] font-semibold cursor-pointer"
                 style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
                 {t(lang, "undo")}
               </button>
             </div>
 
-            {/* Quantity: type any number, or pick a common one from ▾ (per unit). */}
-            <div className="relative flex items-center gap-2 shrink-0">
-              <label className="flex-1 min-w-0 flex items-center h-11 rounded-xl bg-bg border border-border-light focus-within:border-accent">
-                <span className="sr-only">{t(lang, "quantity")}</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={qty}
-                  onChange={(e) => setQty(e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").slice(0, 7))}
-                  placeholder={t(lang, "quantity")}
-                  className="flex-1 min-w-0 h-full px-3 bg-transparent text-text text-[16px] placeholder:text-text-muted outline-none"
-                />
-                {qty && (
-                  <button type="button" onClick={() => setQty("")} aria-label={t(lang, "remove")}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-text-muted cursor-pointer">✕</button>
-                )}
-                <button type="button" onClick={() => setQtyMenu(v => !v)} aria-expanded={qtyMenu} aria-label={t(lang, "quantity")}
-                  className="w-11 h-full shrink-0 flex items-center justify-center text-text-soft cursor-pointer border-l border-border-light">
-                  ▾
-                </button>
-              </label>
-              <select
-                value={unit}
-                onChange={(e) => { setUnit(e.target.value); void patchLast({ unit: e.target.value }); }}
-                aria-label={t(lang, "unit")}
-                className="w-[112px] shrink-0 h-11 px-3 rounded-xl bg-bg border border-border-light text-text text-[16px] cursor-pointer outline-none focus:border-accent"
-              >
-                <option value="">{t(lang, "unit")}</option>
-                {UNITS.map(u => <option key={u.value} value={u.value}>{u.label}</option>)}
-              </select>
-              {qtyMenu && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setQtyMenu(false)} />
-                  <div role="listbox" aria-label={t(lang, "quantity")}
-                    className="absolute left-0 bottom-full mb-2 z-20 p-2 rounded-2xl bg-card border border-border-light shadow-2xl grid grid-cols-5 gap-1.5"
-                    style={{ width: "min(320px, 100%)" }}>
-                    {(COMMON_QTYS[unit] ?? COMMON_QTYS[""]).map(q => (
-                      <button key={q} type="button" role="option" aria-selected={qty === q}
-                        onClick={() => { setQty(q); setQtyMenu(false); }}
-                        className={chip(qty === q)} style={chipStyle(qty === q)}>
-                        {Number(q).toLocaleString(lang)}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <QuantityField qty={qty} unit={unit} lang={lang} onQty={setQty}
+              onUnit={u => { setUnit(u); void patchLast({ unit: u }); }} />
 
             {showExtra && (
               <div className="flex gap-1.5 shrink-0">
                 <input type="text" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder={t(lang, "brand")}
-                  className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-bg border border-border text-text text-[16px] placeholder:text-text-muted outline-none focus:border-accent" />
+                  className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-bg border border-border text-text text-[16px] placeholder:text-text-muted outline-none focus:border-accent" />
                 <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t(lang, "note")}
-                  className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-bg border border-border text-text text-[16px] placeholder:text-text-muted outline-none focus:border-accent" />
+                  className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-bg border border-border text-text text-[16px] placeholder:text-text-muted outline-none focus:border-accent" />
               </div>
             )}
 
@@ -513,7 +536,7 @@ export default function AddItemSheet({
                 <IconCheck size={22} strokeWidth={2.6} />
               </button>
             </div>
-          </>
+          </div>
         )}
       </form>
     </div>

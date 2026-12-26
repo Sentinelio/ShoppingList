@@ -27,14 +27,14 @@ export default function NotificationsPage({
         </button>
         <h1 className="flex-1 min-w-0 truncate text-[20px] font-bold text-text">{t(lang, "notifications")}</h1>
         <button type="button" onClick={onOpenSettings}
-          className="h-10 px-3 rounded-full text-[13px] font-semibold text-text-soft cursor-pointer bg-card">
+          className="h-11 px-3 rounded-full text-[13px] font-semibold text-text-soft cursor-pointer bg-card">
           ⚙️ {t(lang, "notifSettings")}
         </button>
       </header>
       <main className="flex-1 overflow-y-auto px-3 pb-6">
         <div className="flex mb-2 px-1">
           <button type="button" disabled={!unreadIds.length} onClick={() => onMarkRead(unreadIds)}
-            className="h-9 px-3 rounded-full text-[13px] font-semibold cursor-pointer disabled:opacity-40"
+            className="h-11 px-3 rounded-full text-[13px] font-semibold cursor-pointer disabled:opacity-40"
             style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
             {t(lang, "markAllRead")}
           </button>
@@ -61,7 +61,7 @@ export default function NotificationsPage({
                   </button>
                   {!n.read_at && <span className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style={{ background: "var(--color-accent)" }} aria-label={t(lang, "unread")} />}
                   <button type="button" onClick={() => onRemove(n.id)} aria-label={t(lang, "remove")}
-                    className="w-8 h-8 -mr-1 shrink-0 rounded-full flex items-center justify-center text-text-muted cursor-pointer active:bg-text/5">✕</button>
+                    className="w-11 h-11 -mr-2 shrink-0 rounded-full flex items-center justify-center text-text-muted cursor-pointer active:bg-text/5">✕</button>
                 </div>
               );
             })}

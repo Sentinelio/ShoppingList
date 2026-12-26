@@ -33,6 +33,7 @@ import ListsDesktop, { type BulkField } from "../components/admin/desktop/ListsD
 import { loadPeople, matchUsers, EMPTY_PEOPLE, type PeopleData } from "../lib/adminPeople";
 import AdminMessages from "../components/admin/AdminMessages";
 import PhotoReview from "../components/admin/PhotoReview";
+import PendingWords from "../components/admin/PendingWords";
 import GenerateDialog, { type GenerateMode, type GenerateTarget, type GenerateResult } from "../components/admin/GenerateDialog";
 import ImportCatalogDialog from "../components/admin/ImportCatalogDialog";
 import RegionalDialog from "../components/admin/RegionalDialog";
@@ -49,11 +50,11 @@ import {
 } from "../lib/storePhrasesStore";
 import { useStorePhrases } from "../hooks/useStorePhrases";
 
-type Tab = "catalog" | "languages" | "users" | "lists" | "messages" | "photos" | "stats" | "roadmap" | "changelog" | "themes" | "phrases";
+type Tab = "catalog" | "words" | "languages" | "users" | "lists" | "messages" | "photos" | "stats" | "roadmap" | "changelog" | "themes" | "phrases";
 type Section = Tab | "home";
 
 const SECTION_TITLES: Record<Tab, string> = {
-  stats: "Stats", catalog: "Catalog", phrases: "Phrases", languages: "Languages",
+  stats: "Stats", catalog: "Catalog", words: "Untranslated", phrases: "Phrases", languages: "Languages",
   users: "Users", lists: "Lists", messages: "Messages", photos: "Photo review", themes: "Themes", changelog: "Versions & status", roadmap: "Roadmap",
 };
 
@@ -1163,6 +1164,7 @@ export default function AdminPage() {
     { title: "Content", entries: [
       { key: "catalog", icon: "📦", label: "Catalog", summary: `${dictRows.length} entries · ${storeTypesWithCats.length} store types`,
         alert: missingLangRows ? `${missingLangRows} missing a language` : undefined },
+      { key: "words", icon: "📝", label: "Untranslated", summary: "Products people typed that the catalog doesn't have" },
       { key: "phrases", icon: "💬", label: "Phrases", summary: "Phrases to show shop staff" },
       { key: "languages", icon: "🌍", label: "Languages", summary: `${enabledForHome.length} enabled · ${enabledForHome.join(", ")}` },
     ] },
@@ -2621,6 +2623,7 @@ export default function AdminPage() {
         {tab === "messages" && <AdminMessages />}
 
         {tab === "photos" && <PhotoReview />}
+        {tab === "words" && <PendingWords />}
 
         {/* ── Phrases (store-mode helper sentences) ── */}
         {tab === "phrases" && (
@@ -2646,7 +2649,7 @@ export default function AdminPage() {
             </div>
             <div className="flex items-center justify-between gap-2 mb-2 px-1">
               <div className="text-[11px] text-text-muted">
-                “{VIEW_LABELS[themeSubView]}” screen · {PALETTES.length} themes · applies at once in every open app
+                “{VIEW_LABELS[themeSubView]}” screen · {PALETTES.length} themes · for people whose phone or own choice is that kind (light or dark); the others see the plain one
               </div>
               <button
                 onClick={() => resetThemes()}
