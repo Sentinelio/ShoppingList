@@ -3,6 +3,15 @@
 Updated 2026-12-26. Branch `claude/polyglot-shopping-cart-doquB` (also the main branch).
 Deadline for the mobile redesign: 2026-11-08.
 
+## Estado 2026-12-26 (v1.06)
+Publicado (servidor con migración 1792540018 y app; copia previa `Copias\pb_data-20261226-130557`, recuentos iguales).
+- Tutorial con foco (`src/components/ui/Tour.tsx`, `src/lib/tour.ts`, marcas `data-tour`), opciones del producto compartidas por ficha y Tienda
+  (`ProductOptions.tsx`), pestaña Habituales (No hay + sugerencias + `TopProducts.tsx`), animación al marcar (`src/lib/onScreen.ts`),
+  tamaño de letra con barra y ajuste de «sitio de escritorio» en móvil (`src/lib/textSize.ts`), historial por días (`ProductHistory.tsx`).
+- Precios en mi moneda: el servidor guarda el cambio de cada día (NBP; `pb_hooks/lib/rates.js`, exige User-Agent); cada precio lleva `rate_day`, que no cambia.
+- Pruebas: `Pruebas\ui\todas.sh` (`cambios-test.mjs` es el nuevo), `Pruebas\audit15\nbp-real.mjs` (cambio real sobre copia).
+- Sin verificar en el móvil de Manu: Fold cerrado y modo claro en Samsung Internet.
+
 **Todo lo pendiente está en `MEJORAS.md`** (raíz del proyecto, no versionado; copia nocturna en J:). Léelo al empezar y
 actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son antiguas.
 
