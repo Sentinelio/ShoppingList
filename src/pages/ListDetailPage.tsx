@@ -34,6 +34,7 @@ import { removeCache } from "../lib/deviceCache";
 import Tour from "../components/ui/Tour";
 import StoreTab from "../components/list/StoreTab";
 import MembersTab from "../components/list/MembersTab";
+import JoinListModal from "../components/lists/JoinListModal";
 import ShareSheet from "../components/list/ShareSheet";
 import ListMenu from "../components/list/ListMenu";
 import ListSettingsSheet from "../components/list/ListSettingsSheet";
@@ -141,6 +142,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const closeItem = () => goBack(listRoute);
   // Product the Store tab opens on ("Mostrar en la tienda").
   const [storeStartId, setStoreStartId] = useState<string | null>(null);
+  // …filling the screen ("Mostrar en la tienda"), not just open on it.
+  const [storeShow, setStoreShow] = useState(false);
+  const [showScan, setShowScan] = useState(false);
   // One of the product's screens, opened from the Store tab.
   const [startPane, setStartPane] = useState<{ id: string; pane: ProductPane } | null>(null);
   // The Tienda tab has its own theme; Lista and Miembros share the list's.
@@ -410,6 +414,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // From the Store tab, which is still on that product when coming back.
   const openPane = (item: Item, pane: ProductPane) => {
     setStoreStartId(item.id);
+    setStoreShow(false);
     setStartPane({ id: item.id, pane });
     go({ page: "list", listId, tab: "list", itemId: item.id });
   };
@@ -422,6 +427,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   useBackToClose(searching, closeSearch);
 
   const openTab = (next: ListTab) => {
+    setStoreShow(false);
     if (next !== "store") setStoreStartId(null);
     // Lista is the list's base screen; Tienda and Miembros open on top of
     // it, so Back (←, or the phone's) from them returns to Lista, and from
@@ -439,6 +445,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
 
   const showInStore = (item: Item) => {
     setStoreStartId(item.id);
+    setStoreShow(true);
     // Leave the product's page first (and the search it was opened from),
     // back to the Lista entry, then open the Store tab on top of it (Back
     // returns to Lista). go() waits for the back to land; the other way
@@ -563,7 +570,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           )}
         </div>
       ) : tab === "store" ? (
-        <StoreTab items={storeItems} startItemId={storeStartId} listLang={shelfLang} userLang={userLang}
+        <StoreTab items={storeItems} startItemId={storeStartId} startShowing={storeShow} listLang={shelfLang} userLang={userLang}
           onBought={ro((id: string) => void tick(id, true))} onUnavailable={ro((id: string) => void markUnavailable(id, true))} onOption={openPane} />
       ) : tab === "members" ? (
         <MembersTab
@@ -787,7 +794,10 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         userLang={userLang}
         isOwner={isOwner}
         onRequireApproval={(v) => changeList({ require_approval: v })}
+        onScan={() => closeThenGo(() => setShowShare(false), () => setShowScan(true))}
       />
+      <JoinListModal scan open={showScan} onClose={() => setShowScan(false)}
+        onJoined={joined => { if (joined && joined !== listId) go({ page: "list", listId: joined, tab: "list" }); }} />
 
       <ListSettingsSheet
         open={showSettings}

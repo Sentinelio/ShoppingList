@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import Modal from "../ui/Modal";
+import QrScanner from "../ui/QrScanner";
+import { IconCamera } from "../ui/icons";
 import { useAuth } from "../../hooks/useAuth";
 import { joinList } from "../../hooks/useList";
 import { closeThenGo } from "../../lib/router";
@@ -15,6 +17,8 @@ interface JoinListModalProps {
   onJoined: (listId?: string) => void;
   /** Code from an invite link (#join=CODE). */
   initialCode?: string;
+  /** Opens with the camera on, to read the QR of a list. */
+  scan?: boolean;
 }
 
 export default function JoinListModal({
@@ -22,6 +26,7 @@ export default function JoinListModal({
   onClose,
   onJoined,
   initialCode,
+  scan = false,
 }: JoinListModalProps) {
   const { user } = useAuth();
   const lang = (user?.lang ?? "en") as Lang;
@@ -29,6 +34,9 @@ export default function JoinListModal({
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [state, setState] = useState<JoinState>("default");
+  const [scanning, setScanning] = useState(scan);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) { setWasOpen(open); setScanning(open && scan); }
 
   useEffect(() => {
     if (open && initialCode) setCode(initialCode.slice(0, 6));
@@ -84,6 +92,10 @@ export default function JoinListModal({
       setLoading(false);
     }
   };
+
+  if (open && scanning) {
+    return <QrScanner lang={lang} onClose={() => setScanning(false)} onCode={seen => { setCode(seen); setScanning(false); }} />;
+  }
 
   if (state === "request_sent") {
     return (
@@ -168,7 +180,7 @@ export default function JoinListModal({
           onChange={handleCodeChange}
           aria-label={t(lang, "enterCode")}
           placeholder="ABC123"
-          autoFocus
+          autoFocus={!code}
           maxLength={6}
           className="w-full rounded-xl bg-bg border border-border px-4 py-3 text-text text-center font-mono text-[22px] tracking-[0.3em] uppercase placeholder:text-text-muted placeholder:tracking-[0.3em] outline-none focus:border-accent transition-colors"
         />
@@ -183,6 +195,10 @@ export default function JoinListModal({
           className="w-full min-h-12 rounded-xl bg-accent text-on-accent font-semibold text-base transition-all active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
         >
           {t(lang, "requestJoin")} →
+        </button>
+        <button type="button" onClick={() => { setState("default"); setScanning(true); }}
+          className="w-full min-h-12 rounded-xl bg-card border border-border-light text-text font-semibold text-base flex items-center justify-center gap-2 cursor-pointer active:brightness-90">
+          <IconCamera size={20} /> {t(lang, "scanQr")}
         </button>
       </form>
     </Modal>

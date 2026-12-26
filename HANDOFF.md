@@ -12,6 +12,11 @@ Publicado (servidor con migración 1792540018 y app; copia previa `Copias\pb_dat
 - Pruebas: `Pruebas\ui\todas.sh` (`cambios-test.mjs` es el nuevo), `Pruebas\audit15\nbp-real.mjs` (cambio real sobre copia).
 - Sin verificar en el móvil de Manu: Fold cerrado y modo claro en Samsung Internet.
 
+## Estado 2026-12-26 (v1.07, solo app)
+- QR: `src/components/ui/QrScanner.tsx` (jsqr, en el móvil), desde Compartir y Unirse. Prueba con cámara falsa: `Pruebas/ui/qr-test.mjs`.
+- Tienda: «Mostrar en la tienda» llena la pantalla (`FullScreen` en `StoreTab.tsx`); «Lo tengo» pasó a Más opciones.
+- Fotos: «Ver fotos» avisa y abre Google Imágenes (nombre + marca). Manu quitó la vista dentro de la app (Wikipedia no acertaba): no volver a ponerla.
+
 **Todo lo pendiente está en `MEJORAS.md`** (raíz del proyecto, no versionado; copia nocturna en J:). Léelo al empezar y
 actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son antiguas.
 

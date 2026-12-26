@@ -20,6 +20,19 @@ export const CHANGELOG: ChangelogEntry[] = [
     hash: "HEAD",
     date: "2026-12-26",
     type: "feat",
+    title: "Join a list by scanning its QR, simpler photos",
+    details: [
+      "The camera opens inside the app, from Share and from Join, and reads the QR of a list",
+      "Show in the store fills the screen with the product; I have it is under More options, always on the right",
+      "See photos goes to Google Images with the name and the brand, saying first that it leaves the app",
+      "The first screen only asks for the name, the language and the country",
+    ],
+  },
+  {
+    version: "v1.06",
+    hash: "87e6fb4",
+    date: "2026-12-26",
+    type: "feat",
     title: "Fewer buttons, a real tutorial, prices in your own currency",
     details: [
       "Tutorial that points at each button; it can be restarted from Settings",

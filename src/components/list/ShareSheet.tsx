@@ -6,6 +6,7 @@ import { categoryNames, primaryName, secondaryName } from "../../lib/names";
 import { CATEGORY_ORDER } from "../../data/categories";
 import Sheet from "../ui/Sheet";
 import QrCode from "../ui/QrCode";
+import { IconCamera } from "../ui/icons";
 import { joinUrl } from "../../lib/joinLink";
 
 interface ShareSheetProps {
@@ -18,6 +19,8 @@ interface ShareSheetProps {
   userLang: string;
   isOwner: boolean;
   onRequireApproval: (value: boolean) => void;
+  /** To join another list with its QR. */
+  onScan: () => void;
 }
 
 /** "Mleko — Leche (2 L)" lines grouped by category, both languages side by side. */
@@ -39,7 +42,7 @@ function bilingualText(list: List, items: Item[], listLang: string, userLang: st
 }
 
 // 3.8 — the only place that shows the invite code.
-export default function ShareSheet({ open, onClose, list, items, listLang, userLang, isOwner, onRequireApproval }: ShareSheetProps) {
+export default function ShareSheet({ open, onClose, list, items, listLang, userLang, isOwner, onRequireApproval, onScan }: ShareSheetProps) {
   const lang = userLang;
   const [flash, setFlash] = useState<string | null>(null);
   if (!list) return null;
@@ -77,6 +80,10 @@ export default function ShareSheet({ open, onClose, list, items, listLang, userL
         <div className="mt-3 p-2 bg-white rounded-2xl">
           <QrCode value={url} size={176} />
         </div>
+        <button type="button" onClick={onScan}
+          className="mt-4 w-full min-h-[52px] px-4 rounded-[14px] bg-bg text-[16px] font-bold text-text flex items-center justify-center gap-2 cursor-pointer active:brightness-90">
+          <IconCamera size={22} /> {t(lang, "scanOtherList")}
+        </button>
       </div>
 
       <div className="rounded-[14px] bg-bg overflow-hidden mb-3">

@@ -437,12 +437,12 @@ export default function ItemDetail({
       </div>
       {/* The staff phrases live in the Store tab. */}
       <div style={{ flexShrink: 0, padding: "8px 12px max(0.5rem, env(safe-area-inset-bottom))" }}>
-        <ProductPhotos item={item} name={capitalize(primary)} shelfName={shelfName || displayName} lang={lang} className="w-full" />
+        <ProductPhotos shelfName={shelfName || displayName} brand={item.brand} lang={lang} className="w-full" />
         <div className="flex flex-wrap gap-2 mt-2">
-          {([["🛍️", "showInStoreFull", () => onShowStore(item)] /* the parent closes this page */, ["⋯", "more", () => setActiveTab("more")]] as const).map(([icon, label, run]) => (
+          {([["🛍️", "showInStoreFull", () => onShowStore(item)] /* the parent closes this page */, ["", "more", () => setActiveTab("more")]] as const).map(([icon, label, run]) => (
             <button key={label} type="button" aria-label={t(lang, label)} onClick={run}
               className="flex-1 min-h-[52px] px-3 rounded-xl text-[16px] font-bold cursor-pointer bg-card border border-border-light text-text active:brightness-90">
-              <span aria-hidden="true">{icon} </span>{t(lang, label)}
+              {icon && <span aria-hidden="true">{icon} </span>}{t(lang, label)}
             </button>
           ))}
         </div>
