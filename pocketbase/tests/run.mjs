@@ -1133,6 +1133,25 @@ await test("nobody writes the rates, and only signed-in people read them", async
   assert(!seen.totalItems, "read by a guest");
 });
 
+section("Who is shopping");
+await test("members see it, only for themselves, with the server's times", async () => {
+  const s = await A.pb.collection("shopping").create({ list_id: list.id, user_id: A.id, until: "2099-01-01 00:00:00.000Z", started_at: "2001-01-01 00:00:00.000Z" });
+  assert(s.until < "2098" && s.started_at > "2002", "times taken from the phone");
+  await B.pb.collection("shopping").getOne(s.id);
+  await rejects(C.pb.collection("shopping").getOne(s.id), [404], "outsider reads");
+  await rejects(C.pb.collection("shopping").create({ list_id: list.id, user_id: C.id }), [400, 403], "outsider starts");
+  await rejects(B.pb.collection("shopping").create({ list_id: list.id, user_id: A.id }), [400, 403], "for someone else");
+  await rejects(A.pb.collection("shopping").create({ list_id: list.id, user_id: A.id }), [400], "twice");
+  await rejects(B.pb.collection("shopping").update(s.id, { seen_at: "2030-01-01 00:00:00.000Z" }), [403, 404], "someone else's update");
+  await rejects(A.pb.collection("shopping").update(s.id, { user_id: B.id }), [400, 403, 404], "given to someone else");
+  await rejects(B.pb.collection("shopping").delete(s.id), [403, 404], "someone else's delete");
+  const guest = new PocketBase(URL_);
+  assert(!(await guest.collection("shopping").getList(1, 1).catch(() => ({ totalItems: 0 }))).totalItems, "read by a guest");
+  const u = await A.pb.collection("shopping").update(s.id, { started_at: "2001-01-01 00:00:00.000Z" });
+  assert(u.started_at === s.started_at, "start changed");
+  await A.pb.collection("shopping").delete(s.id);
+});
+
 section("Deleting");
 await test("non-owner can't delete the list", async () => {
   await rejects(B.pb.collection("lists").delete(list.id), [400, 403, 404], "member deletes list");

@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useThemeView } from "../lib/themeStore";
 import { useAuth } from "../hooks/useAuth";
+import { useShoppers } from "../hooks/useShopping";
+import { shoppingText } from "../lib/people";
 import { useLists, exitList, useMyPendingRequests, cancelJoinRequest, archiveList } from "../hooks/useList";
 import { useListsOverview, usedAgo, type ListOverview } from "../hooks/useListsOverview";
 import { t } from "../data/i18n";
@@ -35,6 +37,13 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
   useThemeView("lists");
   const { lists, loading, error: listsError, refresh } = useLists(user?.id);
   const { requests: pendingRequests, refresh: refreshPending } = useMyPendingRequests(user?.id);
+
+  const { rows: shoppers } = useShoppers();
+  const shoppingIn = (o: ListOverview) => {
+    const here = shoppers.filter(s => s.list_id === o.list.id);
+    if (here.some(s => s.user_id === user?.id)) return t(lang, "shoppingMe");
+    return shoppingText(o.members.filter(m => here.some(s => s.user_id === m.user_id)).map(m => m.name || "?"), lang);
+  };
 
   const [showCreate, setShowCreate] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
@@ -324,6 +333,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
                     {flagTile(o)}
                     <span className="flex-1 min-w-0">
                       <span className="line-clamp-2 break-words leading-tight text-[16px] font-semibold text-text">{o.list.name}</span>
+                      {shoppingIn(o) && <span className="block text-[14px] leading-tight mt-0.5 font-bold" style={{ color: "var(--color-accent-ink)" }}>🛒 {shoppingIn(o)}</span>}
                       <span className="line-clamp-2 break-words leading-tight text-[13px] mt-0.5">
                         <span style={{ color: o.toBuy ? "var(--color-accent-ink)" : "var(--color-text-soft)" }}>
                           {toBuyLabel(o)}

@@ -67,6 +67,11 @@ async function removeRecentAutoPurchase(params: {
   }
 }
 
+export async function updateItemPrice(priceId: string, store: string, price: number, currency: string): Promise<void> {
+  if (IS_DEMO) return;
+  await pb.collection("item_prices").update(priceId, { store, price_value: price, currency });
+}
+
 export async function deleteItemPrice(priceId: string): Promise<void> {
   if (IS_DEMO) return;
   await pb.collection("item_prices").delete(priceId);

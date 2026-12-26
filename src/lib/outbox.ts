@@ -89,6 +89,9 @@ export function withKept(item: Item): Item {
 /** Deleted here, and the server doesn't know yet. */
 export const isDropped = (id: string) => !!read()[id]?.deleted;
 
+/** Added here, and the server doesn't have it yet. */
+export const isUnsent = (id: string) => !!read()[id]?.create;
+
 /** `listIds`: the lists being read, to put in what was added here to them. */
 export function allWithKept(items: Item[], listIds: string[]): Item[] {
   const box = read();

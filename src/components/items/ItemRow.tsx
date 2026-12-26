@@ -15,6 +15,8 @@ interface ItemRowProps {
   userLang: string;
   /** Search query to highlight in both names. */
   query?: string;
+  /** "New · Marta", "Seen by Manu". */
+  tag?: string;
   onToggle: (itemId: string, checked: boolean) => void;
   onOpen: (item: Item) => void;
 }
@@ -23,7 +25,7 @@ interface ItemRowProps {
 // language; red with a dot when important), my language below, qty pill and
 // the check box on the right. A tap on the product's photo shows it large; the
 // rest of the row opens the product.
-function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowProps) {
+function ItemRow({ item, listLang, userLang, query, tag, onToggle, onOpen }: ItemRowProps) {
   const primary = primaryName(item, listLang);
   const mine = secondaryName(item, listLang, userLang);
   const untranslated = isUntranslated(item.translations, listLang) || isUntranslated(item.translations, userLang);
@@ -80,6 +82,7 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
             </span>
           )}
           {narrow && amount && <span className="block mt-1">{amount}</span>}
+          {tag && <span className="block text-[13px] leading-tight mt-0.5 font-semibold" style={{ color: "var(--color-accent-ink)" }}>{tag}</span>}
           {untranslated && <span className="block truncate text-[13px] leading-tight mt-0.5 text-text-soft">{t(userLang, "untranslated")}</span>}
         </span>
         {!narrow && amount}

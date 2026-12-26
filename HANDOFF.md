@@ -17,6 +17,14 @@ Publicado (servidor con migración 1792540018 y app; copia previa `Copias\pb_dat
 - Tienda: «Mostrar en la tienda» llena la pantalla (`FullScreen` en `StoreTab.tsx`); «Lo tengo» pasó a Más opciones.
 - Fotos: «Ver fotos» avisa y abre Google Imágenes (nombre + marca). Manu quitó la vista dentro de la app (Wikipedia no acertaba): no volver a ponerla.
 
+## Estado 2026-12-26 (v1.08, servidor y app)
+- «Estoy comprando»: colección `shopping` (migración 1792540019, aditiva; `pb_hooks/babelcart_shopping.pb.js` pone las horas y la caducidad de 3 h),
+  `src/hooks/useShopping.ts` (funciona sin red), `ShoppingQuestion.tsx`; franja, aviso y «Nuevo / Visto por» en `ListDetailPage.tsx`, etiqueta en `ListsPage.tsx`.
+  Solo pregunta en listas compartidas con algo por comprar, y no repite en 30 min. Lo nuevo sale de comparar `created_at` con `started_at` y `seen_at`.
+- Precios del producto: una línea; al tocar, cuándo, mi moneda, quién, Editar y Eliminar (`ItemDetail.tsx`).
+- Pruebas: `Pruebas/ui/comprando-test.mjs`, `Pruebas/copia-real.mjs` (migraciones y test:pb sobre copia de los datos reales).
+- Ubicación/tienda: aún no (Manu). Google Maps descartado como fuente (no deja guardar nombres); propuesta OpenStreetMap.
+
 **Todo lo pendiente está en `MEJORAS.md`** (raíz del proyecto, no versionado; copia nocturna en J:). Léelo al empezar y
 actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son antiguas.
 

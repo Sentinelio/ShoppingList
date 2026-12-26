@@ -6,7 +6,7 @@ import { getLangFlag } from "../../data/langs";
 import { t, formatQtyUnit, type TranslationKey } from "../../data/i18n";
 import { matchProductEmoji } from "../../lib/emojiMatcher";
 import { useItemPrices, useItemComments, useItemHistory } from "../../hooks/useItemData";
-import { addItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
+import { addItemPrice, updateItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
 import { CURRENCIES, useInMyMoney } from "../../lib/money";
 import { useAuth } from "../../hooks/useAuth";
 import { isUntranslated } from "../../lib/suggestRank";
@@ -27,7 +27,8 @@ import ItemPhoto from "./ItemPhoto";
 import EmojiImage from "../ui/EmojiImage";
 import { closeThenGo, useBackToClose } from "../../lib/router";
 import { usedAgo } from "../../hooks/useListsOverview";
-import { IconBack } from "../ui/icons";
+import { IconBack, IconChevronDown } from "../ui/icons";
+import { dayKey, dayTitle } from "../../lib/days";
 
 interface ItemDetailProps {
   /** Shown in the header: the ← goes back to this list. */
@@ -180,6 +181,10 @@ export default function ItemDetail({
   const [askDelete, setAskDelete] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // The price whose second line is open, and the one being corrected.
+  const [openPrice, setOpenPrice] = useState<string | null>(null);
+  const [editPrice, setEditPrice] = useState<string | null>(null);
+
   // Comment input state
   const [newCommentText, setNewCommentText] = useState("");
 
@@ -189,6 +194,8 @@ export default function ItemDetail({
     setNewPriceStore("");
     setNewPriceValue("");
     setNewPriceCurrency(userCurrency);
+    setOpenPrice(null);
+    setEditPrice(null);
     setNewCommentText("");
     setAskDelete(null);
     setFailed(false);
@@ -202,7 +209,8 @@ export default function ItemDetail({
     // Normalize store name: first letter of each word uppercased for consistency
     const normalizedStore = newPriceStore.trim().replace(/\b\p{L}/gu, c => c.toUpperCase());
     try {
-      await addItemPrice({
+      if (editPrice) await updateItemPrice(editPrice, normalizedStore, value, newPriceCurrency);
+      else await addItemPrice({
         itemId: item.id,
         store: normalizedStore,
         price: value,
@@ -213,6 +221,8 @@ export default function ItemDetail({
       setNewPriceStore("");
       setNewPriceValue("");
       setShowAddPriceForm(false);
+      setEditPrice(null);
+      setNewPriceCurrency(userCurrency);
       setFailed(false);
     } catch (err) {
       console.error("[addItemPrice] failed:", err);
@@ -664,7 +674,9 @@ export default function ItemDetail({
     store: p.store as string,
     price: formatPrice(Number(p.price_value), p.currency),
     mine: about(toMine(Number(p.price_value), p.currency, p.rate_day)),
-    date: relativeTime(p.created_at, lang),
+    date: dayTitle(dayKey(p.created_at), lang, Date.now()),
+    by: p.added_by_name || "",
+    row: p,
     best: p.id === cheapestId,
   }));
   const emptyPriceMessage = (
@@ -706,7 +718,7 @@ export default function ItemDetail({
             paddingRight: 22,
           }}
         >
-          {[...new Set([userCurrency, ...CURRENCIES])].map(c => (
+          {[...new Set([userCurrency, newPriceCurrency, ...CURRENCIES])].map(c => (
             <option key={c} value={c} style={{ background: "var(--color-bg)", color: "var(--color-text)" }}>
               {c} {c === "EUR" ? "€" : c === "USD" ? "$" : c === "GBP" ? "£" : c === "PLN" ? "zł" : c === "JPY" ? "¥" : ""}
             </option>
@@ -715,7 +727,7 @@ export default function ItemDetail({
       </div>
       {typedMine && <p role="status" className="text-[15px] text-text-soft px-1">{typedMine}</p>}
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" onClick={() => { setShowAddPriceForm(false); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
+        <button type="button" onClick={() => { setShowAddPriceForm(false); setEditPrice(null); setNewPriceCurrency(userCurrency); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
         <button type="button" onClick={handleAddPrice} disabled={!newPriceStore.trim() || !newPriceValue.trim()} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "var(--color-accent)", border: "none", color: "var(--color-on-accent)", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: (!newPriceStore.trim() || !newPriceValue.trim()) ? 0.5 : 1 }}>{t(lang, "save")}</button>
       </div>
     </div>
@@ -729,17 +741,47 @@ export default function ItemDetail({
     // v1: Simple List
     <div key="p0" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 4, flex: 1, overflow: "auto" }}>
       <div style={{ textAlign: "center", marginBottom: 8 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={28} /></span> <span style={{ fontSize: 15, fontWeight: 700 }}>{displayName}</span></div>
-      {displayPrices.length === 0 ? emptyPriceMessage : displayPrices.map(p => (
-        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: p.best ? "color-mix(in srgb, var(--color-success) 4%, transparent)" : "var(--color-card)", borderRadius: 10, border: `1px solid ${p.best ? "color-mix(in srgb, var(--color-success) 15%, transparent)" : "var(--color-border)"}` }}>
-          <span style={{ fontSize: 14, width: 20, textAlign: "center", flexShrink: 0 }}>{p.best ? "🏷" : "🏪"}</span>
-          <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{p.store}</span>
-          <span style={{ fontSize: 14, fontWeight: 800, color: p.best ? "var(--color-success)" : "var(--color-text)", textAlign: "right" }}>{p.price}{p.mine && <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "var(--color-text-soft)" }}>{p.mine}</span>}</span>
-          <span style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{p.date}</span>
-          {deleteButton(p.id, handleDeletePrice)}
-        </div>
-      ))}
-      {displayPrices.some(p => p.mine) && <p className="text-[13px] text-text-muted text-center py-1">{t(lang, "rateNote")}</p>}
-      {addPriceFormBlock}
+      {displayPrices.length === 0 ? emptyPriceMessage : displayPrices.map(p => {
+        if (editPrice === p.id) return <div key={p.id}>{addPriceFormBlock}</div>;
+        const open = openPrice === p.id;
+        const fact = (label: string, value: string) => value && (
+          <p className="flex flex-wrap justify-between gap-x-3 text-[15px]"><span className="text-text-soft">{label}</span><span className="text-text">{value}</span></p>
+        );
+        return (
+          <div key={p.id} data-price={p.id} className="shrink-0 rounded-xl border" style={{ background: p.best ? "color-mix(in srgb, var(--color-success) 6%, var(--color-card))" : "var(--color-card)", borderColor: p.best ? "color-mix(in srgb, var(--color-success) 25%, transparent)" : "var(--color-border)" }}>
+            <button type="button" aria-expanded={open} onClick={() => { setAskDelete(null); setOpenPrice(open ? null : p.id); }}
+              className="w-full min-h-[52px] flex items-center gap-3 px-3 py-2 text-left cursor-pointer">
+              <span aria-hidden="true" className="shrink-0 text-[16px]">{p.best ? "🏷" : "🏪"}</span>
+              <span className="flex-1 min-w-0 break-words text-[16px] font-semibold text-text">{p.store}</span>
+              <span className="shrink-0 text-[17px] font-bold tabular-nums whitespace-nowrap" style={{ color: p.best ? "var(--color-success)" : "var(--color-text)" }}>{p.price}</span>
+              <IconChevronDown size={18} className={`shrink-0 text-text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+            {open && (
+              <div className="px-3 pb-2 pt-2 flex flex-col gap-1.5 border-t border-border">
+                {fact(t(lang, "priceWhen"), p.date)}
+                {fact(t(lang, "priceMine"), p.mine)}
+                {fact(t(lang, "priceBy"), p.by)}
+                {p.mine && <p className="text-[13px] text-text-muted">{t(lang, "rateNote")}</p>}
+                <div className="flex items-center justify-end gap-3 pt-1">
+                  <button type="button" className="min-h-[44px] px-4 rounded-lg text-[15px] font-semibold cursor-pointer bg-bg text-text"
+                    onClick={() => {
+                      if (readOnly) { onReadOnly?.(); return; }
+                      setNewPriceStore(p.store); setNewPriceValue(String(p.row.price_value)); setNewPriceCurrency(p.row.currency);
+                      setEditPrice(p.id); setShowAddPriceForm(true);
+                    }}>✏️ {t(lang, "tabEdit")}</button>
+                  <button type="button" className="min-h-[44px] px-4 rounded-lg text-[15px] font-semibold cursor-pointer"
+                    style={askDelete === p.id ? { background: "var(--color-danger-strong)", color: "#fff" } : { background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}
+                    onBlur={() => setAskDelete(a => (a === p.id ? null : a))}
+                    onClick={() => { if (askDelete !== p.id) { setAskDelete(p.id); asked(); } else if (!tooSoon()) void handleDeletePrice(p.id); }}>
+                    🗑 {t(lang, askDelete === p.id ? "deleteSure" : "deleteThis")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {!editPrice && addPriceFormBlock}
       {addPriceButton}
     </div>
   );

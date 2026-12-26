@@ -10,13 +10,16 @@ interface ListMenuProps {
   sortByCategory: boolean;
   onToggleSort: () => void;
   onShare: () => void;
+  /** Buying now, and how to start or finish. */
+  shopping: boolean;
+  onShopping?: () => void;
   /** Personal archive (only hides the list for me). */
   onArchive?: () => void;
   onSettings: () => void;
 }
 
 // 3.9 — ⋮ menu anchored under the top bar.
-export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onShare, onArchive, onSettings }: ListMenuProps) {
+export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onShare, shopping, onShopping, onArchive, onSettings }: ListMenuProps) {
   useBackToClose(open, onClose);
   const box = useDialog<HTMLDivElement>(open, onClose);
 
@@ -32,6 +35,12 @@ export default function ListMenu({ open, onClose, lang, sortByCategory, onToggle
         style={{ top: "calc(env(safe-area-inset-top) + 52px)" }}
         onClick={(e) => e.stopPropagation()}
       >
+        {onShopping && (
+          <button role="menuitemcheckbox" aria-checked={shopping} className={item} onClick={() => { onShopping(); onClose(); }}>
+            <span className="flex-1 text-text">🛒 {t(lang, "doingBuy")}</span>
+            {shopping && <IconCheck size={18} className="text-[var(--color-accent-ink)]" />}
+          </button>
+        )}
         <button role="menuitem" className={item} onClick={() => { onShare(); onClose(); }}>
           <span className="flex-1 text-text">{t(lang, "share")}</span>
           <IconShare size={18} className="text-text-soft" />

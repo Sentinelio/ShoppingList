@@ -37,6 +37,8 @@ interface AddItemSheetProps {
   onPutBack: (item: Item, amount: { qty: string; unit: string }) => void;
   /** Something about the added product couldn't be saved. */
   onSaveFailed: () => void;
+  /** Someone is buying right now ("Marta is shopping. …"). */
+  shopperNote?: string;
 }
 
 // 3.3 — bottom sheet to add products, glued to the keyboard.
@@ -60,6 +62,7 @@ export default function AddItemSheet({
   onItemRemoved,
   onPutBack,
   onSaveFailed,
+  shopperNote,
 }: AddItemSheetProps) {
   const lang = userLang;
 
@@ -522,6 +525,8 @@ export default function AddItemSheet({
                 {t(lang, "undo")}
               </button>
             </div>
+
+            {shopperNote && <p role="status" className="px-1 text-[14px] font-semibold shrink-0" style={{ color: "var(--color-accent-ink)" }}>🛒 {shopperNote}</p>}
 
             <QuantityField qty={qty} unit={unit} lang={lang} onQty={setQty}
               onUnit={u => { setUnit(u); void patchLast({ unit: u }); }} />

@@ -20,6 +20,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     hash: "HEAD",
     date: "2026-12-26",
     type: "feat",
+    title: "I'm shopping, and tidier prices",
+    details: [
+      "On entering a shared list: adding things, or shopping? The others see who is shopping, also in My lists",
+      "What the others add meanwhile is told until it is looked at, and marked as new; whoever added it sees that it has been seen",
+      "Prices of a product: one line each; touching one shows when, in your currency, who wrote it, and Edit and Delete",
+    ],
+  },
+  {
+    version: "v1.07",
+    hash: "73560f3",
+    date: "2026-12-26",
+    type: "feat",
     title: "Join a list by scanning its QR, simpler photos",
     details: [
       "The camera opens inside the app, from Share and from Join, and reads the QR of a list",
