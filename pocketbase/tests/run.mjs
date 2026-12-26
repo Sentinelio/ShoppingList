@@ -1152,6 +1152,46 @@ await test("members see it, only for themselves, with the server's times", async
   await A.pb.collection("shopping").delete(s.id);
 });
 
+section("Substitutes, I'll get it, aisles");
+await test("the first one to say \"I'll get it\" keeps it, with the server's time; anyone can buy it", async () => {
+  const mk = (x = {}) => A.pb.collection("items").create({ list_id: list.id, original: "queso", translations: { en: "claimed cheese" }, category: "dairy", added_by: A.id, ...x });
+  const it = await mk({ claimed_by: B.id });
+  assert(!it.claimed_by, "claimed for someone else on creating");
+  const items = (u) => u.pb.collection("items");
+  assert(!(await items(A).update(it.id, { claimed_by: B.id })).claimed_by, "claimed for someone else");
+  const b = await items(B).update(it.id, { claimed_by: B.id, claimed_at: "2001-01-01 00:00:00.000Z" });
+  assert(b.claimed_by === B.id && b.claimed_at > "2002", "time taken from the phone");
+  const a = await items(A).update(it.id, { claimed_by: A.id });
+  assert(a.claimed_by === B.id && a.claimed_at === b.claimed_at, "taken from the first one");
+  assert((await items(A).update(it.id, { claimed_by: "", claimed_at: "" })).claimed_by === B.id, "let go by someone else");
+  const n = await items(A).update(it.id, { note: "x", claimed_at: "2001-01-01 00:00:00.000Z" });
+  assert(n.claimed_by === B.id && n.claimed_at === b.claimed_at, "time changed");
+  assert((await items(A).update(it.id, { checked: true })).checked, "someone else can't buy it");
+  const free = await items(B).update(it.id, { claimed_by: "" });
+  assert(!free.claimed_by && !free.claimed_at, "not let go");
+  await rejects(C.pb.collection("items").update(it.id, { claimed_by: C.id }), [403, 404], "outsider");
+  await items(A).delete(it.id);
+});
+await test("a product added again gets back what to take instead", async () => {
+  const mk = () => A.pb.collection("items").create({ list_id: list.id, original: "nata", translations: { en: "remembered cream" }, category: "dairy", added_by: A.id });
+  const one = await mk();
+  await A.pb.collection("items").update(one.id, { substitute: "leche", substitute_tr: { es: "leche", pl: "mleko" } });
+  await A.pb.collection("items").update(one.id, { checked: true });
+  await A.pb.collection("items").update(one.id, { substitute: "yogur", substitute_tr: { es: "yogur", pl: "jogurt" } });
+  const two = await mk();
+  assert(two.substitute === "yogur" && two.substitute_tr?.pl === "jogurt", JSON.stringify([two.substitute, two.substitute_tr]));
+  for (const i of [one, two]) await A.pb.collection("items").delete(i.id);
+});
+await test("each one's aisles are only theirs", async () => {
+  const r = await A.pb.collection("aisles").create({ list_id: list.id, user_id: A.id, categories: ["dairy", "fruits"] });
+  assert((await A.pb.collection("aisles").update(r.id, { categories: ["fruits"] })).categories.length === 1, "not updated");
+  await rejects(B.pb.collection("aisles").getOne(r.id), [404], "read by another member");
+  await rejects(B.pb.collection("aisles").update(r.id, { categories: [] }), [403, 404], "changed by another member");
+  await rejects(B.pb.collection("aisles").create({ list_id: list.id, user_id: A.id, categories: [] }), [400, 403], "for someone else");
+  await rejects(C.pb.collection("aisles").create({ list_id: list.id, user_id: C.id, categories: [] }), [400, 403], "outsider");
+  await A.pb.collection("aisles").delete(r.id);
+});
+
 section("Deleting");
 await test("non-owner can't delete the list", async () => {
   await rejects(B.pb.collection("lists").delete(list.id), [400, 403, 404], "member deletes list");

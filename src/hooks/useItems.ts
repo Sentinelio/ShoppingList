@@ -53,7 +53,7 @@ export async function addItemKept(params: AddItemParams): Promise<Item> {
 
 export async function updateItem(
   itemId: string,
-  updates: Partial<Pick<Item, "original" | "translations" | "category" | "qty" | "unit" | "note" | "photo" | "important" | "checked" | "brand" | "checked_at" | "unavailable" | "unavailable_at">>,
+  updates: Partial<Pick<Item, "original" | "translations" | "category" | "qty" | "unit" | "note" | "photo" | "important" | "checked" | "brand" | "checked_at" | "unavailable" | "unavailable_at" | "substitute" | "substitute_tr" | "claimed_by" | "claimed_at">>,
 ): Promise<Item> {
   if (IS_DEMO) {
     const result = demoUpdateItem(itemId, updates);

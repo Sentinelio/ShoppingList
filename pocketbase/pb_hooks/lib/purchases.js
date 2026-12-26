@@ -41,6 +41,8 @@ function logPurchase(app, item, userId, again) {
   // Remembered for the next time the product is added (migration 1792540011).
   row.set("photo", item.getString("photo"))
   row.set("brand", item.getString("brand"))
+  row.set("substitute", item.getString("substitute"))
+  row.set("substitute_tr", item.get("substitute_tr"))
   row.set("bought_at", item.getString("checked_at") || pbDate(new Date()))
   // Its price, written today before ticking it.
   const priced = app.findRecordsByFilter("item_prices", "item_id = {:id} && price_value > 0 && created_at >= {:since}", "-created_at", 1, 0,
@@ -60,6 +62,8 @@ function refreshPurchase(app, item) {
   if (!rows.length) return
   rows[0].set("photo", item.getString("photo"))
   rows[0].set("brand", item.getString("brand"))
+  rows[0].set("substitute", item.getString("substitute"))
+  rows[0].set("substitute_tr", item.get("substitute_tr"))
   app.save(rows[0])
 }
 

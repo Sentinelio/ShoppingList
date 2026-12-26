@@ -17,6 +17,9 @@ interface ItemRowProps {
   query?: string;
   /** "New · Marta", "Seen by Manu". */
   tag?: string;
+  /** "I'll get it": who, in words, and whether it is me. */
+  claim?: string;
+  claimMine?: boolean;
   onToggle: (itemId: string, checked: boolean) => void;
   onOpen: (item: Item) => void;
 }
@@ -25,7 +28,7 @@ interface ItemRowProps {
 // language; red with a dot when important), my language below, qty pill and
 // the check box on the right. A tap on the product's photo shows it large; the
 // rest of the row opens the product.
-function ItemRow({ item, listLang, userLang, query, tag, onToggle, onOpen }: ItemRowProps) {
+function ItemRow({ item, listLang, userLang, query, tag, claim, claimMine, onToggle, onOpen }: ItemRowProps) {
   const primary = primaryName(item, listLang);
   const mine = secondaryName(item, listLang, userLang);
   const untranslated = isUntranslated(item.translations, listLang) || isUntranslated(item.translations, userLang);
@@ -42,7 +45,8 @@ function ItemRow({ item, listLang, userLang, query, tag, onToggle, onOpen }: Ite
   const done = item.checked && !item.unavailable;
 
   return (
-    <div data-item={item.id} className="flex items-center gap-3 pl-3 min-h-[56px]" style={{ opacity: done ? 0.75 : 1 }}>
+    <div data-item={item.id} className="flex items-center gap-3 pl-3 min-h-[56px]" data-claimed={claim ? (claimMine ? "me" : "other") : undefined}
+      style={{ opacity: done ? 0.75 : 1, background: claim ? (claimMine ? "var(--color-accent-soft)" : "color-mix(in srgb, var(--color-info) 20%, var(--color-card))") : undefined }}>
       {item.photo && (
         <ZoomablePhoto src={item.photo} name={primary} lang={userLang} className="shrink-0 min-h-[44px] flex items-center">
           <ItemIcon name={item.original} en={item.translations?.en} category={item.category} photo={item.photo} size={40} />
@@ -82,6 +86,7 @@ function ItemRow({ item, listLang, userLang, query, tag, onToggle, onOpen }: Ite
             </span>
           )}
           {narrow && amount && <span className="block mt-1">{amount}</span>}
+          {claim && <span className="block text-[13px] leading-tight mt-0.5 font-semibold text-text">🙋 {claim}</span>}
           {tag && <span className="block text-[13px] leading-tight mt-0.5 font-semibold" style={{ color: "var(--color-accent-ink)" }}>{tag}</span>}
           {untranslated && <span className="block truncate text-[13px] leading-tight mt-0.5 text-text-soft">{t(userLang, "untranslated")}</span>}
         </span>

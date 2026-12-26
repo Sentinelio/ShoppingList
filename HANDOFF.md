@@ -25,6 +25,14 @@ Publicado (servidor con migración 1792540018 y app; copia previa `Copias\pb_dat
 - Pruebas: `Pruebas/ui/comprando-test.mjs`, `Pruebas/copia-real.mjs` (migraciones y test:pb sobre copia de los datos reales).
 - Ubicación/tienda: aún no (Manu). Google Maps descartado como fuente (no deja guardar nombres); propuesta OpenStreetMap.
 
+## Estado 2026-12-26 (v1.09, servidor y app)
+- Migración 1792540020 (aditiva): `items.substitute/substitute_tr/claimed_by/claimed_at`, `purchases.substitute/substitute_tr`, colección `aisles` (personal).
+- «Yo me encargo»: `pb_hooks/babelcart_claims.pb.js` + `lib/claims.js` (solo uno mismo, el primero se lo queda, 24 h con el reloj del servidor); fondo en `ItemRow.tsx`.
+- «Si no hay, lleva…»: campo en Editar (`ItemDetail.tsx`), aviso con «Me lo llevo» en `ListDetailPage.tsx`; vuelve con el producto (`babelcart_product_memory.pb.js`).
+- Pasillos: `src/hooks/useAisles.ts` (funciona sin red), `AisleSheet.tsx`, en el menú ⋮.
+- Idiomas: de/fr/pt/nl completos en `src/data/ui/*.ts` (`src/data/uiPacks.ts` los carga antes de pintar). Un texto nuevo exige línea en los 7; comprobar con `node Pruebas/idiomas.mjs`.
+- Pruebas: `Pruebas/ui/pasillos-test.mjs` (7 idiomas). Siguiente: recetas, cuentas y alergias (MEJORAS.md, apartado 6).
+
 **Todo lo pendiente está en `MEJORAS.md`** (raíz del proyecto, no versionado; copia nocturna en J:). Léelo al empezar y
 actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son antiguas.
 

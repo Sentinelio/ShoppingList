@@ -9,6 +9,8 @@ interface ListMenuProps {
   lang: string;
   sortByCategory: boolean;
   onToggleSort: () => void;
+  /** Only while they are sorted by category. */
+  onAisles: () => void;
   onShare: () => void;
   /** Buying now, and how to start or finish. */
   shopping: boolean;
@@ -19,7 +21,7 @@ interface ListMenuProps {
 }
 
 // 3.9 — ⋮ menu anchored under the top bar.
-export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onShare, shopping, onShopping, onArchive, onSettings }: ListMenuProps) {
+export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onAisles, onShare, shopping, onShopping, onArchive, onSettings }: ListMenuProps) {
   useBackToClose(open, onClose);
   const box = useDialog<HTMLDivElement>(open, onClose);
 
@@ -49,6 +51,11 @@ export default function ListMenu({ open, onClose, lang, sortByCategory, onToggle
           <span className="flex-1 text-text">{t(lang, "sortByCategory")}</span>
           {sortByCategory && <IconCheck size={18} className="text-[var(--color-accent-ink)]" />}
         </button>
+        {sortByCategory && (
+          <button role="menuitem" className={item} onClick={() => { onAisles(); onClose(); }}>
+            <span className="flex-1 text-text">{t(lang, "aisleOrder")}</span>
+          </button>
+        )}
         {onArchive && (
           <button role="menuitem" className={item} onClick={() => { onArchive(); onClose(); }}>
             <span className="flex-1 text-text">{t(lang, "archiveList")}</span>

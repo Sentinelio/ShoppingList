@@ -8,6 +8,7 @@ import { initThemes } from './lib/themeStore'
 import { loadRemoteConfig } from './lib/appConfigStore'
 import { startLiveConfig } from './lib/liveConfig'
 import { startOutbox } from './lib/outbox'
+import { loadUiPacks } from './data/uiPacks'
 import { IS_DEMO, onReconnect } from './lib/pocketbase'
 import { redeemTransferFromUrl } from './lib/sessionTransfer'
 import TransferFailed from './components/setup/TransferFailed'
@@ -39,7 +40,10 @@ const remoteConfig = Promise.race([
 // session over before signing in, so no second account gets created.
 const transfer = redeemTransferFromUrl()
 
-Promise.all([remoteConfig.catch(() => false), transfer]).then(([, transferResult]) => {
+// The texts in the other languages, waited for no longer than that either.
+const texts = Promise.race([loadUiPacks(), new Promise<void>((resolve) => setTimeout(resolve, 2000))])
+
+Promise.all([remoteConfig.catch(() => false), transfer, texts]).then(([, transferResult]) => {
   // Inject per-view theme CSS variables onto <html> before first render so
   // the initial paint already uses the admin's chosen themes.
   initThemes()

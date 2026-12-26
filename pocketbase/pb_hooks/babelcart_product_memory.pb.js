@@ -20,14 +20,15 @@ onRecordCreate((e) => {
   e.next()
 }, "item_comments", "item_history", "item_prices")
 
-// A product added again gets back its last photo and brand (from its
+// A product added again gets back its last photo, brand and substitute (from its
 // latest purchase in this list), unless the new one brings its own. Only
 // the latest purchase counts: a photo the user removed stays removed.
 onRecordCreate((e) => {
   const { productKey } = require(`${__hooks}/lib/purchases.js`)
   const needPhoto = !e.record.getString("photo")
   const needBrand = !e.record.getString("brand")
-  if (needPhoto || needBrand) {
+  const needSubstitute = !e.record.getString("substitute")
+  if (needPhoto || needBrand || needSubstitute) {
     try {
       const key = productKey(e.record).key
       const listId = e.record.getString("list_id")
@@ -36,6 +37,10 @@ onRecordCreate((e) => {
         if (rows.length) {
           if (needPhoto && rows[0].getString("photo")) e.record.set("photo", rows[0].getString("photo"))
           if (needBrand && rows[0].getString("brand")) e.record.set("brand", rows[0].getString("brand"))
+          if (needSubstitute && rows[0].getString("substitute")) {
+            e.record.set("substitute", rows[0].getString("substitute"))
+            e.record.set("substitute_tr", rows[0].get("substitute_tr"))
+          }
         }
       }
     } catch (err) {

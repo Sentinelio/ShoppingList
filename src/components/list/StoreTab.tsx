@@ -33,7 +33,7 @@ interface StoreTabProps {
 // (units, packs, kg…), the brand and my note. Labels and units in the
 // country's language, with mine small next to them.
 function StoreDetails({ item, listLang, userLang }: { item: Item; listLang: string; userLang: string }) {
-  const label = (key: "quantity" | "brand" | "note") => {
+  const label = (key: "quantity" | "brand" | "note" | "substitute") => {
     const theirs = t(listLang, key), mine = t(userLang, key);
     return theirs === mine ? theirs : `${theirs} · ${mine}`;
   };
@@ -43,11 +43,15 @@ function StoreDetails({ item, listLang, userLang }: { item: Item; listLang: stri
   if (qtyTheirs) rows.push({ key: "qty", label: label("quantity"), value: qtyTheirs, sub: qtyMine !== qtyTheirs ? qtyMine : undefined });
   if (item.brand?.trim()) rows.push({ key: "brand", label: label("brand"), value: item.brand.trim() });
   if (item.note?.trim()) rows.push({ key: "note", label: label("note"), value: item.note.trim() });
+  if (item.substitute) {
+    const it = { original: item.substitute, translations: item.substitute_tr };
+    rows.push({ key: "note", label: label("substitute"), value: primaryName(it, listLang), sub: secondaryName(it, listLang, userLang) || undefined });
+  }
   if (!rows.length) return null;
   return (
     <div className="mt-5 w-full max-w-[420px] rounded-[14px] bg-card divide-y divide-border text-left overflow-hidden">
       {rows.map(r => (
-        <div key={r.key} className="px-4 py-2.5">
+        <div key={r.label} className="px-4 py-2.5">
           <div className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">{r.label}</div>
           <div className={`${r.key === "note" ? "text-[18px] font-semibold" : "text-[24px] font-extrabold"} text-text leading-tight break-words`}>{r.value}</div>
           {r.sub && <div className="text-[13px] text-text-soft">{r.sub}</div>}

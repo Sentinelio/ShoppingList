@@ -307,6 +307,12 @@ export interface Item {
   // "No hay": out of stock at the shop. Independent of `checked`.
   unavailable?: boolean;
   unavailable_at?: string | null;
+  /** What to take when there isn't any, and its names in the dictionary. */
+  substitute?: string;
+  substitute_tr?: Record<string, string> | null;
+  /** "I'll get it": who and since when (for 24 h; the server sets the time). */
+  claimed_by?: string;
+  claimed_at?: string | null;
   added_by: string;
   added_by_name: string;
   created_at: string;

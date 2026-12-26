@@ -3,6 +3,10 @@ import { useThemeView } from "../lib/themeStore";
 import { useAuth } from "../hooks/useAuth";
 import { useListDetail, exitList, approveMember, rejectMember, removeMember, updateList, archiveList } from "../hooks/useList";
 import { useShopping } from "../hooks/useShopping";
+import { useAisles } from "../hooks/useAisles";
+import { translateProduct } from "../lib/translate";
+import { getEnabledLangs } from "../lib/langConfig";
+import AisleSheet from "../components/list/AisleSheet";
 import { isUnsent } from "../lib/outbox";
 import { nameList, shoppingText } from "../lib/people";
 import ShoppingQuestion from "../components/list/ShoppingQuestion";
@@ -18,7 +22,7 @@ import { logItemChanges } from "../lib/itemData";
 import { t } from "../data/i18n";
 import { CATEGORY_ORDER } from "../data/categories";
 import { getCountryFlag } from "../data/countries";
-import { capitalize, listLangOf, categoryNames, primaryName, secondaryName } from "../lib/names";
+import { capitalize, listLangOf, categoryNames, primaryName, secondaryName, substituteText } from "../lib/names";
 import { matchesSearch } from "../lib/highlight";
 import { dictionaryReady, dictionaryVariantsSync, onDictionaryUpdated } from "../lib/dictSuggest";
 
@@ -32,6 +36,7 @@ import ItemDetail from "../components/items/ItemDetail";
 import BottomNav, { type ListTab } from "../components/list/BottomNav";
 import { go, goBack, goBackOut, closeThenGo, backSteps, useBackToClose } from "../lib/router";
 import { nextStep, startTour } from "../lib/tour";
+import { asked, tooSoon } from "../lib/doubleTap";
 import { flyToBought } from "../lib/onScreen";
 import type { ProductPane } from "../components/items/ProductOptions";
 import { removeCache } from "../lib/deviceCache";
@@ -120,6 +125,18 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     const base = (c: string) => { const i = CATEGORY_ORDER.indexOf(c); return i < 0 ? CATEGORY_ORDER.length : i; };
     return (a: string, b: string) => (count[b] ?? 0) - (count[a] ?? 0) || base(a) - base(b);
   }, [listPurchases]);
+  // My own order, if I have given one; what isn't in it goes last.
+  const { order: aisles, setOrder: setAisles } = useAisles(listId, user?.id ?? "");
+  const byAisle = useMemo(() => {
+    if (!aisles) return byBuying;
+    const at = (c: string) => { const i = aisles.indexOf(c); return i < 0 ? aisles.length : i; };
+    return (a: string, b: string) => at(a) - at(b) || byBuying(a, b);
+  }, [aisles, byBuying]);
+  const [showAisles, setShowAisles] = useState(false);
+  // The usual ones of a supermarket, and whatever this list has had.
+  const aisleList = useMemo(() => showAisles
+    ? [...new Set([...CATEGORY_ORDER.slice(0, 10), ...(aisles ?? []), ...items.map(i => i.category || "other"), ...listPurchases.map(p => p.category || "other")])].sort(byAisle)
+    : [], [showAisles, aisles, items, listPurchases, byAisle]);
   const listedItemIds = useMemo(() => new Set(items.map(i => i.id)), [items]);
   const pendingKeys = useMemo(() => new Set(items.filter(i => !i.checked && !i.unavailable).map(productKeyOf)), [items]);
   const listedKeys = useMemo(() => new Set(items.filter(i => !i.checked).map(productKeyOf)), [items]);
@@ -238,7 +255,19 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // Added by others since I last looked (told until I look).
   const news = buying && myShopping
     ? shown.filter(i => i.added_by !== user?.id && !i.checked && !i.unavailable && i.created_at > myShopping.seen_at) : [];
+  const shared = members.some(m => m.status === "active" && m.user_id !== user?.id);
+  // "I'll get it", for 24 h, while it is still to buy.
+  const claimOf = (i: Item) => {
+    if (!i.claimed_by || i.checked || i.unavailable || !i.claimed_at || Date.now() - new Date(i.claimed_at.replace(" ", "T")).getTime() > 24 * 3600_000) return null;
+    const mine = i.claimed_by === user?.id, name = nameOf(i.claimed_by);
+    return mine || name ? { mine, name } : null; // no longer in the list
+  };
+  const claimProps = (i: Item) => {
+    const c = claimOf(i);
+    return c ? { claim: c.mine ? t(lang, "claimMine") : t(lang, "claimBy").replace("{name}", c.name), claimMine: c.mine } : {};
+  };
   const tagOf = (i: Item) => {
+    if (i.unavailable && i.substitute) return `↪ ${t(lang, "substituteLine").replace("{name}", substituteText(i, shelfLang, userLang))}`;
     if (i.checked || i.unavailable) return undefined;
     if (i.added_by !== user?.id) return buying && myShopping && i.created_at > myShopping.started_at ? t(lang, "newBy").replace("{name}", i.added_by_name) : undefined;
     const by = buyers.filter(s => i.created_at > s.started_at && i.created_at <= s.seen_at);
@@ -266,7 +295,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const doingKey = `babelcart_doing_${user?.id ?? "anon"}_${listId}`;
   const [doing, setDoing] = useState<"unknown" | "asking" | "said">("unknown");
   const canAsk = doing === "unknown" && !loading && shopping.loaded && members.length > 0 && tab === "list" && !itemId;
-  const worthAsking = !buying && !adminMode && counts.pending > 0 && members.some(m => m.status === "active" && m.user_id !== user?.id);
+  const worthAsking = !buying && !adminMode && counts.pending > 0 && shared;
   useEffect(() => {
     if (!canAsk) return;
     let lately = false;
@@ -328,19 +357,19 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       const cat = item.category || "other";
       (grouped[cat] ??= []).push(item);
     }
-    const order = [...CATEGORY_ORDER, ...Object.keys(grouped).filter(c => !CATEGORY_ORDER.includes(c))].sort(byBuying);
+    const order = [...CATEGORY_ORDER, ...Object.keys(grouped).filter(c => !CATEGORY_ORDER.includes(c))].sort(byAisle);
     return order.filter(cat => grouped[cat]?.length).map(cat => {
       const names = categoryNames(cat, shelfLang, userLang);
       return { key: cat, name: names.primary, nameMine: names.secondary, items: sortByImportance(grouped[cat]) };
     });
-  }, [shown, inFilter, shelfLang, userLang, sortByCategory, byBuying]);
+  }, [shown, inFilter, shelfLang, userLang, sortByCategory, byAisle]);
 
   // Store tab (3.7): pending items in the same order as the list.
   const storeItems = useMemo(() => {
     const pending = sortByImportance(shown.filter(i => statusOf(i) === "pending"));
     if (!sortByCategory) return pending;
-    return [...pending].sort((a, b) => byBuying(a.category || "other", b.category || "other"));
-  }, [shown, sortByCategory, byBuying]);
+    return [...pending].sort((a, b) => byAisle(a.category || "other", b.category || "other"));
+  }, [shown, sortByCategory, byAisle]);
 
   // 3.1.1 — search matches either of the two names shown (or the original).
   const searchResults = useMemo(() => {
@@ -415,9 +444,12 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // Not when it couldn't be saved, or someone has unticked or deleted it.
   const stillBought = justBought && items.some(i => i.id === justBought.id && (justBought.unavailable ? i.unavailable : i.checked)) ? justBought : null;
 
+  // …and what to take instead, when there isn't any.
+  const instead = stillBought?.unavailable ? items.find(i => i.id === stillBought.id && i.substitute) : undefined;
+
   const handleUpdate = useCallback(async (
     itemId: string,
-    updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at">>,
+    updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at" | "substitute" | "substitute_tr" | "claimed_by" | "claimed_at">>,
   ) => {
     const kept = await keep(itemId, updates);
     if (kept) return kept !== "failed" && kept !== "gone";
@@ -457,10 +489,39 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // By hand, with its notice: it leaves the list it was in.
   const markUnavailable = useCallback((id: string, unavailable: boolean) => {
     const item = items.find(i => i.id === id);
+    // The double tap on "No hay" would land on "I'll take it".
+    if (unavailable && item?.substitute) asked();
     if (unavailable && item) setJustBought({ id, unavailable, name: item.translations?.[userLang] || item.original });
     else setJustBought(prev => (prev?.id === id ? null : prev));
     return handleSetUnavailable(id, unavailable);
   }, [handleSetUnavailable, items, userLang]);
+
+  // There wasn't any, and I take what the list says instead: into the cart.
+  const takeSubstitute = async (item: Item) => {
+    if (!user || !item.substitute || tooSoon()) return;
+    const name = item.substitute;
+    setJustBought(null);
+    const found = await translateProduct(name, getEnabledLangs(), userLang, shelfLang).catch(() => null);
+    const translations = found?.translations ?? item.substitute_tr ?? { [userLang]: name };
+    const key = productKeyOf({ original: name, translations });
+    const changes = { checked: true, checked_at: new Date().toISOString() };
+    const there = items.find(i => statusOf(i) === "pending" && productKeyOf(i) === key);
+    if (there) { void tick(there.id, true); return; }
+    try {
+      const made = await addItemKept({
+        listId, original: name, translations, category: found && found.category !== "other" ? found.category : item.category || "other",
+        qty: item.qty || "", unit: item.unit || "", note: "", addedBy: user.id, addedByName: user.name,
+      });
+      setItems(prev => [...prev.filter(i => i.id !== made.id), { ...made, ...changes }]);
+      setJustBought({ id: made.id, name: made.translations?.[userLang] || made.original });
+      stillBuying();
+      if (IS_DEMO) await updateItem(made.id, changes);
+      else if (await keepAndSend(made, changes) === "saved") setTimeout(() => { void reloadPurchases(); }, 2000);
+    } catch (err) {
+      console.error("[takeSubstitute]", err);
+      setSaveFailed(true);
+    }
+  };
 
   // "Borrar comprados". With the "next_trip" policy it also closes the
   // shopping trip: "No hay" items go back to "to buy".
@@ -655,7 +716,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           {searchResults.length > 0 && (
             <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
               {searchResults.map(item => (
-                <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} query={searchQuery} tag={tagOf(item)} onToggle={ro(tick)} onOpen={openItem} />
+                <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} query={searchQuery} tag={tagOf(item)} {...claimProps(item)} onToggle={ro(tick)} onOpen={openItem} />
               ))}
             </div>
           )}
@@ -771,7 +832,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                     {(!collapsed || group.key === "all") && (
                       <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
                         {group.items.map(item => (
-                          <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} tag={tagOf(item)} onToggle={ro(tick)} onOpen={openItem} />
+                          <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} tag={tagOf(item)} {...claimProps(item)} onToggle={ro(tick)} onOpen={openItem} />
                         ))}
                       </div>
                     )}
@@ -811,7 +872,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       )}
 
       {stillBought && !showAdd && !itemId && (
-        <div role="status" className="shrink-0 mx-3 mb-2 pl-4 pr-1 min-h-[52px] rounded-xl flex items-center gap-2 bg-card border border-border-light">
+        <div role="status" className="shrink-0 mx-3 mb-2 pl-4 pr-1 min-h-[52px] rounded-xl flex flex-wrap items-center gap-x-2 bg-card border border-border-light">
           <span className="flex-1 min-w-0 line-clamp-2 break-words py-1.5 text-[15px] leading-tight font-semibold text-text">
             {stillBought.unavailable ? "🚫 " : <span style={{ color: "var(--color-success)" }}>✓ </span>}{t(lang, stillBought.unavailable ? "unavailableToast" : "boughtToast").replace("{name}", capitalize(stillBought.name))}
           </span>
@@ -819,6 +880,13 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             className="shrink-0 min-h-[44px] px-4 rounded-lg text-[15px] font-bold cursor-pointer" style={{ color: "var(--color-accent-ink)" }}>
             {t(lang, "undo")}
           </button>
+          {instead && (
+            <div className="w-full flex items-center gap-2 border-t border-border">
+              <span className="flex-1 min-w-0 break-words py-2 text-[16px] leading-tight font-semibold text-text">↪ {t(lang, "substituteLine").replace("{name}", substituteText(instead, shelfLang, userLang))}</span>
+              <button type="button" onClick={ro(() => void takeSubstitute(instead))} className="shrink-0 min-h-[44px] my-1.5 mr-1 px-4 rounded-lg text-[15px] font-bold cursor-pointer"
+                style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>{t(lang, "takeIt")}</button>
+            </div>
+          )}
         </div>
       )}
 
@@ -868,6 +936,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         onDelete={ro(handleDelete)}
         onShowStore={showInStore}
         onSetUnavailable={ro(markUnavailable)}
+        claim={editingItem && claimOf(editingItem)}
+        onClaim={shared && !adminMode && editingItem && statusOf(editingItem) === "pending"
+          ? (id, on) => void handleUpdate(id, on ? { claimed_by: user?.id ?? "", claimed_at: new Date().toISOString() } : { claimed_by: "", claimed_at: null }) : undefined}
         readOnly={readOnly}
         onReadOnly={nudge}
       />
@@ -878,6 +949,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         lang={lang}
         sortByCategory={sortByCategory}
         onToggleSort={toggleSort}
+        onAisles={() => setShowAisles(true)}
         onShare={() => setShowShare(true)}
         shopping={buying}
         onShopping={adminMode ? undefined : () => (buying ? finishBuying() : said(true))}
@@ -888,6 +960,8 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         }}
         onSettings={() => setShowSettings(true)}
       />
+
+      <AisleSheet open={showAisles} onClose={() => setShowAisles(false)} lang={lang} listLang={shelfLang} categories={aisleList} automatic={!aisles} onChange={setAisles} />
 
       <ShareSheet
         open={showShare}

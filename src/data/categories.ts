@@ -1,3 +1,4 @@
+import { packCategory } from "./uiPacks";
 export const CATEGORIES: Record<string, { emoji: string; color: string; en: string; es: string; pl: string }> = {
   // ── Grocery ──
   fruits:       { emoji: "🍎", color: "#4ade80", en: "Fruits",            es: "Frutas",              pl: "Owoce" },
@@ -243,8 +244,10 @@ const categoryDef = (cat: string): CategoryDef | undefined => CATEGORIES[cat] ??
 
 export function getCategoryName(cat: string, lang: string): string {
   const c = categoryDef(cat) ?? CATEGORIES.other;
-  return (c as Record<string, string>)[lang] ?? c.en;
+  return (c as Record<string, string>)[lang] ?? packCategory(lang, c === CATEGORIES.other ? "other" : CATEGORIES[cat] ? cat : "") ?? c.en;
 }
+
+export const getCategoryEmoji = (cat: string): string => (categoryDef(cat) ?? CATEGORIES.other).emoji;
 
 export function getCategoryColor(cat: string): string {
   return categoryDef(cat)?.color ?? "#8b949e";

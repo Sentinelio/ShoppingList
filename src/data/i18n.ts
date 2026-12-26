@@ -25,6 +25,20 @@ export const strings = {
     "priceMine": "In your currency",
     "priceBy": "Written by",
     "rateNote": "≈ in your currency, at the rate of the day it was written (NBP).",
+    "aisleOrder": "Order the aisles",
+    "aisleHint": "Put them in the order you walk through your store. This order is only yours.",
+    "aisleAuto": "Back to automatic",
+    "moveUp": "Move up: {name}",
+    "moveDown": "Move down: {name}",
+    "substitute": "If there isn't any, take…",
+    "substituteExample": "Another brand, another product…",
+    "substituteLine": "If there isn't any: {name}",
+    "takeIt": "I'll take it",
+    "claim": "I'll get it",
+    "claimMine": "You're getting it",
+    "claimMineHint": "The others can see it. It is free again after 24 hours.",
+    "claimBy": "{name} is getting it",
+    "claimByHint": "You can buy it too.",
     "yourName": "Your name",
     "iSpeak": "I speak",
     "iLive": "I live in",
@@ -410,6 +424,20 @@ export const strings = {
     "priceMine": "En tu moneda",
     "priceBy": "Lo apuntó",
     "rateNote": "≈ en tu moneda, con el cambio del día en que se apuntó (NBP).",
+    "aisleOrder": "Ordenar pasillos",
+    "aisleHint": "Ponlos en el orden en que recorres tu tienda. Este orden es solo tuyo.",
+    "aisleAuto": "Volver al automático",
+    "moveUp": "Subir: {name}",
+    "moveDown": "Bajar: {name}",
+    "substitute": "Si no hay, lleva…",
+    "substituteExample": "Otra marca, otro producto…",
+    "substituteLine": "Si no hay: {name}",
+    "takeIt": "Me lo llevo",
+    "claim": "Yo me encargo",
+    "claimMine": "Te encargas tú",
+    "claimMineHint": "Los demás lo ven. A las 24 horas vuelve a quedar libre.",
+    "claimBy": "Se encarga {name}",
+    "claimByHint": "Tú también puedes comprarlo.",
     "yourName": "Tu nombre",
     "iSpeak": "Hablo",
     "iLive": "Vivo en",
@@ -795,6 +823,20 @@ export const strings = {
     "priceMine": "W twojej walucie",
     "priceBy": "Kto zapisał",
     "rateNote": "≈ w twojej walucie, według kursu z dnia zapisania (NBP).",
+    "aisleOrder": "Kolejność alejek",
+    "aisleHint": "Ustaw je w kolejności, w jakiej chodzisz po sklepie. Ta kolejność jest tylko twoja.",
+    "aisleAuto": "Przywróć automatyczną",
+    "moveUp": "W górę: {name}",
+    "moveDown": "W dół: {name}",
+    "substitute": "Jeśli nie ma, weź…",
+    "substituteExample": "Inna marka, inny produkt…",
+    "substituteLine": "Jeśli nie ma: {name}",
+    "takeIt": "Biorę to",
+    "claim": "Ja to kupię",
+    "claimMine": "Ty to kupujesz",
+    "claimMineHint": "Inni to widzą. Po 24 godzinach znów będzie wolne.",
+    "claimBy": "{name} to kupi",
+    "claimByHint": "Ty też możesz to kupić.",
     "yourName": "Twoje imię",
     "iSpeak": "Mówię",
     "iLive": "Mieszkam w",
@@ -1162,8 +1204,9 @@ export const strings = {
 
 export type Translations = typeof strings.en;
 
-// Dynamic t() — checks hardcoded strings first, then localStorage cache
+// Hardcoded strings first, then what the admin saved, then the language's file
 import { getUITranslation } from "../lib/langConfig";
+import { packText } from "./uiPacks";
 
 export function t(lang: string, key: TranslationKey): string {
   // Hardcoded languages
@@ -1173,6 +1216,8 @@ export function t(lang: string, key: TranslationKey): string {
   // Dynamic languages — check cached translations
   const cached = getUITranslation(lang, key);
   if (cached) return cached;
+  const own = packText(lang, key);
+  if (own) return own;
   // Fallback to English
   return strings.en[key] ?? key;
 }

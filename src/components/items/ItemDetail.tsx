@@ -18,7 +18,7 @@ import { usePurchases, productKeyOf } from "../../hooks/usePurchases";
 import ProductOptions, { type ProductPane } from "./ProductOptions";
 import QuantityField from "./QuantityField";
 import PhotoPicker from "./PhotoPicker";
-import { primaryName, secondaryName, capitalize } from "../../lib/names";
+import { primaryName, secondaryName, capitalize, substituteText } from "../../lib/names";
 import ItemIcon from "./ItemIcon";
 import ProductHistory from "./ProductHistory";
 import ProductPhotos from "./ProductPhotos";
@@ -44,12 +44,16 @@ interface ItemDetailProps {
   /** The list's country (its words go on the "Shelf" row). */
   listCountry?: string;
   /** Resolves to false when it couldn't be saved. */
-  onUpdate: (itemId: string, updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at">>) => Promise<boolean> | undefined;
+  onUpdate: (itemId: string, updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at" | "substitute" | "substitute_tr">>) => Promise<boolean> | undefined;
   onDelete: (itemId: string) => void;
   /** Opens the Store tab (3.7) on this product. */
   onShowStore: (item: Item) => void;
   /** "No hay" ↔ to buy (also takes the item out of the cart). */
   onSetUnavailable: (itemId: string, unavailable: boolean) => void;
+  /** "I'll get it": who has said so, if anyone. */
+  claim?: { name: string; mine: boolean } | null;
+  /** Not given where there is nobody else to tell, or nothing to buy. */
+  onClaim?: (itemId: string, on: boolean) => void;
   lang?: string;
   /** Admin mode without editing: prices and comments can't be added or removed. */
   readOnly?: boolean;
@@ -84,6 +88,8 @@ export default function ItemDetail({
   onDelete,
   onShowStore,
   onSetUnavailable,
+  claim,
+  onClaim,
   readOnly,
   onReadOnly,
 }: ItemDetailProps) {
@@ -91,6 +97,7 @@ export default function ItemDetail({
   const [qty, setQty] = useState("");
   const [unit, setUnit] = useState("");
   const [note, setNote] = useState("");
+  const [substitute, setSubstitute] = useState("");
   const [editName, setEditName] = useState("");
   const [brand, setBrand] = useState("");
   const [saving, setSaving] = useState(false);
@@ -266,6 +273,7 @@ export default function ItemDetail({
       setQty(item.qty || "");
       setUnit(item.unit || "");
       setNote(item.note || "");
+      setSubstitute(item.substitute || "");
       setEditName(item.original || "");
       setBrand(item.brand || "");
       setDeleteStep(0);
@@ -281,15 +289,16 @@ export default function ItemDetail({
   const brandChanged = !!item && brand.trim() !== (item.brand || "");
   const qtyChanged = !!item && qty !== (item.qty || "");
   const noteChanged = !!item && note !== (item.note || "");
+  const substituteChanged = !!item && substitute.trim() !== (item.substitute || "");
   // Save is only enabled with unsaved changes; once saved (also by itself)
   // it shows "Saved ✓" disabled until something changes again.
-  const dirty = nameChanged || brandChanged || qtyChanged || noteChanged;
-  const snapshot = [item?.id, editName.trim(), brand.trim(), qty, unit, note].join("\u0001");
+  const dirty = nameChanged || brandChanged || qtyChanged || noteChanged || substituteChanged;
+  const snapshot = [item?.id, editName.trim(), brand.trim(), qty, unit, note, substitute.trim()].join("\u0001");
   const justSaved = savedSnapshot === snapshot;
 
   // What is on screen now, for the answers that come back later.
   const latest = useRef({ id: "", photo: "" as string | null, values: {} as Record<string, string> });
-  useEffect(() => { latest.current = { id: item?.id ?? "", photo: item?.photo ?? null, values: { qty, note, brand: brand.trim(), name: editName.trim() } }; });
+  useEffect(() => { latest.current = { id: item?.id ?? "", photo: item?.photo ?? null, values: { qty, note, substitute: substitute.trim(), brand: brand.trim(), name: editName.trim() } }; });
 
   // Sends the changes. A field counts as saved once the server has it: until
   // then its text stays written, also when it couldn't be saved.
@@ -309,7 +318,11 @@ export default function ItemDetail({
     if (qtyChanged && edited.current.has("qty")) updates.qty = qty;
     if (noteChanged && edited.current.has("note")) updates.note = note;
     if (brandChanged && edited.current.has("brand")) updates.brand = brand.trim();
-    return !Object.keys(updates).length || send(item.id, updates, updates);
+    if (!substituteChanged || !edited.current.has("substitute")) return !Object.keys(updates).length || send(item.id, updates, updates);
+    // In every language the dictionary knows, for who reads it in the store.
+    const text = substitute.trim();
+    const found = text ? await translateProduct(text, getEnabledLangs(), userLang, shelfLang).catch(() => null) : null;
+    return send(item.id, { ...updates, substitute: text, substitute_tr: found?.translations ?? null }, { ...updates, substitute: text });
   };
 
   // The photo there was when the name was changed: it is of the other product.
@@ -344,13 +357,13 @@ export default function ItemDetail({
   };
 
   useEffect(() => {
-    if (!open || !["qty", "note", "brand"].some(k => edited.current.has(k))) return;
+    if (!open || !["qty", "note", "brand", "substitute"].some(k => edited.current.has(k))) return;
     const id = setTimeout(() => {
       void saveFields().then(ok => { if (ok && !nameChanged) setSavedSnapshot(snapshot); });
     }, 700);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per edit, not again when the product changes
-  }, [qty, note, brand]);
+  }, [qty, note, brand, substitute]);
 
   // What is typed and not saved yet goes when leaving, however one leaves.
   const leave = useRef<() => void>(() => {});
@@ -372,10 +385,11 @@ export default function ItemDetail({
     if (!edited.current.has("qty")) setQty(item.qty || "");
     setUnit(item.unit || "");
     if (!edited.current.has("note")) setNote(item.note || "");
+    if (!edited.current.has("substitute")) setSubstitute(prev => (prev.trim() === (item.substitute || "") ? prev : item.substitute || ""));
     if (!edited.current.has("brand")) setBrand(prev => (prev.trim() === (item.brand || "") ? prev : item.brand || ""));
     if (!edited.current.has("name")) setEditName(prev => (prev.trim() === item.original ? prev : item.original || ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when these values change, not on every new object
-  }, [item?.qty, item?.unit, item?.note, item?.brand, item?.original]);
+  }, [item?.qty, item?.unit, item?.note, item?.brand, item?.original, item?.substitute]);
 
   if (!open || !item) return null;
 
@@ -424,14 +438,28 @@ export default function ItemDetail({
         )}
       </div>
       {/* Qty + note */}
-      {(qty || item.note) && (
+      {(qty || item.note || item.substitute) && (
         <div style={{ textAlign: "center", flexShrink: 0, padding: "0 16px 4px" }}>
           {qty && <p style={{ fontSize: 20, fontWeight: 800, color: "var(--color-accent-ink)" }}>{formatQtyUnit(qty, unit, lang)}</p>}
           {item.note && <p style={{ fontSize: 13, color: "var(--color-text-soft)", fontStyle: "italic", marginTop: 4 }}>{item.note}</p>}
+          {item.substitute && <p className="text-[15px] text-text mt-1 break-words">↪ {t(lang, "substituteLine").replace("{name}", substituteText(item, shelfLang, userLang))}</p>}
         </div>
       )}
       {/* No hay (toggle) */}
       <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "6px 12px 4px", flexShrink: 0 }}>
+        {claim && !claim.mine ? (
+          <p className="rounded-xl px-4 py-2.5 text-center text-[16px] font-bold text-text" style={{ background: "color-mix(in srgb, var(--color-info) 20%, var(--color-card))" }}>
+            🙋 {t(lang, "claimBy").replace("{name}", claim.name)}
+            <span className="block text-[14px] font-normal">{t(lang, "claimByHint")}</span>
+          </p>
+        ) : onClaim && (
+          <button type="button" aria-pressed={!!claim} onClick={() => onClaim(item.id, !claim)}
+            className="min-h-[48px] px-4 py-2 rounded-xl text-[15px] font-bold cursor-pointer text-text"
+            style={claim ? { background: "var(--color-accent-soft)", border: "2px solid var(--color-accent)" } : { background: "var(--color-card)", border: "1px solid var(--color-border-light)" }}>
+            🙋 {t(lang, claim ? "claimMine" : "claim")}
+            {claim && <span className="block text-[14px] font-normal">{t(lang, "claimMineHint")}</span>}
+          </button>
+        )}
         <button
           type="button"
           aria-pressed={isUnavailable}
@@ -511,6 +539,11 @@ export default function ItemDetail({
         <div style={labLabel}>{t(lang, "note")}</div>
         <input type="text" value={note} onChange={e => edit("note", setNote)(e.target.value)} placeholder={t(lang, "notePlaceholder")}
           style={labInput} />
+      </div>
+      <div>
+        <div style={labLabel}>{t(lang, "substitute")}</div>
+        <input type="text" value={substitute} maxLength={200} aria-label={t(lang, "substitute")} data-field="substitute"
+          onChange={e => edit("substitute", setSubstitute)(e.target.value)} placeholder={t(lang, "substituteExample")} style={labInput} />
       </div>
       <div>
         <div style={labLabel}>{t(lang, "priority")}</div>

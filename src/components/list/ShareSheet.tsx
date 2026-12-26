@@ -3,7 +3,6 @@ import type { Item, List } from "../../lib/pocketbase";
 import { t, formatQtyUnit } from "../../data/i18n";
 import { copyToClipboard } from "../../lib/clipboard";
 import { categoryNames, primaryName, secondaryName } from "../../lib/names";
-import { CATEGORY_ORDER } from "../../data/categories";
 import Sheet from "../ui/Sheet";
 import QrCode from "../ui/QrCode";
 import { IconCamera } from "../ui/icons";
@@ -27,9 +26,8 @@ interface ShareSheetProps {
 function bilingualText(list: List, items: Item[], listLang: string, userLang: string): string {
   const byCat: Record<string, Item[]> = {};
   for (const it of items) (byCat[it.category || "other"] ??= []).push(it);
-  const cats = [...CATEGORY_ORDER, ...Object.keys(byCat).filter(c => !CATEGORY_ORDER.includes(c))].filter(c => byCat[c]);
   const lines = [`🛒 ${list.name}`];
-  for (const cat of cats) {
+  for (const cat of Object.keys(byCat)) { // in the order of the list
     const names = categoryNames(cat, listLang, userLang);
     lines.push("", names.secondary ? `${names.primary} — ${names.secondary}` : names.primary);
     for (const it of byCat[cat]) {

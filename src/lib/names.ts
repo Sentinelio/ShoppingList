@@ -32,3 +32,11 @@ export function categoryNames(cat: string, listLang: string, userLang: string): 
   const mine = getCategoryName(cat, userLang);
   return { primary, secondary: mine === primary ? "" : mine };
 }
+
+/** What to take when there isn't any: "Masło roślinne (margarina)"; "" if nobody said. */
+export function substituteText(item: { substitute?: string; substitute_tr?: Record<string, string> | null }, listLang: string, userLang: string): string {
+  if (!item.substitute) return "";
+  const it = { original: item.substitute, translations: item.substitute_tr };
+  const mine = secondaryName(it, listLang, userLang);
+  return primaryName(it, listLang) + (mine ? ` (${mine})` : "");
+}

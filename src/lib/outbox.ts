@@ -11,7 +11,7 @@ import { logItemChanges, logItemHistory } from "./itemData";
 import { clearCache } from "./deviceCache";
 
 /** Fields where the last one to write wins, safe to send later. */
-const KEEPABLE = ["checked", "checked_at", "unavailable", "unavailable_at", "important", "qty", "unit", "note"] as const;
+const KEEPABLE = ["checked", "checked_at", "unavailable", "unavailable_at", "important", "qty", "unit", "note", "substitute", "substitute_tr", "claimed_by", "claimed_at"] as const;
 export type KeptChanges = Partial<Item>;
 
 interface Entry {
@@ -281,7 +281,8 @@ async function drain(id: string): Promise<SendResult> {
     }
     if (pb.authStore.record?.id !== me) return "saved";
     // Someone did something else after this was touched: theirs stays.
-    if ("checked" in e.changes && !!saved.checked !== !!e.changes.checked) sentWatchers.forEach(fn => setTimeout(() => fn(e.listId, false), 0));
+    if (("checked" in e.changes && !!saved.checked !== !!e.changes.checked) ||
+      ("claimed_by" in e.changes && (saved.claimed_by || "") !== e.changes.claimed_by)) sentWatchers.forEach(fn => setTimeout(() => fn(e.listId, false), 0));
     else logItemChanges(id, e.was, e.changes, e.at);
     // There is a connection: what was waiting can go too.
     if (waiting && !flushing) setTimeout(() => void flushKept(), 0);

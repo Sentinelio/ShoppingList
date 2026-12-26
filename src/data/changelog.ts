@@ -20,6 +20,19 @@ export const CHANGELOG: ChangelogEntry[] = [
     hash: "HEAD",
     date: "2026-12-26",
     type: "feat",
+    title: "Your aisles, substitutes, I'll get it, and the app in seven languages",
+    details: [
+      "Order the aisles (⋮ in a list): each person puts the categories the way they walk the store, and it is remembered",
+      "If there isn't any, take…: a product can say what to take instead; it is told on marking Out of stock, and one tap puts it in the cart",
+      "I'll get it: the others see who has taken charge of a product, with its own background; anyone can still buy it, and it is free again after 24 hours",
+      "German, French, Portuguese and Dutch: all the texts and categories of the app (it was in English)",
+    ],
+  },
+  {
+    version: "v1.08",
+    hash: "6290486",
+    date: "2026-12-26",
+    type: "feat",
     title: "I'm shopping, and tidier prices",
     details: [
       "On entering a shared list: adding things, or shopping? The others see who is shopping, also in My lists",
