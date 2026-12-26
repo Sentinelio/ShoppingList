@@ -10,6 +10,7 @@ import { forgetShared, sharedRecipe } from "../lib/sharedRecipe";
 import AisleSheet from "../components/list/AisleSheet";
 import { isUnsent } from "../lib/outbox";
 import { nameList, shoppingText } from "../lib/people";
+import { forgetWanted, forText, wantsAccounts } from "../lib/accounts";
 import ShoppingQuestion from "../components/list/ShoppingQuestion";
 import { useSavedChanges } from "../hooks/useSavedChanges";
 import { IS_DEMO, isGone } from "../lib/pocketbase";
@@ -19,7 +20,7 @@ import { usePurchases, productKeyOf, type Purchase } from "../hooks/usePurchases
 import BoughtHistory from "../components/list/BoughtHistory";
 import UsualProducts from "../components/list/UsualProducts";
 import TopProducts from "../components/list/TopProducts";
-import { logItemChanges } from "../lib/itemData";
+import { getCountryCurrency, logItemChanges } from "../lib/itemData";
 import { amountOf, t } from "../data/i18n";
 import { CATEGORY_ORDER } from "../data/categories";
 import { getCountryFlag } from "../data/countries";
@@ -53,6 +54,7 @@ import { IconBack, IconCamera, IconChevronDown, IconClose, IconMore, IconPlus, I
 
 // With the words of recipes in every language: only when it is opened.
 const RecipesSheet = lazy(() => import("../components/list/RecipesSheet"));
+const AccountsSheet = lazy(() => import("../components/accounts/AccountsSheet"));
 
 interface ListDetailPageProps {
   listId: string;
@@ -140,6 +142,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // null: closed; "" or the link it opens with (sent from another app).
   const [recipes, setRecipes] = useState<string | null>(() => sharedRecipe() || null);
   useEffect(forgetShared, []);
+  // "split": straight to sharing out a shopping.
+  const [accounts, setAccounts] = useState<"open" | "split" | null>(() => (wantsAccounts(listId) ? "open" : null));
+  useEffect(forgetWanted, []);
   // The usual ones of a supermarket, and whatever this list has had.
   const aisleList = useMemo(() => showAisles
     ? [...new Set([...CATEGORY_ORDER.slice(0, 10), ...(aisles ?? []), ...items.map(i => i.category || "other"), ...listPurchases.map(p => p.category || "other")])].sort(byAisle)
@@ -263,6 +268,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const news = buying && myShopping
     ? shown.filter(i => i.added_by !== user?.id && !i.checked && !i.unavailable && i.created_at > myShopping.seen_at) : [];
   const shared = members.some(m => m.status === "active" && m.user_id !== user?.id);
+  // Accounts between them, where an owner has turned them on.
+  const splits = !!list?.split_costs && !IS_DEMO;
+  const people = useMemo(() => members.filter(m => m.status === "active").map(m => ({ id: m.user_id, name: m.user_name || "?" })), [members]);
   // "I'll get it", for 24 h, while it is still to buy.
   const claimOf = (i: Item) => {
     if (!i.claimed_by || i.checked || i.unavailable || !i.claimed_at || Date.now() - new Date(i.claimed_at.replace(" ", "T")).getTime() > 24 * 3600_000) return null;
@@ -456,7 +464,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
 
   const handleUpdate = useCallback(async (
     itemId: string,
-    updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at" | "substitute" | "substitute_tr" | "claimed_by" | "claimed_at">>,
+    updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at" | "substitute" | "substitute_tr" | "claimed_by" | "claimed_at" | "for_users">>,
   ) => {
     const kept = await keep(itemId, updates);
     if (kept) return kept !== "failed" && kept !== "gone";
@@ -723,7 +731,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           {searchResults.length > 0 && (
             <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
               {searchResults.map(item => (
-                <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} query={searchQuery} tag={tagOf(item)} {...claimProps(item)} onToggle={ro(tick)} onOpen={openItem} />
+                <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} query={searchQuery} tag={tagOf(item)} {...claimProps(item)} forWho={splits ? forText(item.for_users, people, user?.id ?? "", lang) : undefined} onToggle={ro(tick)} onOpen={openItem} />
               ))}
             </div>
           )}
@@ -839,7 +847,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                     {(!collapsed || group.key === "all") && (
                       <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
                         {group.items.map(item => (
-                          <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} tag={tagOf(item)} {...claimProps(item)} onToggle={ro(tick)} onOpen={openItem} />
+                          <ItemRow key={item.id} item={item} listLang={shelfLang} userLang={userLang} tag={tagOf(item)} {...claimProps(item)} forWho={splits ? forText(item.for_users, people, user?.id ?? "", lang) : undefined} onToggle={ro(tick)} onOpen={openItem} />
                         ))}
                       </div>
                     )}
@@ -854,6 +862,11 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                 {!readOnly && <UsualProducts key={listId} listId={listId} purchases={listPurchases} items={items} listLang={shelfLang} userLang={userLang} onAdd={p => void addAgain(p)} />}
                 <TopProducts listId={listId} userId={user.id} listLang={shelfLang} userLang={userLang} lang={lang} listedKeys={listedKeys} onAdd={ro((p: Purchase) => void addAgain(p))} />
               </>
+            )}
+            {filter === "bought" && !loading && splits && !adminMode && (
+              <button type="button" onClick={() => setAccounts("split")} className="w-full min-h-[52px] my-2 px-4 rounded-[14px] text-[16px] font-bold cursor-pointer bg-card border border-border-light text-text">
+                💰 {t(lang, "splitTitle")}
+              </button>
             )}
             {filter === "bought" && !loading && (
               <BoughtHistory purchases={listPurchases} listLang={shelfLang} userLang={userLang} lang={lang}
@@ -947,6 +960,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         claim={editingItem && claimOf(editingItem)}
         onClaim={shared && !adminMode && editingItem && statusOf(editingItem) === "pending"
           ? (id, on) => void handleUpdate(id, on ? { claimed_by: user?.id ?? "", claimed_at: new Date().toISOString() } : { claimed_by: "", claimed_at: null }) : undefined}
+        people={splits ? people : undefined}
         readOnly={readOnly}
         onReadOnly={nudge}
       />
@@ -959,6 +973,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         onToggleSort={toggleSort}
         onAisles={() => setShowAisles(true)}
         onRecipes={adminMode || IS_DEMO ? undefined : () => setRecipes("")}
+        onAccounts={splits && !adminMode ? () => setAccounts("open") : undefined}
         onShare={() => setShowShare(true)}
         shopping={buying}
         onShopping={adminMode ? undefined : () => (buying ? finishBuying() : said(true))}
@@ -973,6 +988,11 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       {recipes !== null && !loading && !adminMode && (
         <Suspense fallback={null}>
           <RecipesSheet key={recipes} onClose={() => setRecipes(null)} listId={listId} lang={lang} shared={recipes} onChanged={() => void refresh()} />
+        </Suspense>
+      )}
+      {accounts && splits && !loading && !adminMode && user && (
+        <Suspense fallback={null}>
+          <AccountsSheet listId={listId} me={user.id} currency={getCountryCurrency(listCountry)} lang={lang} split={accounts === "split"} onClose={() => setAccounts(null)} />
         </Suspense>
       )}
       <AisleSheet open={showAisles} onClose={() => setShowAisles(false)} lang={lang} listLang={shelfLang} categories={aisleList} automatic={!aisles} onChange={setAisles} />

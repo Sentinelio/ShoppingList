@@ -11,7 +11,7 @@ import { logItemChanges, logItemHistory } from "./itemData";
 import { clearCache } from "./deviceCache";
 
 /** Fields where the last one to write wins, safe to send later. */
-const KEEPABLE = ["checked", "checked_at", "unavailable", "unavailable_at", "important", "qty", "unit", "note", "substitute", "substitute_tr", "claimed_by", "claimed_at"] as const;
+const KEEPABLE = ["checked", "checked_at", "unavailable", "unavailable_at", "important", "qty", "unit", "note", "substitute", "substitute_tr", "claimed_by", "claimed_at", "for_users"] as const;
 export type KeptChanges = Partial<Item>;
 
 interface Entry {

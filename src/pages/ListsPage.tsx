@@ -253,7 +253,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         </main>
         <Modal label={t(lang, "deleteThis")} open={!!askRemove} onClose={closeAsk}>
           {askRemove && (
-            <RemoveListAsk name={askRemove.list.name} people={askRemove.members.length} isOwner={owns(askRemove)} lang={lang}
+            <RemoveListAsk listId={askRemove.list.id} name={askRemove.list.name} people={askRemove.members.length} isOwner={owns(askRemove)} lang={lang}
               onNo={closeAsk} onYes={() => { void handleDelete(askRemove.list.id); closeAsk(); }} />
           )}
         </Modal>

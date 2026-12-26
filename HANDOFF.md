@@ -47,6 +47,13 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
+## Estado 2026-12-26 (v1.11, servidor y app): cuentas entre compañeros
+- Migración 1792540022 (aditiva): `lists.split_costs`, `items.for_users`, `purchases.for_users/expense`, colecciones `expenses` y `debt_payments` (cerradas: solo por las rutas del servidor).
+- Servidor: `pb_hooks/babelcart_accounts.pb.js` + `lib/accounts.js` (`/api/babelcart/accounts/` view, open, save, delete, settle, unsettle). Céntimos enteros; el céntimo que no se puede repartir lo paga quien pagó; cada moneda aparte; los saldos se suman siempre de las compras y los pagos.
+- Decisiones de Manu: se activa por lista y solo el dueño; cada uno ve solo lo suyo; solo quien cobra marca «pagado» (quien debe, solo si el otro ya no está); solo quien apuntó una compra la corrige; «Para…» en la misma línea que el producto.
+- App: `src/components/accounts/` (WhoSheet, SplitSheet, AccountsSheet), `src/lib/accounts.ts` (`shareOut` es la misma cuenta que la del servidor: cambiar las dos a la vez). Un producto «para alguien» no se junta con los de las recetas.
+- Pruebas: `Pruebas/ui/cuentas-test.mjs` (7 idiomas). Siguiente: alergias (MEJORAS.md).
+
 ## Auditoría 2026-12-25
 Listado completo, con fichero y línea: `Pruebas\audit3\INFORME.md` (no versionado: este repo es público, no copiar
 aquí los detalles de seguridad). Orden acordado pendiente de Manu.

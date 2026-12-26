@@ -30,6 +30,8 @@ import { closeThenGo, useBackToClose } from "../../lib/router";
 import { usedAgo } from "../../hooks/useListsOverview";
 import { IconBack, IconChevronDown } from "../ui/icons";
 import { dayKey, dayTitle } from "../../lib/days";
+import { forText, type Person } from "../../lib/accounts";
+import WhoSheet from "../accounts/WhoSheet";
 
 interface ItemDetailProps {
   /** Shown in the header: the ← goes back to this list. */
@@ -45,7 +47,7 @@ interface ItemDetailProps {
   /** The list's country (its words go on the "Shelf" row). */
   listCountry?: string;
   /** Resolves to false when it couldn't be saved. */
-  onUpdate: (itemId: string, updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at" | "substitute" | "substitute_tr">>) => Promise<boolean> | undefined;
+  onUpdate: (itemId: string, updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at" | "substitute" | "substitute_tr" | "for_users">>) => Promise<boolean> | undefined;
   onDelete: (itemId: string) => void;
   /** Opens the Store tab (3.7) on this product. */
   onShowStore: (item: Item) => void;
@@ -55,6 +57,8 @@ interface ItemDetailProps {
   claim?: { name: string; mine: boolean } | null;
   /** Not given where there is nobody else to tell, or nothing to buy. */
   onClaim?: (itemId: string, on: boolean) => void;
+  /** In a list with accounts: the people a product can be for. */
+  people?: Person[];
   lang?: string;
   /** Admin mode without editing: prices and comments can't be added or removed. */
   readOnly?: boolean;
@@ -91,6 +95,7 @@ export default function ItemDetail({
   onSetUnavailable,
   claim,
   onClaim,
+  people,
   readOnly,
   onReadOnly,
 }: ItemDetailProps) {
@@ -108,6 +113,7 @@ export default function ItemDetail({
   const [_deleteStep, setDeleteStep] = useState<0 | 1>(0);
   void _deleteStep; // used only for reset in useEffect
   const [activeTab, setActiveTab] = useState<DetailTab>("show");
+  const [askWho, setAskWho] = useState(false);
   const sv = SHOW_STYLE;
   // Every screen of the product is one step from it: ← and the phone's Back
   // return to it (from the ones under "More options", to those).
@@ -455,6 +461,16 @@ export default function ItemDetail({
       )}
       {/* No hay (toggle) */}
       <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "6px 12px 4px", flexShrink: 0 }}>
+        {people && (
+          <button type="button" onClick={() => setAskWho(true)} className="min-h-[48px] px-4 py-2 rounded-xl flex items-center gap-2 text-left text-[15px] font-bold cursor-pointer text-text bg-card border border-border-light">
+            <span className="flex-1 min-w-0 break-words">👤 {forText(item.for_users, people, user?.id ?? "", lang) || t(lang, "forAll")}</span>
+            <span className="shrink-0 underline" style={{ color: "var(--color-accent-ink)" }}>{t(lang, "changeIt")}</span>
+          </button>
+        )}
+        {people && askWho && (
+          <WhoSheet everyone title={t(lang, "forWho")} people={people} me={user?.id ?? ""} value={item.for_users ?? []} lang={lang} onClose={() => setAskWho(false)}
+            onSave={ids => { setAskWho(false); void onUpdate(item.id, { for_users: ids }); }} />
+        )}
         {claim && !claim.mine ? (
           <p className="rounded-xl px-4 py-2.5 text-center text-[16px] font-bold text-text" style={{ background: "color-mix(in srgb, var(--color-info) 20%, var(--color-card))" }}>
             🙋 {t(lang, "claimBy").replace("{name}", claim.name)}

@@ -19,7 +19,8 @@ onRecordUpdateRequest((e) => {
   e.next()
 
   const nowChecked = e.record.getBool("checked")
-  const remembered = ["photo", "brand", "substitute"].some((f) => e.record.getString(f) !== before.getString(f))
+  const remembered = ["photo", "brand", "substitute"].some((f) => e.record.getString(f) !== before.getString(f)) ||
+    e.record.getStringSlice("for_users").join() !== before.getStringSlice("for_users").join()
   // Sent, even if it looks the same: someone else may have changed it between
   // the reading above and the saving.
   const sent = "checked" in e.requestInfo().body

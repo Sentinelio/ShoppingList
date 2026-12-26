@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { pb, IS_DEMO, onReconnect, subscribe } from "./pocketbase";
 import { t, type TranslationKey } from "../data/i18n";
+import { money } from "./accounts";
 
 export interface AppNotification {
   id: string;
@@ -15,6 +16,13 @@ export interface AppNotification {
   updated_at: string;
 }
 
+// About the accounts of a list: they open them.
+const ACCOUNTS: Record<string, TranslationKey> = {
+  accounts_on: "nAccountsOn", expense_added: "nExpenseAdded", expense_changed: "nExpenseChanged", expense_yours: "nExpenseYours", expense_deleted: "nExpenseDeleted",
+  debt_paid: "nDebtPaid", debt_paid_you: "nDebtPaidYou", debt_forgiven: "nDebtForgiven", debt_reopened: "nDebtReopened",
+};
+export const aboutAccounts = (n: AppNotification) => n.type in ACCOUNTS;
+
 // Types users can turn off, grouped as the settings show them. The rest
 // (admin messages, inactivity warnings) are always on.
 export const OPTIONAL_PREFS: { key: TranslationKey; types: string[] }[] = [
@@ -24,6 +32,7 @@ export const OPTIONAL_PREFS: { key: TranslationKey; types: string[] }[] = [
   { key: "prefJoinResult", types: ["join_approved", "join_rejected"] },
   { key: "prefRemoved", types: ["removed_from_list"] },
   { key: "prefListDeleted", types: ["list_deleted"] },
+  { key: "prefAccounts", types: Object.keys(ACCOUNTS) },
 ];
 export const ALWAYS_ON_PREFS: TranslationKey[] = ["prefAdminMessages", "prefInactivity"];
 
@@ -48,6 +57,7 @@ function pickLang(v: unknown, lang: string): string {
 export function renderNotification(lang: string, n: AppNotification): { icon: string; title: string; body?: string } {
   const p = n.params ?? {};
   const icon = ICONS[n.type] ?? "🔔";
+  if (n.type in ACCOUNTS) return { icon: "💰", title: fill(t(lang, ACCOUNTS[n.type]), { ...p, a: money(Number(p.amount ?? 0), String(p.currency || "EUR")) }) };
   switch (n.type) {
     case "items_added": {
       const count = Number(p.count ?? 1);
@@ -73,7 +83,7 @@ export function renderNotification(lang: string, n: AppNotification): { icon: st
 
 // Notifications whose list the user can still open.
 export function opensList(n: AppNotification): boolean {
-  return !!n.list_id && ["items_added", "join_request", "member_joined", "join_approved"].includes(n.type);
+  return !!n.list_id && (aboutAccounts(n) || ["items_added", "join_request", "member_joined", "join_approved"].includes(n.type));
 }
 
 export function useNotifications(userId: string | undefined) {

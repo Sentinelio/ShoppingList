@@ -309,8 +309,8 @@ function productOf(translations, original) {
   return String((translations && translations.en) || original || "").toLowerCase().trim().split(/\s+/).map((w) => (w.length < 4 ? w : /ies$/.test(w) ? w.slice(0, -3) + "y" : w.replace(/(o|x|ch|sh|ss)es$/, "$1").replace(/([^s])s$/, "$1"))).join(" ")
 }
 const sameText = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase()
-// To buy, or there wasn't any the last time; and with an amount that can be added to.
-const isOpen = (it) => !it.getBool("checked") && (!it.getString("qty") || !!amountOf(it.getString("qty"), it.getString("unit")))
+// To buy, or there wasn't any the last time; for everyone; and with an amount that can be added to.
+const isOpen = (it) => !it.getBool("checked") && !it.getStringSlice("for_users").length && (!it.getString("qty") || !!amountOf(it.getString("qty"), it.getString("unit")))
 
 function partOf(recipe, i, ing) {
   const servings = recipe.getFloat("servings"), wanted = recipe.getFloat("wanted")

@@ -20,6 +20,8 @@ interface ItemRowProps {
   /** "I'll get it": who, in words, and whether it is me. */
   claim?: string;
   claimMine?: boolean;
+  /** "For Ana": beside the name, never under it. */
+  forWho?: string;
   onToggle: (itemId: string, checked: boolean) => void;
   onOpen: (item: Item) => void;
 }
@@ -28,7 +30,7 @@ interface ItemRowProps {
 // language; red with a dot when important), my language below, qty pill and
 // the check box on the right. A tap on the product's photo shows it large; the
 // rest of the row opens the product.
-function ItemRow({ item, listLang, userLang, query, tag, claim, claimMine, onToggle, onOpen }: ItemRowProps) {
+function ItemRow({ item, listLang, userLang, query, tag, claim, claimMine, forWho, onToggle, onOpen }: ItemRowProps) {
   const primary = primaryName(item, listLang);
   const mine = secondaryName(item, listLang, userLang);
   const untranslated = isUntranslated(item.translations, listLang) || isUntranslated(item.translations, userLang);
@@ -63,7 +65,7 @@ function ItemRow({ item, listLang, userLang, query, tag, claim, claimMine, onTog
           <span className="flex items-center gap-1.5 min-w-0">
             <span
               lang={item.translations?.[listLang] ? listLang : undefined}
-              className="line-clamp-3 break-words hyphens-auto text-[15px] font-semibold leading-tight"
+              className={`${forWho ? "min-w-0 truncate" : "line-clamp-3 break-words hyphens-auto"} text-[15px] font-semibold leading-tight`}
               style={{
                 color: item.important ? "var(--color-important)" : "var(--color-primary-name)",
                 textDecoration: done ? "line-through" : undefined,
@@ -78,6 +80,10 @@ function ItemRow({ item, listLang, userLang, query, tag, claim, claimMine, onTog
                 role="img"
                 aria-label={t(userLang, "important")}
               />
+            )}
+            {forWho && (
+              <span data-for className="shrink-0 max-w-[60%] truncate rounded-full px-2 py-0.5 text-[13px] leading-tight font-bold text-text"
+                style={{ background: "color-mix(in srgb, var(--color-info) 22%, var(--color-card))" }}>{forWho}</span>
             )}
           </span>
           {mine && (

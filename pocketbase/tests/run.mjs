@@ -1295,6 +1295,101 @@ section("Recipes");
   await A.pb.collection("lists").delete(mine.id);
 }
 
+section("Accounts");
+{
+  const l = await A.pb.collection("lists").create({ name: "Flat", country: "PL", created_by: A.id, code: ("C" + randomUUID().replace(/-/g, "")).slice(0, 6).toUpperCase(), require_approval: false });
+  for (const u of [B, D]) await u.pb.send("/api/babelcart/join", { method: "POST", body: { code: l.code } });
+  const id = () => randomUUID().replace(/-/g, "").slice(0, 15);
+  const call = (u, path, body = {}) => u.pb.send("/api/babelcart/accounts/" + path, { method: "POST", body: { list_id: l.id, ...body }, requestKey: null });
+  const shop = (u, x = {}) => { const b = { id: id(), payer: u.id, currency: "PLN", total: 10000, common: [A.id, B.id, D.id], personal: [], refunds: [], ...x }; return call(u, "save", b).then(() => b); };
+  const owes = async (u, other, cur = "PLN") => (await call(u, "view")).balances.find((b) => b.user === other.id && b.currency === cur)?.amount ?? 0;
+  const is = async (u, other, want, cur) => { const a = await owes(u, other, cur), b = await owes(other, u, cur); assert(a === want && a + b === 0, `${a} and ${b}, not ${want}`); };
+  let one;
+  await test("only an owner turns them on, and the others are told", async () => {
+    await rejects(shop(A), [400], "off");
+    await rejects(B.pb.collection("lists").update(l.id, { split_costs: true }), [403], "member");
+    await A.pb.collection("lists").update(l.id, { split_costs: true });
+    const n = await B.pb.collection("notifications").getList(1, 5, { filter: `type="accounts_on" && list_id="${l.id}"` });
+    assert(n.items.length === 1, "not told");
+  });
+  await test("personal things to their people, the rest in equal parts, odd cents to the payer", async () => {
+    // 120.00 - 18.00 - 10.01 = 91.99 among three.
+    one = await shop(A, { total: 12000, personal: [{ name: "Shampoo", users: [B.id], amount: 1800 }, { name: "Wine", users: [A.id, D.id], amount: 1001 }] });
+    await is(A, B, 3066 + 1800); await is(A, D, 3066 + 500); await is(B, D, 0);
+    const { mine } = (await call(A, "view")).expenses[0];
+    assert(mine.sum === 12000 - 4866 - 3566, JSON.stringify(mine));
+    const n = await B.pb.collection("notifications").getList(1, 1, { filter: `type="expense_added" && list_id="${l.id}"` });
+    assert(n.items[0]?.params.amount === 4866, "not told how much");
+  });
+  await test("each one sees only their own part", async () => {
+    const v = await call(B, "view"), s = JSON.stringify(v);
+    assert(v.expenses.length === 1 && v.expenses[0].mine.sum === 4866 && !("total" in v.expenses[0]) && !("shares" in v.expenses[0]) && !/Wine|3566/.test(s), s);
+    await rejects(call(C, "view"), [404], "outsider");
+    for (const c of ["expenses", "debt_payments"]) {
+      await rejects(A.pb.collection(c).getList(1, 1), [403], c); await rejects(A.pb.collection(c).create({ list_id: l.id }), [403], c);
+    }
+  });
+  await test("sent twice counts once; what I owe them is taken off", async () => {
+    await call(A, "save", one); await is(A, B, 4866);
+    const n = await B.pb.collection("notifications").getList(1, 9, { filter: `type~"expense" && list_id="${l.id}"` });
+    assert(n.totalItems === 1, "told twice");
+    await rejects(call(B, "save", one), [404], "someone else's id");
+    await shop(B, { total: 2400 }); await is(A, B, 4866 - 800); await is(B, D, 800);
+  });
+  await test("another currency has its own account", async () => {
+    await shop(A, { currency: "EUR", total: 900 }); await is(A, B, 300, "EUR"); await is(A, B, 4066);
+  });
+  await test("only whoever wrote it corrects it, with refunds", async () => {
+    await rejects(call(B, "save", { ...one, edit: true }), [403], "someone else's");
+    await rejects(call(B, "delete", { id: one.id }), [403], "someone else's delete");
+    one = { ...one, refunds: [{ amount: 1800, item: 0 }, { amount: 300, item: -1 }] };
+    await call(A, "save", { ...one, edit: true }); await is(A, B, 2966 - 800); await is(A, D, 2966 + 500);
+  });
+  await test("only whoever is owed says it is paid, by the amount they see; and undoes it", async () => {
+    await rejects(call(B, "settle", { user: A.id, currency: "PLN", amount: -2166 }), [403], "the one who owes");
+    await rejects(call(A, "settle", { user: B.id, currency: "PLN", amount: 1 }), [400], "old amount");
+    const both = await Promise.allSettled([1, 2].map(() => call(A, "settle", { user: B.id, currency: "PLN", amount: 2166 })));
+    assert(both.filter((r) => r.status === "fulfilled").length === 1, "paid twice"); await is(A, B, 0);
+    const p = (await call(B, "view")).payments[0]; assert(p.gave && p.amount === 2166 && !p.mine, JSON.stringify(p));
+    await rejects(call(B, "unsettle", { id: p.id }), [404], "someone else's undo");
+    await call(A, "unsettle", { id: p.id }); await is(A, B, 2166);
+  });
+  await test("only what makes sense", async () => {
+    for (const [what, x] of [["negative", { total: -5 }], ["half cents", { total: 10.5 }], ["huge", { total: 1e12 }], ["text", { total: "100" }], ["currency", { currency: "zł" }], ["outsider", { common: [A.id, C.id] }], ["outsider pays", { payer: C.id }], ["more than the ticket", { personal: [{ name: "x", users: [B.id], amount: 10001 }] }], ["nobody", { common: [] }], ["for nobody", { personal: [{ name: "x", users: [], amount: 5 }] }], ["refund", { refunds: [{ amount: 5, item: 3 }] }], ["big refund", { refunds: [{ amount: 10001, item: -1 }] }]])
+      await rejects(shop(A, x), [400], what);
+    await rejects(shop(C), [404], "outsider");
+  });
+  await test("whom a product is for: only people of the list; and it is offered when bought", async () => {
+    const items = A.pb.collection("items");
+    const it = await items.create({ list_id: l.id, original: "peine", translations: { en: "comb" }, category: "hygiene", added_by: A.id, for_users: [D.id, C.id] });
+    assert(it.for_users.join() === D.id, "outsider in it");
+    await items.update(it.id, { checked: true });
+    let v = await call(A, "view"); assert(v.pending.length === 1 && v.pending[0].users.join() === D.id && v.pending[0].buyer === A.id, JSON.stringify(v.pending));
+    await items.update(it.id, { for_users: [B.id] }); v = await call(A, "view"); assert(v.pending[0].users.join() === B.id, "not followed");
+    const e = await shop(A, { total: 500, common: [A.id], personal: [{ name: "peine", users: [B.id], amount: 500, purchase: v.pending[0].id }] });
+    assert(!(await call(A, "view")).pending.length, "offered again");
+    await call(A, "delete", { id: e.id }); assert((await call(A, "view")).pending.length === 1, "not offered after deleting");
+  });
+  await test("someone leaves: the debt stays, closed by whoever is left", async () => {
+    await shop(D, { total: 9000 });
+    const before = await owes(A, D); assert(before === 3466 - 3000, String(before));
+    const m = await A.pb.collection("list_members").getFirstListItem(`list_id="${l.id}" && user_id="${D.id}"`);
+    await A.pb.collection("list_members").delete(m.id);
+    await rejects(call(D, "view"), [404], "left");
+    const v = await call(A, "view"), b = v.balances.find((x) => x.user === D.id);
+    assert(b && !b.here && b.name && b.amount === before, JSON.stringify(v.balances));
+    await rejects(shop(A), [400], "still shared with them");
+    await call(A, "settle", { user: D.id, currency: "PLN", amount: before, forgiven: true });
+    assert((await call(A, "view")).payments[0].forgiven, "not forgiven");
+    const mine = await owes(B, D); assert(mine === 800 - 3000, String(mine));
+    await call(B, "settle", { user: D.id, currency: "PLN", amount: mine }); assert(await owes(B, D) === 0, "not closed");
+  });
+  await test("deleting the list says if something is open", async () => {
+    assert((await call(A, "open")).open === true, "not open");
+    await A.pb.collection("lists").delete(l.id);
+  });
+}
+
 section("Deleting");
 await test("non-owner can't delete the list", async () => {
   await rejects(B.pb.collection("lists").delete(list.id), [400, 403, 404], "member deletes list");

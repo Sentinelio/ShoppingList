@@ -13,6 +13,7 @@ interface ListMenuProps {
   onAisles: () => void;
   onShare: () => void;
   onRecipes?: () => void;
+  onAccounts?: () => void;
   /** Buying now, and how to start or finish. */
   shopping: boolean;
   onShopping?: () => void;
@@ -22,7 +23,7 @@ interface ListMenuProps {
 }
 
 // 3.9 — ⋮ menu anchored under the top bar.
-export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onAisles, onShare, onRecipes, shopping, onShopping, onArchive, onSettings }: ListMenuProps) {
+export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onAisles, onShare, onRecipes, onAccounts, shopping, onShopping, onArchive, onSettings }: ListMenuProps) {
   useBackToClose(open, onClose);
   const box = useDialog<HTMLDivElement>(open, onClose);
 
@@ -51,6 +52,11 @@ export default function ListMenu({ open, onClose, lang, sortByCategory, onToggle
         {onRecipes && (
           <button role="menuitem" className={item} onClick={() => { onRecipes(); onClose(); }}>
             <span className="flex-1 text-text">🍳 {t(lang, "recipes")}</span>
+          </button>
+        )}
+        {onAccounts && (
+          <button role="menuitem" className={item} onClick={() => { onAccounts(); onClose(); }}>
+            <span className="flex-1 text-text">💰 {t(lang, "accounts")}</span>
           </button>
         )}
         <button role="menuitemcheckbox" aria-checked={sortByCategory} className={item} onClick={() => { onToggleSort(); onClose(); }}>

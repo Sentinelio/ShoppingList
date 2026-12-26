@@ -17,7 +17,7 @@ interface ListSettingsSheetProps {
   lang: string;
   userCountry: string;
   isOwner: boolean;
-  onChange: (updates: Partial<Pick<List, "name" | "country" | "unavailable_policy" | "who_can_approve" | "who_can_remove" | "clear_bought">>) => void;
+  onChange: (updates: Partial<Pick<List, "name" | "country" | "unavailable_policy" | "who_can_approve" | "who_can_remove" | "clear_bought" | "split_costs">>) => void;
   boughtCount: number;
   onClearBought: () => void;
   /** Owner: delete the list for everyone. Others: leave it. */
@@ -109,6 +109,18 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
         {radio<Who>("who", "any_member", who, t(lang, "anyMember"), v => onChange({ who_can_approve: v, who_can_remove: v }), !isOwner)}
       </div>
 
+      {/* The others see it once it is on. */}
+      {(isOwner || list.split_costs) && (
+        <>
+          <h3 className={label} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "splitCosts")}</h3>
+          <div className={block} role="radiogroup" aria-label={t(lang, "splitCosts")}>
+            <div className="px-4 py-3 text-[14px] text-text-soft">{t(lang, "splitCostsHint")}{!isOwner && ` · ${t(lang, "onlyOwnerChanges")}`}</div>
+            {radio<"yes" | "no">("split", "no", list.split_costs ? "yes" : "no", t(lang, "no"), () => onChange({ split_costs: false }), !isOwner)}
+            {radio<"yes" | "no">("split", "yes", list.split_costs ? "yes" : "no", t(lang, "yes"), () => onChange({ split_costs: true }), !isOwner)}
+          </div>
+        </>
+      )}
+
       <div className={`${block} mt-5`}>
         <button type="button" disabled={boughtCount === 0}
           onClick={() => {
@@ -126,7 +138,7 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
 
       {confirmDelete ? (
         <div ref={intoView} className="mt-3 mb-2 p-4 rounded-[14px] bg-bg">
-          <RemoveListAsk name={list.name} people={list.active_members?.length ?? 1} isOwner={isOwner} lang={lang}
+          <RemoveListAsk listId={list.id} name={list.name} people={list.active_members?.length ?? 1} isOwner={isOwner} lang={lang}
             onNo={() => setConfirmDelete(false)} onYes={onDeleteOrLeave} />
         </div>
       ) : (

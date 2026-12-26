@@ -271,6 +271,8 @@ export interface List {
   unavailable_policy?: '' | 'keep' | 'next_trip' | 'next_day';
   /** When bought items leave the list (empty = daily). */
   clear_bought?: '' | 'daily' | 'weekly' | 'manual';
+  /** Accounts between its people (only its owners turn them on). */
+  split_costs?: boolean;
   last_checked_at?: string | null;
   // Maintained by the server (pb_hooks), read-only for clients
   active_members?: string[];
@@ -314,6 +316,8 @@ export interface Item {
   /** "I'll get it": who and since when (for 24 h; the server sets the time). */
   claimed_by?: string;
   claimed_at?: string | null;
+  /** Whom it is for; nobody, for everyone. */
+  for_users?: string[];
   /** What the recipes in the list ask for of it (written by the server). */
   recipes?: ItemRecipes | null;
   added_by: string;

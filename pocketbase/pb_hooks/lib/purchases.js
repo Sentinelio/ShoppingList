@@ -43,6 +43,8 @@ function logPurchase(app, item, userId, again) {
   row.set("brand", item.getString("brand"))
   row.set("substitute", item.getString("substitute"))
   row.set("substitute_tr", item.get("substitute_tr"))
+  const who = item.getStringSlice("for_users")
+  row.set("for_users", who.length ? who : null)
   row.set("recipes", require(`${__hooks}/lib/recipes.js`).boughtFor(app, item))
   row.set("bought_at", item.getString("checked_at") || pbDate(new Date()))
   // Its price, written today before ticking it.
@@ -65,6 +67,11 @@ function refreshPurchase(app, item) {
   rows[0].set("brand", item.getString("brand"))
   rows[0].set("substitute", item.getString("substitute"))
   rows[0].set("substitute_tr", item.get("substitute_tr"))
+  // Whom it was for, until it is counted in the accounts.
+  if (!rows[0].getString("expense")) {
+    const who = item.getStringSlice("for_users")
+    rows[0].set("for_users", who.length ? who : null)
+  }
   app.save(rows[0])
 }
 

@@ -1,6 +1,7 @@
 import { t } from "../../data/i18n";
 import { usedAgo } from "../../hooks/useListsOverview";
-import { opensList, renderNotification, type AppNotification } from "../../lib/notifications";
+import { opensList, renderNotification, type AppNotification, aboutAccounts } from "../../lib/notifications";
+import { openAccountsNext } from "../../lib/accounts";
 import { IconBack } from "../ui/icons";
 
 // #/notifications — the bell's inbox, a screen of its own (Back returns).
@@ -52,7 +53,7 @@ export default function NotificationsPage({
                   <button type="button" disabled={!canOpen && !!n.read_at}
                     onClick={() => {
                       if (!n.read_at) onMarkRead([n.id]);
-                      if (canOpen) onOpenList(n.list_id);
+                      if (canOpen) { if (aboutAccounts(n)) openAccountsNext(n.list_id); onOpenList(n.list_id); }
                     }}
                     className="flex-1 min-w-0 text-left cursor-pointer disabled:cursor-default">
                     <span className={`block text-[15px] leading-snug ${n.read_at ? "text-text-soft" : "text-text font-semibold"}`}>{r.title}</span>

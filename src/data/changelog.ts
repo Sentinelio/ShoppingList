@@ -20,6 +20,21 @@ export const CHANGELOG: ChangelogEntry[] = [
     hash: "HEAD",
     date: "2026-12-26",
     type: "feat",
+    title: "Accounts between flatmates",
+    details: [
+      "List settings → Accounts between you: off by default, only an owner turns it on, and the others are told",
+      "A product can be for someone: “For Ana” beside its name; nothing is shown when it is for everyone",
+      "Share out the shopping: the receipt's total, what isn't for everyone, and the rest in equal parts among whoever takes part; each one is told their part",
+      "⋮ → Accounts: who owes what, taking off what is owed the other way, with each currency apart; only whoever is owed marks it as paid, and can undo it",
+      "Corrections, returns, deleting a shopping, and debts with someone who has left the list",
+      "Each person sees only their own part. No money is moved",
+    ],
+  },
+  {
+    version: "v1.10",
+    hash: "18bd394",
+    date: "2026-12-26",
+    type: "feat",
     title: "Recipes into the list",
     details: [
       "⋮ → Recipes in a list: paste a link (Cookidoo, Tasty, Marmiton…) or the ingredients; on Android, Share → BabelCart from the other app",
