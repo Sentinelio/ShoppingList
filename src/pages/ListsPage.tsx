@@ -11,7 +11,7 @@ import { APP_VERSION } from "../data/version";
 import NotificationsPage from "../components/notifications/NotificationsPage";
 import ProfilePage from "../components/lists/ProfilePage";
 import { onSentLater } from "../lib/outbox";
-import { go, goBack, type HomeView } from "../lib/router";
+import { closeThenGo, go, goBack, type HomeView } from "../lib/router";
 import { useNotifications } from "../lib/notifications";
 import Avatar from "../components/ui/Avatar";
 import Modal from "../components/ui/Modal";
@@ -19,6 +19,7 @@ import Tour from "../components/ui/Tour";
 import { startTour } from "../lib/tour";
 import RemoveListAsk from "../components/list/RemoveListAsk";
 import CreateListModal from "../components/lists/CreateListModal";
+import { forgetShared, sharedRecipe } from "../lib/sharedRecipe";
 import JoinListModal from "../components/lists/JoinListModal";
 import IosInstallHint from "../components/ui/IosInstallHint";
 import { readJoinHash } from "../lib/joinLink";
@@ -46,6 +47,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
   };
 
   const [showCreate, setShowCreate] = useState(false);
+  const [recipe, setRecipe] = useState(sharedRecipe);
+  const dropRecipe = () => { forgetShared(); setRecipe(""); };
   const [showJoin, setShowJoin] = useState(false);
   // Invite links (#join=CODE, from the share QR) open the join dialog.
   // Also when the link is opened with the app already on this screen.
@@ -407,6 +410,18 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         <IconPlus size={28} strokeWidth={2.6} />
       </button>}
 
+      {/* A recipe sent from another app: to which list? */}
+      <Modal open={!!recipe && active.length > 0 && !showCreate} onClose={dropRecipe} label={t(lang, "recipeWhere")}>
+        <h2 className="text-[19px] font-bold text-text pb-3">🍳 {t(lang, "recipeWhere")}</h2>
+        <p className="text-[14px] text-text-soft pb-3 break-words whitespace-pre-line [overflow-wrap:anywhere]">{recipe.slice(0, 200)}</p>
+        <div className="flex flex-col gap-2">
+          {active.map(o => (
+            <button key={o.list.id} type="button" onClick={() => closeThenGo(() => setRecipe(""), () => onNavigate("list-detail", { listId: o.list.id }))}
+              className="min-h-[52px] px-4 py-2 rounded-[14px] bg-bg border border-border-light text-left text-[17px] font-semibold text-text break-words cursor-pointer">{o.list.name}</button>
+          ))}
+          <button type="button" onClick={dropRecipe} className="min-h-[48px] text-[16px] font-bold text-text-soft cursor-pointer">{t(lang, "cancel")}</button>
+        </div>
+      </Modal>
       {/* Modals */}
       <CreateListModal
         open={showCreate}

@@ -6,6 +6,7 @@ export interface DictEntry {
   fr?: string;
   it?: string;
   pt?: string;
+  nl?: string;
   cat: string;
 }
 
@@ -150,4 +151,17 @@ export const LOCAL_DICTIONARY: DictEntry[] = [
   { en: "cinnamon",       es: "canela",           pl: "cynamon",         de: "Zimt",             fr: "cannelle",         it: "cannella",         pt: "canela",           cat: "other" },
   { en: "vanilla",        es: "vainilla",         pl: "wanilia",         de: "Vanille",          fr: "vanille",          it: "vaniglia",         pt: "baunilha",         cat: "other" },
   { en: "tofu",           es: "tofu",             pl: "tofu",            de: "Tofu",             fr: "tofu",             it: "tofu",             pt: "tofu",             cat: "other" },
+  // ── What recipes ask for ───────────────────────────────
+  { en: "saffron", es: "azafrán", pl: "szafran", de: "Safran", fr: "safran", it: "zafferano", pt: "açafrão", nl: "saffraan", cat: "condiments" },
+  { en: "cilantro", es: "cilantro", pl: "kolendra świeża", de: "frischer Koriander", fr: "coriandre fraîche", it: "coriandolo fresco", pt: "coentros", nl: "verse koriander", cat: "vegetables" },
+  { en: "sun-dried tomatoes", es: "tomates secos", pl: "suszone pomidory", de: "getrocknete Tomaten", fr: "tomates séchées", it: "pomodori secchi", pt: "tomate seco", nl: "zongedroogde tomaten", cat: "condiments" },
+  { en: "self-rising flour", es: "harina con levadura", pl: "mąka z proszkiem do pieczenia", de: "Mehl mit Backpulver", fr: "farine à gâteaux", it: "farina autolievitante", pt: "farinha com fermento", nl: "zelfrijzend bakmeel", cat: "grains" },
+  { en: "dried mushrooms", es: "setas secas", pl: "suszone grzyby", de: "getrocknete Pilze", fr: "champignons séchés", it: "funghi secchi", pt: "cogumelos secos", nl: "gedroogde paddenstoelen", cat: "condiments" },
+  { en: "white fish", es: "pescado blanco", pl: "biała ryba", de: "weißer Fisch", fr: "poisson blanc", it: "pesce bianco", pt: "peixe branco", nl: "witvis", cat: "fish_fresh" },
+  { en: "fried onions", es: "cebolla frita", pl: "cebula prażona", de: "Röstzwiebeln", fr: "oignons frits", it: "cipolla fritta", pt: "cebola frita", nl: "gebakken uitjes", cat: "condiments" },
+  { en: "shortcrust pastry", es: "masa quebrada", pl: "ciasto kruche", de: "Mürbeteig", fr: "pâte brisée", it: "pasta brisée", pt: "massa quebrada", nl: "kruimeldeeg", cat: "frozen" },
+  { en: "port wine", es: "vino de Oporto", pl: "wino porto", de: "Portwein", fr: "porto", it: "vino porto", pt: "vinho do Porto", nl: "port", cat: "wine" },
+  { en: "food coloring", es: "colorante alimentario", pl: "barwnik spożywczy", de: "Lebensmittelfarbe", fr: "colorant alimentaire", it: "colorante alimentare", pt: "corante alimentar", nl: "voedingskleurstof", cat: "other" },
+  { en: "ladyfingers", es: "bizcochos de soletilla", pl: "biszkopty podłużne", de: "Löffelbiskuits", fr: "biscuits à la cuillère", it: "savoiardi", pt: "palitos la reine", nl: "lange vingers", cat: "snacks" },
+  { en: "harissa", es: "harissa", pl: "harissa", de: "Harissa", fr: "harissa", it: "harissa", pt: "harissa", nl: "harissa", cat: "condiments" },
 ];

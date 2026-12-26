@@ -1192,6 +1192,109 @@ await test("each one's aisles are only theirs", async () => {
   await A.pb.collection("aisles").delete(r.id);
 });
 
+section("Recipes");
+{
+  const mine = await A.pb.collection("lists").create({ name: "Recipes", country: "ES", created_by: A.id, code: ("R" + randomUUID().replace(/-/g, "")).slice(0, 6).toUpperCase(), require_approval: false });
+  await B.pb.send("/api/babelcart/join", { method: "POST", body: { code: mine.code } });
+  const id = () => randomUUID().replace(/-/g, "").slice(0, 15);
+  const ing = (es, en, qty = 0, unit = "", note = "") => ({ original: es, translations: { es, en }, category: "other", qty, unit, note });
+  const call = (u, path, body) => u.pb.send("/api/babelcart/recipes/" + path, { method: "POST", body, requestKey: null });
+  const add = (u, name, ingredients, x = {}) => call(u, "add", { id: id(), list_id: mine.id, name, servings: 4, wanted: 4, ingredients, ...x });
+  const rows = async () => Object.fromEntries((await A.pb.collection("items").getFullList({ filter: `list_id="${mine.id}"`, requestKey: null })).map((i) => [i.original + (i.note ? "/" + i.note : ""), i]));
+  const says = async (name) => { const i = (await rows())[name]; return i ? [i.qty + i.unit, ...(i.recipes?.more ?? []).map((m) => m.q + m.u)].join("+") : "none"; };
+  const is = async (name, want) => { const got = await says(name); assert(got === want, `${name}: ${got}, not ${want}`); };
+  let one, two;
+  await test("several recipes add up, with what was there; pieces are rounded after adding", async () => {
+    await A.pb.collection("items").create({ list_id: mine.id, original: "harina", translations: { es: "harina", en: "flour" }, qty: "1", unit: "kg", category: "grains", added_by: A.id });
+    one = await add(A, "Bizcocho", [ing("harina", "flour", 250, "g"), ing("huevo", "egg", 3, "x"), ing("cebolla", "onion", 0.5, "x"), ing("patata", "potato", 500, "g"), ing("sal", "salt")]);
+    two = await add(B, "Tortilla", [ing("huevos", "eggs", 5, "x"), ing("cebolla", "onion", 0.5, "x"), ing("patatas", "potatoes", 3, "x"), ing("harina", "flour", 100, "g"), ing("cebolla", "onion", 1, "x", "roja")]);
+    await is("harina", "1.35kg"); await is("huevo", "8"); await is("cebolla", "1"); await is("patata", "500g+3x"); await is("sal", ""); await is("cebolla/roja", "1");
+    assert(Object.keys(await rows()).length === 6, "repeated products");
+  });
+  await test("sent twice, it is added once", async () => {
+    const again = await call(A, "add", { id: one.id, list_id: mine.id, name: "Bizcocho", servings: 4, wanted: 4, ingredients: [ing("huevo", "egg", 3, "x")] });
+    assert(again.id === one.id, "another one"); await is("huevo", "8");
+  });
+  await test("for more people, only its part grows", async () => {
+    await call(B, "servings", { id: one.id, wanted: 6 });
+    await is("huevo", "10"); await is("harina", "1.48kg"); await is("cebolla", "2"); await is("patata", "750g+3x");
+    await call(B, "servings", { id: one.id, wanted: 4 }); await is("huevo", "8");
+  });
+  await test("a quantity changed by hand is kept; phones can't write the parts", async () => {
+    const egg = (await rows()).huevo;
+    const u = await A.pb.collection("items").update(egg.id, { qty: "12", recipes: null });
+    assert(u.recipes?.parts?.length === 2, "parts lost");
+    const x = await A.pb.collection("items").create({ list_id: mine.id, original: "falso", translations: { en: "fake" }, category: "other", added_by: A.id, recipes: { made: true, parts: [{ r: one.id, q: 1, u: "x" }] } });
+    assert(!x.recipes, "parts taken from the phone"); await A.pb.collection("items").delete(x.id);
+  });
+  await test("taking one out takes only its part; bought and own things stay", async () => {
+    await A.pb.collection("items").update((await rows()).sal.id, { checked: true });
+    await call(A, "remove", { id: one.id });
+    await is("huevo", "9"); await is("harina", "1.1kg"); await is("cebolla", "1"); await is("patata", "3x"); await is("sal", "");
+    await call(B, "remove", { id: two.id });
+    await is("huevo", "4"); await is("harina", "1kg"); await is("cebolla", "none"); await is("patata", "none"); await is("cebolla/roja", "none"); await is("sal", "");
+    assert(!(await rows()).harina.recipes, "something left written");
+  });
+  await test("bought ones aren't added to", async () => {
+    const r = await add(A, "Pan", [ing("sal", "salt", 10, "g")]);
+    const all = await A.pb.collection("items").getFullList({ filter: `list_id="${mine.id}" && original="sal"` });
+    assert(all.length === 2 && all.some((i) => !i.checked && i.qty === "10"), JSON.stringify(all.map((i) => [i.qty, i.checked])));
+    await call(A, "remove", { id: r.id });
+  });
+  await test("two people at once: nothing is lost", async () => {
+    const made = await Promise.all([A, B, A, B, A, B].map((u, i) => add(u, "R" + i, [ing("leche", "milk", 100, "ml")])));
+    await is("leche", "600ml");
+    await Promise.all(made.map((r) => call(A, "remove", { id: r.id }))); await is("leche", "none");
+  });
+  await test("twice in one recipe is one line; bought ones follow if they go back; own things aren't deleted", async () => {
+    const r = await add(A, "Tarta", [ing("azúcar", "sugar", 100, "g"), ing("azúcar", "sugar", 50, "g"), ing("limón", "lemon", 2, "x"), ing("nata", "cream", 200, "ml"), ing("tomate", "tomato", 500, "g"), ing("tomate", "tomato", 3, "x")]);
+    await is("azúcar", "150g"); await is("tomate", "500g+3x");
+    const now = await rows(), items = A.pb.collection("items");
+    await items.update(now.tomate.id, { qty: "600" }); await is("tomate", "600g+3x");
+    await items.update(now.tomate.id, { qty: "4", unit: "x" }); await is("tomate", "4x");
+    await items.update(now["limón"].id, { checked: true }); await items.update(now["azúcar"].id, { unavailable: true });
+    await A.pb.collection("item_comments").create({ item_id: now.nata.id, text: "de la buena", added_by: A.id });
+    const s = await add(B, "Otra", [ing("azúcar", "sugar", 50, "g")]);
+    await is("azúcar", "200g"); assert(!(await rows())["azúcar"].unavailable, "still not available");
+    await call(A, "remove", { id: r.id }); await call(A, "remove", { id: s.id });
+    await is("azúcar", "none"); await is("nata", ""); await is("limón", "2");
+    await items.update(now["limón"].id, { checked: false }); await is("limón", "");
+    assert(!(await rows())["limón"].recipes, "for a recipe that isn't there");
+    await is("tomate", "1x");
+    for (const i of Object.values(await rows())) await items.delete(i.id);
+  });
+  await test("its purchase remembers which recipes it was for", async () => {
+    const r = await add(A, "Flan", [ing("vainilla", "vanilla", 2, "x")], { url: "https://example.com/flan" });
+    const it = (await rows()).vainilla;
+    await A.pb.collection("items").update(it.id, { checked: true });
+    await call(A, "remove", { id: r.id }); await A.pb.collection("items").delete(it.id);
+    const p = await B.pb.collection("purchases").getFirstListItem(`item_id="${it.id}"`);
+    assert(p.recipes?.length === 1 && p.recipes[0].n === "Flan" && p.recipes[0].q === 2 && p.recipes[0].url === "https://example.com/flan", JSON.stringify(p.recipes));
+  });
+  await test("only members, only through the server, and only what makes sense", async () => {
+    const r = await add(A, "X", [ing("té", "tea", 1, "x")], { url: "javascript:alert(1)" });
+    assert(r.url === "", "kept a link that isn't one");
+    await rejects(add(C, "Y", [ing("té", "tea")]), [404], "outsider adds");
+    await rejects(call(C, "servings", { id: r.id, wanted: 2 }), [404], "outsider servings");
+    await rejects(call(C, "remove", { id: r.id }), [404], "outsider removes");
+    await rejects(C.pb.collection("recipes").getOne(r.id), [404], "outsider reads");
+    await B.pb.collection("recipes").getOne(r.id);
+    for (const [what, p] of [["create", () => A.pb.collection("recipes").create({ list_id: mine.id, name: "z" })], ["update", () => A.pb.collection("recipes").update(r.id, { name: "z" })], ["delete", () => A.pb.collection("recipes").delete(r.id)]]) await rejects(p(), [400, 403, 404], what);
+    await rejects(add(A, "", [ing("té", "tea")]), [400], "no name");
+    await rejects(add(A, "Z", []), [400], "no ingredients");
+    await rejects(add(A, "Z", Array(81).fill(ing("té", "tea"))), [400], "too many");
+    await rejects(add(A, "Z", [{ original: "" }]), [400], "nameless");
+    await rejects(add(A, "Z", "té"), [400], "not a list");
+    await rejects(call(A, "servings", { id: r.id, wanted: 5000 }), [400], "servings");
+    await rejects(new PocketBase(URL_).send("/api/babelcart/recipes/read", { method: "POST", body: { url: "https://example.com" } }), [401], "guest");
+  });
+  await test("only public https pages are read", async () => {
+    for (const url of ["http://127.0.0.1:8090/", "https://localhost/", "https://192.168.1.1/", "https://[::1]/", "https://server-pc.tail3b4002.ts.net/", "https://a.internal/x", "file:///c:/windows/win.ini", "https://user:pw@example.com/", "https://example.com:8090/", "https://2130706433/", "https://127.0.0.1.nip.io/", "https://192.168.1.1.nip.io/", "https://-oC:/x", "x"])
+      await rejects(call(A, "read", { url }), [400], url);
+  });
+  await A.pb.collection("lists").delete(mine.id);
+}
+
 section("Deleting");
 await test("non-owner can't delete the list", async () => {
   await rejects(B.pb.collection("lists").delete(list.id), [400, 403, 404], "member deletes list");

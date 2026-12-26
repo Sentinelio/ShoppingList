@@ -268,9 +268,8 @@ function checkOwn(e, url) {
 }
 
 // Where the server may go to fetch a picture: public https sites on their
-// normal port. https with a checked certificate is what keeps it away from
-// this computer's own services, whatever a name resolves to; addresses,
-// local names and our own Tailscale network are refused by name too.
+// normal port. Addresses, local names and our own Tailscale network are
+// refused by name; what a name resolves to is checked by reach().
 function publicUrl(url) {
   const m = /^https?:\/\/([a-z0-9.-]+)(:443)?([/?][!-~]*)?$/i.exec(url)
   if (!m || url.length > 2000) return ""
@@ -278,6 +277,34 @@ function publicUrl(url) {
   if (host.indexOf(".") < 0 || !/\.[a-z][a-z0-9-]*$/.test(host)) return "" // no dots, or an IP
   if (/(^|\.)(localhost|local|internal|lan|home|arpa|ts\.net)$/.test(host)) return ""
   return "https://" + host + (m[3] || "/")
+}
+
+// curl's options to reach a public link: its name is looked up here, and curl
+// goes to that very address, so a name can't lead to this computer or to the
+// ones of its networks. null: it doesn't have a public address.
+function reach(url) {
+  const m = /^https:\/\/([a-z0-9.-]+)(?:[/?]|$)/.exec(url)
+  if (!m || m[1].charAt(0) === "-") return null
+  let said
+  try {
+    const root = $os.getenv("SystemRoot")
+    said = toString($os.cmd(root ? root + "\\System32\\nslookup.exe" : "nslookup", "-type=A", "-timeout=2", "-retry=1", m[1] + ".").output())
+  } catch (_) {
+    return null
+  }
+  // First who answers, then, after an empty line, the answer.
+  const answer = said.replace(/\r/g, "").split(/\n\s*\n/).slice(1).join("\n")
+  const all = answer.match(/(?:^|[\s,])\d{1,3}(?:\.\d{1,3}){3}(?![.\w-])/g) || []
+  const ips = all.map((x) => x.replace(/[\s,]/g, ""))
+  if (!ips.length || !ips.every(isPublicIp)) return null
+  return ["-4", "--noproxy", "*", "--resolve", m[1] + ":443:" + ips[0]]
+}
+
+function isPublicIp(ip) {
+  const p = ip.split(".").map(Number), a = p[0], b = p[1]
+  if (p.length !== 4 || p.some((n) => !(n >= 0 && n <= 255))) return false
+  return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19)))
 }
 
 // Downloads the picture of a link into a temporary file: { dir, name, type }.
@@ -292,8 +319,10 @@ function fetchLink(url) {
     let next = publicUrl(url)
     for (let hop = 0; hop < 4 && next; hop++) {
       let out
+      const way = reach(next)
+      if (!way) throw bad()
       try {
-        out = toString($os.cmd(curl, "-q", "--silent", "--globoff", "--proto", "=https", "--max-redirs", "0", "--max-time", "10",
+        out = toString($os.cmd(curl, "-q", ...way, "--silent", "--globoff", "--proto", "=https", "--max-redirs", "0", "--max-time", "10",
           "--max-filesize", String(MAX_LINK_BYTES), "--user-agent", "Mozilla/5.0 (compatible; photo-fetch)", "--header", "Accept: image/webp,image/png,image/jpeg",
           "--output", dir + "/photo", "--write-out", "%{http_code} %{redirect_url}", "--url", next).output())
       } catch (_) {
@@ -385,4 +414,4 @@ function reviewOne(app, collection, p) {
   if (r.verdict !== "unreadable") report(app, by, r.verdict, receipt ? "receipt" : "upload", "", r.sha)
 }
 
-module.exports = { MAX_BYTES, mediaType, readUpload, reviewBytes, checkMayAdd, clientIp, report, checkOwn, fetchLink, reviewPending, setBlocked, userId }
+module.exports = { publicUrl, reach, MAX_BYTES, mediaType, readUpload, reviewBytes, checkMayAdd, clientIp, report, checkOwn, fetchLink, reviewPending, setBlocked, userId }

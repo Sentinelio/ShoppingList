@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from "react";
 import type { Item } from "../../lib/pocketbase";
-import { t, formatQtyUnit } from "../../data/i18n";
+import { t, amountOf } from "../../data/i18n";
 import { primaryName, secondaryName } from "../../lib/names";
 import { isUntranslated } from "../../lib/suggestRank";
 import { highlight } from "../../lib/highlight";
@@ -32,7 +32,7 @@ function ItemRow({ item, listLang, userLang, query, tag, claim, claimMine, onTog
   const primary = primaryName(item, listLang);
   const mine = secondaryName(item, listLang, userLang);
   const untranslated = isUntranslated(item.translations, listLang) || isUntranslated(item.translations, userLang);
-  const qty = formatQtyUnit(item.qty, item.unit, userLang);
+  const qty = amountOf(item, userLang);
   const mark = (s: string): ReactNode => (query ? highlight(s, query) : s);
   // With big letters (or a tiny phone) the name needs the whole width.
   const narrow = useNarrow();

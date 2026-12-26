@@ -20,6 +20,21 @@ export const CHANGELOG: ChangelogEntry[] = [
     hash: "HEAD",
     date: "2026-12-26",
     type: "feat",
+    title: "Recipes into the list",
+    details: [
+      "⋮ → Recipes in a list: paste a link (Cookidoo, Tasty, Marmiton…) or the ingredients; on Android, Share → BabelCart from the other app",
+      "Everything is checked before adding: untick what is at home, correct a name, change the servings; salt, pepper and oil start unticked",
+      "Several recipes add up in one line per product (100 g + 250 g = 350 g); what can't be added is shown apart (500 g + 3 pcs)",
+      "Taking a recipe out, or changing its servings, only touches its part; what is bought stays",
+      "Each product has its Recipes page: how much is for each one, how much is apart, and the ones it was bought for before",
+      "Read by rules in the seven languages, without AI; a name that isn't in the dictionary is added as written",
+    ],
+  },
+  {
+    version: "v1.09",
+    hash: "005f92b",
+    date: "2026-12-26",
+    type: "feat",
     title: "Your aisles, substitutes, I'll get it, and the app in seven languages",
     details: [
       "Order the aisles (⋮ in a list): each person puts the categories the way they walk the store, and it is remembered",

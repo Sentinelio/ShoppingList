@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Item, List } from "../../lib/pocketbase";
-import { t, formatQtyUnit } from "../../data/i18n";
+import { t, amountOf } from "../../data/i18n";
 import { copyToClipboard } from "../../lib/clipboard";
 import { categoryNames, primaryName, secondaryName } from "../../lib/names";
 import Sheet from "../ui/Sheet";
@@ -32,7 +32,7 @@ function bilingualText(list: List, items: Item[], listLang: string, userLang: st
     lines.push("", names.secondary ? `${names.primary} — ${names.secondary}` : names.primary);
     for (const it of byCat[cat]) {
       const mine = secondaryName(it, listLang, userLang);
-      const qty = formatQtyUnit(it.qty, it.unit, userLang);
+      const qty = amountOf(it, userLang);
       lines.push(`• ${primaryName(it, listLang)}${mine ? ` — ${mine}` : ""}${qty ? ` (${qty})` : ""}`);
     }
   }

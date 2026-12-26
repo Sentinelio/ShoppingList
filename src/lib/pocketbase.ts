@@ -1,3 +1,4 @@
+import type { ItemRecipes } from '../data/i18n';
 import PocketBase, { ClientResponseError, type RecordModel, type RecordSubscription } from 'pocketbase';
 
 // VITE_PB_URL: the server's address, or "same-origin" for the copy of the
@@ -313,6 +314,8 @@ export interface Item {
   /** "I'll get it": who and since when (for 24 h; the server sets the time). */
   claimed_by?: string;
   claimed_at?: string | null;
+  /** What the recipes in the list ask for of it (written by the server). */
+  recipes?: ItemRecipes | null;
   added_by: string;
   added_by_name: string;
   created_at: string;

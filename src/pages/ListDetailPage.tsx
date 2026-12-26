@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef, useSyncExternalStore, lazy, Suspense } from "react";
 import { useThemeView } from "../lib/themeStore";
 import { useAuth } from "../hooks/useAuth";
 import { useListDetail, exitList, approveMember, rejectMember, removeMember, updateList, archiveList } from "../hooks/useList";
@@ -6,6 +6,7 @@ import { useShopping } from "../hooks/useShopping";
 import { useAisles } from "../hooks/useAisles";
 import { translateProduct } from "../lib/translate";
 import { getEnabledLangs } from "../lib/langConfig";
+import { forgetShared, sharedRecipe } from "../lib/sharedRecipe";
 import AisleSheet from "../components/list/AisleSheet";
 import { isUnsent } from "../lib/outbox";
 import { nameList, shoppingText } from "../lib/people";
@@ -19,7 +20,7 @@ import BoughtHistory from "../components/list/BoughtHistory";
 import UsualProducts from "../components/list/UsualProducts";
 import TopProducts from "../components/list/TopProducts";
 import { logItemChanges } from "../lib/itemData";
-import { t } from "../data/i18n";
+import { amountOf, t } from "../data/i18n";
 import { CATEGORY_ORDER } from "../data/categories";
 import { getCountryFlag } from "../data/countries";
 import { capitalize, listLangOf, categoryNames, primaryName, secondaryName, substituteText } from "../lib/names";
@@ -49,6 +50,9 @@ import ListMenu from "../components/list/ListMenu";
 import ListSettingsSheet from "../components/list/ListSettingsSheet";
 import ImportReceiptModal from "../components/receipts/ImportReceiptModal";
 import { IconBack, IconCamera, IconChevronDown, IconClose, IconMore, IconPlus, IconSearch } from "../components/ui/icons";
+
+// With the words of recipes in every language: only when it is opened.
+const RecipesSheet = lazy(() => import("../components/list/RecipesSheet"));
 
 interface ListDetailPageProps {
   listId: string;
@@ -133,6 +137,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     return (a: string, b: string) => at(a) - at(b) || byBuying(a, b);
   }, [aisles, byBuying]);
   const [showAisles, setShowAisles] = useState(false);
+  // null: closed; "" or the link it opens with (sent from another app).
+  const [recipes, setRecipes] = useState<string | null>(() => sharedRecipe() || null);
+  useEffect(forgetShared, []);
   // The usual ones of a supermarket, and whatever this list has had.
   const aisleList = useMemo(() => showAisles
     ? [...new Set([...CATEGORY_ORDER.slice(0, 10), ...(aisles ?? []), ...items.map(i => i.category || "other"), ...listPurchases.map(p => p.category || "other")])].sort(byAisle)
@@ -510,7 +517,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     try {
       const made = await addItemKept({
         listId, original: name, translations, category: found && found.category !== "other" ? found.category : item.category || "other",
-        qty: item.qty || "", unit: item.unit || "", note: "", addedBy: user.id, addedByName: user.name,
+        qty: item.qty || "", unit: item.unit || "", note: amountOf(item, userLang).split(" + ").slice(1).map(x => `+ ${x}`).join(" "), addedBy: user.id, addedByName: user.name,
       });
       setItems(prev => [...prev.filter(i => i.id !== made.id), { ...made, ...changes }]);
       setJustBought({ id: made.id, name: made.translations?.[userLang] || made.original });
@@ -912,6 +919,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             if (amount.qty) void handleUpdate(item.id, amount);
           }}
           onSaveFailed={() => setSaveFailed(true)}
+          onRecipe={link => setRecipes(link)}
           shopperNote={buyersText && `${buyersText}. ${t(lang, "shoppingSoon")}`}
           onItemAdded={(added) => setItems(prev => (prev.some(i => i.id === added.id) ? prev : [...prev, added]))}
           onItemChanged={(id, updates) => setItems(prev => prev.map(i => (i.id === id ? { ...i, ...updates } : i)))}
@@ -919,7 +927,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         />
       )}
 
-      <ShoppingQuestion open={doing === "asking" && tab === "list" && !itemId} lang={lang} others={buyersText} onAdd={() => said(false)} onBuy={() => said(true)} />
+      <ShoppingQuestion open={doing === "asking" && recipes === null && tab === "list" && !itemId} lang={lang} others={buyersText} onAdd={() => said(false)} onBuy={() => said(true)} />
 
       {/* Item detail modal */}
       <ItemDetail
@@ -950,6 +958,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         sortByCategory={sortByCategory}
         onToggleSort={toggleSort}
         onAisles={() => setShowAisles(true)}
+        onRecipes={adminMode || IS_DEMO ? undefined : () => setRecipes("")}
         onShare={() => setShowShare(true)}
         shopping={buying}
         onShopping={adminMode ? undefined : () => (buying ? finishBuying() : said(true))}
@@ -961,6 +970,11 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         onSettings={() => setShowSettings(true)}
       />
 
+      {recipes !== null && !loading && !adminMode && (
+        <Suspense fallback={null}>
+          <RecipesSheet key={recipes} onClose={() => setRecipes(null)} listId={listId} lang={lang} shared={recipes} onChanged={() => void refresh()} />
+        </Suspense>
+      )}
       <AisleSheet open={showAisles} onClose={() => setShowAisles(false)} lang={lang} listLang={shelfLang} categories={aisleList} automatic={!aisles} onChange={setAisles} />
 
       <ShareSheet

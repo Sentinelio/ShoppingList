@@ -43,6 +43,7 @@ function logPurchase(app, item, userId, again) {
   row.set("brand", item.getString("brand"))
   row.set("substitute", item.getString("substitute"))
   row.set("substitute_tr", item.get("substitute_tr"))
+  row.set("recipes", require(`${__hooks}/lib/recipes.js`).boughtFor(app, item))
   row.set("bought_at", item.getString("checked_at") || pbDate(new Date()))
   // Its price, written today before ticking it.
   const priced = app.findRecordsByFilter("item_prices", "item_id = {:id} && price_value > 0 && created_at >= {:since}", "-created_at", 1, 0,

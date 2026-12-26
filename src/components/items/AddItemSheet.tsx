@@ -11,7 +11,8 @@ import { exactSuggestion, otherNames, shownName } from "../../lib/suggestRank";
 import { uploadItemPhoto, photoThumb, photoErrorText } from "../../lib/photoUpload";
 import { capitalize, primaryName, secondaryName } from "../../lib/names";
 import { useKeyboardInset } from "../../hooks/useKeyboardInset";
-import { useBackToClose } from "../../lib/router";
+import { closeThenGo, useBackToClose } from "../../lib/router";
+import { linkIn } from "../../lib/sharedRecipe";
 import { IS_DEMO, type Item } from "../../lib/pocketbase";
 import { productKeyOf } from "../../hooks/usePurchases";
 import ItemIcon from "./ItemIcon";
@@ -39,6 +40,8 @@ interface AddItemSheetProps {
   onSaveFailed: () => void;
   /** Someone is buying right now ("Marta is shopping. …"). */
   shopperNote?: string;
+  /** A link typed or pasted here: it is a recipe's. */
+  onRecipe: (link: string) => void;
 }
 
 // 3.3 — bottom sheet to add products, glued to the keyboard.
@@ -63,6 +66,7 @@ export default function AddItemSheet({
   onPutBack,
   onSaveFailed,
   shopperNote,
+  onRecipe,
 }: AddItemSheetProps) {
   const lang = userLang;
 
@@ -356,14 +360,17 @@ export default function AddItemSheet({
   };
 
   // Enter: the highlighted result, else an exact match, else as typed.
+  const openRecipe = (text: string) => closeThenGo(close, () => onRecipe(linkIn(text)));
   const handleSubmit = (e?: FormEvent) => {
     e?.preventDefault();
+    if (linkIn(input)) { openRecipe(input); return; }
     void addProduct(highlightedIdx >= 0 ? suggestions[highlightedIdx] : exact ?? null);
   };
 
   // Several lines pasted: each one becomes a product.
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData("text");
+    if (linkIn(text)) { e.preventDefault(); openRecipe(text); return; }
     if (!/[\r\n]/.test(text)) return;
     e.preventDefault();
     const lines = text.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean).slice(0, 50);

@@ -204,6 +204,9 @@ export function dictionaryVariantsSync(translations: Record<string, string> | nu
   return CACHE ? variantsFrom(CACHE, translations) : {};
 }
 
+/** Every product and its other names, once loaded. */
+export const dictionaryEntries = (): Promise<SuggestEntry[]> => ensureLoaded();
+
 /** Resolves once the dictionary is loaded (for screens that then re-read it). */
 export function dictionaryReady(): Promise<void> {
   return ensureLoaded().then(() => undefined);

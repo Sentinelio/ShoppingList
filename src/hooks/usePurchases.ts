@@ -20,6 +20,8 @@ export interface Purchase {
   currency: string;
   rate_day?: string;
   bought_at: string;
+  /** The recipes it was bought for. */
+  recipes?: { n: string; q: number; u: string; url: string }[] | null;
   expand?: { user_id?: { name?: string } };
 }
 
@@ -58,7 +60,7 @@ export function usePurchases({ listId, productKey, days, userId, enabled = true 
         filter: parts.length ? pb.filter(parts.join(" && "), params) : "",
         sort: "-bought_at",
         expand: "user_id",
-        fields: "id,list_id,user_id,item_id,product_key,original,translations,category,qty,unit,price,currency,rate_day,bought_at,expand.user_id.name",
+        fields: "id,list_id,user_id,item_id,product_key,original,translations,category,qty,unit,price,currency,rate_day,bought_at,recipes,expand.user_id.name",
         batch: 1000,
       });
       setPurchases(rows);

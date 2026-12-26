@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Item } from "../../lib/pocketbase";
-import { t, formatQtyUnit } from "../../data/i18n";
+import { t, amountOf } from "../../data/i18n";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
 import ProductPhotos from "../items/ProductPhotos";
 import ZoomablePhoto from "../items/ZoomablePhoto";
@@ -37,8 +37,8 @@ function StoreDetails({ item, listLang, userLang }: { item: Item; listLang: stri
     const theirs = t(listLang, key), mine = t(userLang, key);
     return theirs === mine ? theirs : `${theirs} · ${mine}`;
   };
-  const qtyTheirs = formatQtyUnit(item.qty, item.unit, listLang);
-  const qtyMine = formatQtyUnit(item.qty, item.unit, userLang);
+  const qtyTheirs = amountOf(item, listLang);
+  const qtyMine = amountOf(item, userLang);
   const rows: Array<{ key: string; label: string; value: string; sub?: string }> = [];
   if (qtyTheirs) rows.push({ key: "qty", label: label("quantity"), value: qtyTheirs, sub: qtyMine !== qtyTheirs ? qtyMine : undefined });
   if (item.brand?.trim()) rows.push({ key: "brand", label: label("brand"), value: item.brand.trim() });

@@ -12,6 +12,7 @@ interface ListMenuProps {
   /** Only while they are sorted by category. */
   onAisles: () => void;
   onShare: () => void;
+  onRecipes?: () => void;
   /** Buying now, and how to start or finish. */
   shopping: boolean;
   onShopping?: () => void;
@@ -21,7 +22,7 @@ interface ListMenuProps {
 }
 
 // 3.9 — ⋮ menu anchored under the top bar.
-export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onAisles, onShare, shopping, onShopping, onArchive, onSettings }: ListMenuProps) {
+export default function ListMenu({ open, onClose, lang, sortByCategory, onToggleSort, onAisles, onShare, onRecipes, shopping, onShopping, onArchive, onSettings }: ListMenuProps) {
   useBackToClose(open, onClose);
   const box = useDialog<HTMLDivElement>(open, onClose);
 
@@ -47,6 +48,11 @@ export default function ListMenu({ open, onClose, lang, sortByCategory, onToggle
           <span className="flex-1 text-text">{t(lang, "share")}</span>
           <IconShare size={18} className="text-text-soft" />
         </button>
+        {onRecipes && (
+          <button role="menuitem" className={item} onClick={() => { onRecipes(); onClose(); }}>
+            <span className="flex-1 text-text">🍳 {t(lang, "recipes")}</span>
+          </button>
+        )}
         <button role="menuitemcheckbox" aria-checked={sortByCategory} className={item} onClick={() => { onToggleSort(); onClose(); }}>
           <span className="flex-1 text-text">{t(lang, "sortByCategory")}</span>
           {sortByCategory && <IconCheck size={18} className="text-[var(--color-accent-ink)]" />}

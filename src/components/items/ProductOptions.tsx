@@ -1,12 +1,13 @@
 import { t, type TranslationKey } from "../../data/i18n";
 import { IconChevronRight } from "../ui/icons";
 
-export type ProductPane = "edit" | "price" | "stats" | "comm" | "trans" | "hist" | "del";
+export type ProductPane = "edit" | "price" | "stats" | "comm" | "trans" | "hist" | "recipes" | "del";
 
 const OPTIONS: { key: ProductPane; icon: string; label: TranslationKey }[] = [
   { key: "edit", icon: "✏️", label: "tabEdit" },
   { key: "price", icon: "💰", label: "tabPrices" },
   { key: "stats", icon: "📊", label: "tabStats" },
+  { key: "recipes", icon: "🍳", label: "recipes" },
   { key: "comm", icon: "💬", label: "tabComments" },
   { key: "trans", icon: "🌍", label: "tabLangs" },
   { key: "hist", icon: "📋", label: "tabHistory" },

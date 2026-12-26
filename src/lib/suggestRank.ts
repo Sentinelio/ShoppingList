@@ -322,7 +322,7 @@ export function isUntranslated(translations: Record<string, string> | null | und
 
 // ── Building the searchable entries (the app and the check script) ──────
 
-const LANG_KEYS = ["en", "es", "pl", "de", "fr", "it", "pt"] as const;
+const LANG_KEYS = ["en", "es", "pl", "de", "fr", "it", "pt", "nl"] as const;
 
 /** An entry of LOCAL_DICTIONARY (src/data/localDictionary.ts). */
 export function localToEntry(e: { en: string; cat: string } & Partial<Record<(typeof LANG_KEYS)[number], string>>): SuggestEntry {

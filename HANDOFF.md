@@ -31,10 +31,21 @@ Publicado (servidor con migración 1792540018 y app; copia previa `Copias\pb_dat
 - «Si no hay, lleva…»: campo en Editar (`ItemDetail.tsx`), aviso con «Me lo llevo» en `ListDetailPage.tsx`; vuelve con el producto (`babelcart_product_memory.pb.js`).
 - Pasillos: `src/hooks/useAisles.ts` (funciona sin red), `AisleSheet.tsx`, en el menú ⋮.
 - Idiomas: de/fr/pt/nl completos en `src/data/ui/*.ts` (`src/data/uiPacks.ts` los carga antes de pintar). Un texto nuevo exige línea en los 7; comprobar con `node Pruebas/idiomas.mjs`.
-- Pruebas: `Pruebas/ui/pasillos-test.mjs` (7 idiomas). Siguiente: recetas, cuentas y alergias (MEJORAS.md, apartado 6).
+- Pruebas: `Pruebas/ui/pasillos-test.mjs` (7 idiomas). Siguiente: cuentas y alergias (MEJORAS.md, apartado 6).
 
 **Todo lo pendiente está en `MEJORAS.md`** (raíz del proyecto, no versionado; copia nocturna en J:). Léelo al empezar y
 actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son antiguas.
+
+## Estado 2026-12-26 (v1.10, servidor y app): recetas
+- Migración 1792540021 (aditiva): colección `recipes` (solo la escribe el servidor) e `items.recipes` (qué parte pide cada receta).
+- Servidor: `pb_hooks/babelcart_recipes.pb.js` + `lib/recipes.js` (leer la página, sumar primero y redondear después, quitar solo lo suyo, cambios a mano y comprados).
+- App: `RecipesSheet.tsx` (⋮ → Recetas, pegar un enlace en Añadir, o Compartir → BabelCart en Android con `sharedRecipe.ts`), `src/lib/recipe.ts` y
+  `recipeWords.ts` (leer ingredientes por reglas en los 7 idiomas). Lo que no se puede sumar sale aparte: `amountOf` en `i18n.ts`.
+- Reconoce el 92, 90 y 79 % de tres muestras de recetas reales (la última, nunca vista); lo demás se añade con su nombre y se corrige antes.
+- Sitios que rechazan al servidor (przepisy.pl): se pegan los ingredientes.
+- Página «Recetas» de cada producto (`ProductRecipes.tsx`): ahora (parte de cada una y lo aparte) y otras veces (`purchases.recipes`, desde la v1.10).
+- Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
+- Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
 ## Auditoría 2026-12-25
 Listado completo, con fichero y línea: `Pruebas\audit3\INFORME.md` (no versionado: este repo es público, no copiar

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { asked, tooSoon } from "../../lib/doubleTap";
 import type { Item } from "../../lib/pocketbase";
 import { getLangFlag } from "../../data/langs";
-import { t, formatQtyUnit, type TranslationKey } from "../../data/i18n";
+import { t, amountOf, type TranslationKey } from "../../data/i18n";
 import { matchProductEmoji } from "../../lib/emojiMatcher";
 import { useItemPrices, useItemComments, useItemHistory } from "../../hooks/useItemData";
 import { addItemPrice, updateItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
@@ -21,6 +21,7 @@ import PhotoPicker from "./PhotoPicker";
 import { primaryName, secondaryName, capitalize, substituteText } from "../../lib/names";
 import ItemIcon from "./ItemIcon";
 import ProductHistory from "./ProductHistory";
+import ProductRecipes from "./ProductRecipes";
 import ProductPhotos from "./ProductPhotos";
 import ZoomablePhoto from "./ZoomablePhoto";
 import ItemPhoto from "./ItemPhoto";
@@ -71,7 +72,7 @@ const SHOW_STYLE = {
   bodyBg: undefined as string | undefined, listBorderRadius: undefined as string | undefined, listBorder: undefined as string | undefined, listMargin: undefined as string | undefined,
 };
 
-const PANE_TITLE: Record<ProductPane, TranslationKey> = { edit: "tabEdit", price: "tabPrices", stats: "tabStats", comm: "tabComments", trans: "tabLangs", hist: "tabHistory", del: "tabDelete" };
+const PANE_TITLE: Record<ProductPane, TranslationKey> = { edit: "tabEdit", price: "tabPrices", stats: "tabStats", comm: "tabComments", trans: "tabLangs", hist: "tabHistory", recipes: "recipes", del: "tabDelete" };
 type DetailTab = "show" | "more" | ProductPane;
 
 export default function ItemDetail({
@@ -144,6 +145,8 @@ export default function ItemDetail({
   }, [itemId, itemTrKey]);
   // The product's memory in this list: every time it was added, also
   // the ones already cleared from the list.
+  // Whom it is for, once each.
+  const recipeNames = [...new Set((item?.recipes?.parts ?? []).map(p => p.n))].join(", ");
   const memoryKey = item ? productKeyOf(item) : "";
   const { rows: prices, failed: pricesFailed } = useItemPrices(itemId, item?.list_id, memoryKey);
   const { rows: comments, failed: commentsFailed } = useItemComments(itemId, item?.list_id, memoryKey);
@@ -438,11 +441,16 @@ export default function ItemDetail({
         )}
       </div>
       {/* Qty + note */}
-      {(qty || item.note || item.substitute) && (
+      {(qty || item.note || item.substitute || recipeNames) && (
         <div style={{ textAlign: "center", flexShrink: 0, padding: "0 16px 4px" }}>
-          {qty && <p style={{ fontSize: 20, fontWeight: 800, color: "var(--color-accent-ink)" }}>{formatQtyUnit(qty, unit, lang)}</p>}
+          {qty && <p style={{ fontSize: 20, fontWeight: 800, color: "var(--color-accent-ink)" }}>{amountOf({ ...item, qty, unit }, lang)}</p>}
           {item.note && <p style={{ fontSize: 13, color: "var(--color-text-soft)", fontStyle: "italic", marginTop: 4 }}>{item.note}</p>}
           {item.substitute && <p className="text-[15px] text-text mt-1 break-words">↪ {t(lang, "substituteLine").replace("{name}", substituteText(item, shelfLang, userLang))}</p>}
+          {recipeNames && (
+            <button type="button" onClick={() => setActiveTab("recipes")} className="min-h-[44px] max-w-full px-2 text-[15px] text-text break-words cursor-pointer">
+              🍳 <span className="underline underline-offset-2">{t(lang, "recipeFor").replace("{names}", recipeNames)}</span>
+            </button>
+          )}
         </div>
       )}
       {/* No hay (toggle) */}
@@ -927,6 +935,7 @@ export default function ItemDetail({
     price: pricePane,
     stats: statsPane,
     comm: commPane,
+    recipes: <ProductRecipes item={item} purchases={productPurchases} lang={lang} />,
     hist: <ProductHistory history={history} failed={historyFailed} lang={lang} />,
   };
 

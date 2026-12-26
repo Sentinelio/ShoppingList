@@ -10,6 +10,7 @@ import { startLiveConfig } from './lib/liveConfig'
 import { startOutbox } from './lib/outbox'
 import { loadUiPacks } from './data/uiPacks'
 import { IS_DEMO, onReconnect } from './lib/pocketbase'
+import { catchShared } from './lib/sharedRecipe'
 import { redeemTransferFromUrl } from './lib/sessionTransfer'
 import TransferFailed from './components/setup/TransferFailed'
 import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill'
@@ -35,6 +36,9 @@ const remoteConfig = Promise.race([
   loadRemoteConfig(),
   new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2000)),
 ])
+
+// Arriving from Share → BabelCart in another app.
+catchShared()
 
 // Arriving from "Open on the server" (#transfer=CODE): take this device's
 // session over before signing in, so no second account gets created.

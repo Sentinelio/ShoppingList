@@ -18,7 +18,7 @@ function normalizeKey(s: string): string {
 
 // Build reverse lookup index: normalized word → dict entry
 const DICT_INDEX: Record<string, DictEntry> = {};
-const LANG_KEYS: (keyof DictEntry)[] = ['en', 'es', 'pl', 'de', 'fr', 'it', 'pt'];
+const LANG_KEYS: (keyof DictEntry)[] = ['en', 'es', 'pl', 'de', 'fr', 'it', 'pt', 'nl'];
 
 // Initialize index — store both the lowercased form AND the fully-normalized
 // form (punctuation-stripped) so we can match brand variants.
