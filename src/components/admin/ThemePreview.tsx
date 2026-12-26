@@ -132,7 +132,7 @@ function StoreScreen() {
   return (
     <>
       <ListHeader title="Compra semanal" />
-      <StoreTab items={ITEMS.filter(i => !i.checked)} startItemId="p1" listLang="pl" userLang="es" onBought={noop} onUnavailable={noop} />
+      <StoreTab items={ITEMS.filter(i => !i.checked)} startItemId="p1" listLang="pl" userLang="es" onBought={noop} onUnavailable={noop} onOption={noop} />
       <BottomNav tab="store" onTab={noop} onAdd={noop} lang="es" />
     </>
   );

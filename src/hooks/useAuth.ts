@@ -91,7 +91,7 @@ interface AuthContextValue {
   retryAuth: () => void;
   shelfLang: string;
   createUser: (name: string, lang: string, country: string) => Promise<void>;
-  updateUser: (updates: Partial<Pick<User, "name" | "lang" | "country" | "avatar_color" | "notification_prefs" | "admin_edit">>) => Promise<void>;
+  updateUser: (updates: Partial<Pick<User, "name" | "lang" | "country" | "avatar_color" | "notification_prefs" | "admin_edit" | "home_currency">>) => Promise<void>;
   logout: () => void;
   /** Signs in again with an account this device left (lib/savedAccounts.ts). */
   returnToAccount: (account: SavedAccount) => Promise<void>;
@@ -214,7 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const updateUser = useCallback(
-    async (updates: Partial<Pick<User, "name" | "lang" | "country" | "avatar_color" | "notification_prefs" | "admin_edit">>) => {
+    async (updates: Partial<Pick<User, "name" | "lang" | "country" | "avatar_color" | "notification_prefs" | "admin_edit" | "home_currency">>) => {
       if (!user) return;
 
       if (IS_DEMO) {

@@ -48,6 +48,7 @@ function logPurchase(app, item, userId, again) {
   if (priced.length) {
     row.set("price", priced[0].getFloat("price_value"))
     row.set("currency", priced[0].getString("currency") || "EUR")
+    row.set("rate_day", priced[0].getString("rate_day"))
   }
   app.save(row)
 }

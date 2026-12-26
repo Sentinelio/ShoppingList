@@ -13,6 +13,8 @@ import { go, goBack, type HomeView } from "../lib/router";
 import { useNotifications } from "../lib/notifications";
 import Avatar from "../components/ui/Avatar";
 import Modal from "../components/ui/Modal";
+import Tour from "../components/ui/Tour";
+import { startTour } from "../lib/tour";
 import RemoveListAsk from "../components/list/RemoveListAsk";
 import CreateListModal from "../components/lists/CreateListModal";
 import JoinListModal from "../components/lists/JoinListModal";
@@ -52,6 +54,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
     return () => window.removeEventListener("hashchange", openInvite);
   }, []);
   const notif = useNotifications(user?.id);
+  const since = user?.created_at;
+  useEffect(() => { if (since) startTour(since); }, [since]);
   const home = { page: "lists" as const, view: "home" as const };
   const [askRemove, setAskRemove] = useState<ListOverview | null>(null);
   const { overview, ready: overviewReady, failed: overviewFailed, reload, setOverview } = useListsOverview(lists, user?.id);
@@ -297,7 +301,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         ) : active.length === 0 && pendingRequests.length === 0 ? (
           <div className="flex flex-col gap-3 max-w-[420px] mx-auto pt-8">
             <h2 className="text-text font-bold text-[24px] text-center mb-3">{t(lang, "startTitle")}</h2>
-            <button type="button" onClick={() => setShowCreate(true)}
+            <button type="button" data-tour="start" onClick={() => setShowCreate(true)}
               className="w-full min-h-[96px] px-5 py-4 rounded-2xl text-left cursor-pointer active:brightness-90"
               style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
               <span className="block text-[20px] font-bold">📝 {t(lang, "startCreate")}</span>
@@ -315,7 +319,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
             {active.length > 0 && (
               <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden mt-1">
                 {active.map(o => (
-                  <button key={o.list.id} type="button" onClick={() => onNavigate("list-detail", { listId: o.list.id })}
+                  <button key={o.list.id} type="button" data-tour="start" onClick={() => onNavigate("list-detail", { listId: o.list.id })}
                     className="w-full flex items-center gap-3 px-3 min-h-[72px] py-2 text-left cursor-pointer active:bg-text/5">
                     {flagTile(o)}
                     <span className="flex-1 min-w-0">
@@ -379,6 +383,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
 
       {/* Safari on iPhone, not installed: once, how to add it to the Home Screen */}
       <IosInstallHint lang={lang} />
+
+      {since && <Tour lang={lang} ready={{ start: overviewReady && !showCreate && !showJoin }} text={active.length ? { start: "tourStartOpen" } : undefined} />}
 
       {/* FAB: new list (with no lists, the two big buttons do it) */}
       {(active.length > 0 || pendingRequests.length > 0) && <button

@@ -5,9 +5,9 @@ import type { Item } from "../../lib/pocketbase";
 import { getLangFlag } from "../../data/langs";
 import { t, formatQtyUnit, type TranslationKey } from "../../data/i18n";
 import { matchProductEmoji } from "../../lib/emojiMatcher";
-import { historyText } from "../../lib/historyText";
 import { useItemPrices, useItemComments, useItemHistory } from "../../hooks/useItemData";
 import { addItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
+import { CURRENCIES, useInMyMoney } from "../../lib/money";
 import { useAuth } from "../../hooks/useAuth";
 import { isUntranslated } from "../../lib/suggestRank";
 import { translateProduct } from "../../lib/translate";
@@ -15,23 +15,27 @@ import { getEnabledLangs, getLangDef } from "../../lib/langConfig";
 import { getCountryFlag } from "../../data/countries";
 import { dictionaryVariants } from "../../lib/dictSuggest";
 import { usePurchases, productKeyOf } from "../../hooks/usePurchases";
+import ProductOptions, { type ProductPane } from "./ProductOptions";
 import QuantityField from "./QuantityField";
 import PhotoPicker from "./PhotoPicker";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
 import ItemIcon from "./ItemIcon";
+import ProductHistory from "./ProductHistory";
 import ProductPhotos from "./ProductPhotos";
 import ZoomablePhoto from "./ZoomablePhoto";
 import ItemPhoto from "./ItemPhoto";
 import EmojiImage from "../ui/EmojiImage";
 import { closeThenGo, useBackToClose } from "../../lib/router";
 import { usedAgo } from "../../hooks/useListsOverview";
-import { IconBack, IconChevronRight } from "../ui/icons";
+import { IconBack } from "../ui/icons";
 
 interface ItemDetailProps {
   /** Shown in the header: the ← goes back to this list. */
   listName?: string;
   item: Item | null;
   open: boolean;
+  /** Opened straight on one of its screens (from the store): Back closes it. */
+  startPane?: ProductPane;
   onClose: () => void;
   userLang: string;
   shelfLang: string;
@@ -62,21 +66,14 @@ const SHOW_STYLE = {
   bodyBg: undefined as string | undefined, listBorderRadius: undefined as string | undefined, listBorder: undefined as string | undefined, listMargin: undefined as string | undefined,
 };
 
-type DetailTab = "show" | "edit" | "more" | "price" | "trans" | "stats" | "comm" | "hist" | "del";
-
-// The less used screens of a product, under "More options".
-const MORE: { key: DetailTab; icon: string; label: TranslationKey }[] = [
-  { key: "price", icon: "💰", label: "tabPrices" },
-  { key: "stats", icon: "📊", label: "tabStats" },
-  { key: "comm", icon: "💬", label: "tabComments" },
-  { key: "trans", icon: "🌍", label: "tabLangs" },
-  { key: "hist", icon: "📋", label: "tabHistory" },
-];
+const PANE_TITLE: Record<ProductPane, TranslationKey> = { edit: "tabEdit", price: "tabPrices", stats: "tabStats", comm: "tabComments", trans: "tabLangs", hist: "tabHistory", del: "tabDelete" };
+type DetailTab = "show" | "more" | ProductPane;
 
 export default function ItemDetail({
   listName,
   item,
   open,
+  startPane,
   onClose,
   userLang,
   shelfLang,
@@ -105,9 +102,15 @@ export default function ItemDetail({
   const sv = SHOW_STYLE;
   // Every screen of the product is one step from it: ← and the phone's Back
   // return to it (from the ones under "More options", to those).
-  const isMore = activeTab !== "show" && activeTab !== "edit" && activeTab !== "more";
-  const up = () => { setAskDelete(null); setFailed(false); setActiveTab(prev => (prev === "edit" || prev === "more" ? "show" : "more")); };
-  useBackToClose(open && !!item && activeTab !== "show", () => { if (activeTab === "edit") leave.current(); setActiveTab("show"); });
+  const [base, setBase] = useState<DetailTab>("show");
+  const isMore = base === "show" && activeTab !== "show" && activeTab !== "more";
+  const up = () => {
+    if (activeTab === base) { onClose(); return; }
+    if (activeTab === "edit") leave.current();
+    setAskDelete(null); setFailed(false);
+    setActiveTab(activeTab === "more" ? "show" : "more");
+  };
+  useBackToClose(open && !!item && activeTab !== base, () => { if (activeTab === "edit") leave.current(); setActiveTab(base); });
   useBackToClose(open && !!item && isMore, () => up());
 
   // Fields the person has typed in and aren't saved yet: only those are sent,
@@ -134,20 +137,20 @@ export default function ItemDetail({
   // The product's memory in this list: every time it was added, also
   // the ones already cleared from the list.
   const memoryKey = item ? productKeyOf(item) : "";
-  const prices = useItemPrices(itemId, item?.list_id, memoryKey);
-  const comments = useItemComments(itemId, item?.list_id, memoryKey);
-  const history = useItemHistory(itemId, item?.list_id, memoryKey);
+  const { rows: prices, failed: pricesFailed } = useItemPrices(itemId, item?.list_id, memoryKey);
+  const { rows: comments, failed: commentsFailed } = useItemComments(itemId, item?.list_id, memoryKey);
+  const { rows: history, failed: historyFailed } = useItemHistory(itemId, item?.list_id, memoryKey);
   // Statistics come from the purchase log, by product (every "Mleko" is the
   // same product), in this list or in all my lists. Store details still
   // come from the prices entered for this item.
   const [statsScope, setStatsScope] = useState<"list" | "all">("list");
   const productKey = item ? productKeyOf(item) : "";
-  const { purchases: productPurchases } = usePurchases({
+  const { purchases: productPurchases, failed: purchasesFailed } = usePurchases({
     productKey, listId: statsScope === "list" ? item?.list_id : undefined, userId: user?.id, enabled: !!productKey,
   });
   const fromPrices = computeItemStats(prices);
   const fromLog = computeItemStats(productPurchases.map(p => ({
-    id: p.id, item_id: p.item_id, store: null, price_value: p.price || null, currency: p.currency || "EUR",
+    id: p.id, item_id: p.item_id, store: null, price_value: p.price || null, currency: p.currency || "EUR", rate_day: p.rate_day,
     added_by: p.user_id, added_by_name: p.expand?.user_id?.name ?? null, created_at: p.bought_at.replace(" ", "T"),
   })));
   const logHasPrices = productPurchases.some(p => p.price);
@@ -159,6 +162,10 @@ export default function ItemDetail({
     byUser: fromLog.byUser,
     ...(logHasPrices ? { totalSpent: fromLog.totalSpent, averagePrice: fromLog.averagePrice, currency: fromLog.currency, pricedCount: fromLog.pricedCount } : {}),
   } : fromPrices;
+
+  // Also in my currency, with the rates of the day each price was written.
+  const { mine: myCurrency, toMine } = useInMyMoney(user, [...prices.map(p => p.rate_day), ...productPurchases.map(p => p.rate_day), activeTab === "price" ? "latest" : undefined]);
+  const about = (value: number | null) => (value === null ? "" : `≈ ${formatPrice(value, myCurrency)}`);
 
   // Add price form state
   const [showAddPriceForm, setShowAddPriceForm] = useState(false);
@@ -252,7 +259,8 @@ export default function ItemDetail({
       setEditName(item.original || "");
       setBrand(item.brand || "");
       setDeleteStep(0);
-      setActiveTab("show");
+      setBase(startPane ?? "show");
+      setActiveTab(startPane ?? "show");
       edited.current.clear();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -412,7 +420,7 @@ export default function ItemDetail({
           {item.note && <p style={{ fontSize: 13, color: "var(--color-text-soft)", fontStyle: "italic", marginTop: 4 }}>{item.note}</p>}
         </div>
       )}
-      {/* No hay (toggle) + open this product in the Store tab */}
+      {/* No hay (toggle) */}
       <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "6px 12px 4px", flexShrink: 0 }}>
         <button
           type="button"
@@ -426,24 +434,13 @@ export default function ItemDetail({
         >
           🚫 {t(lang, "markUnavailable")}
         </button>
-        <button
-          type="button"
-          onClick={() => onShowStore(item) /* the parent closes the detail itself */}
-          style={{
-            minHeight: 44, borderRadius: 12, cursor: "pointer", fontFamily: "inherit",
-            fontSize: 14, fontWeight: 700, background: "var(--color-accent-soft)", color: "var(--color-accent-ink)",
-            border: "2px solid transparent",
-          }}
-        >
-          🛍️ {t(lang, "showInStoreFull")}
-        </button>
       </div>
       {/* The staff phrases live in the Store tab. */}
       <div style={{ flexShrink: 0, padding: "8px 12px max(0.5rem, env(safe-area-inset-bottom))" }}>
         <ProductPhotos item={item} name={capitalize(primary)} shelfName={shelfName || displayName} lang={lang} className="w-full" />
         <div className="flex flex-wrap gap-2 mt-2">
-          {([["edit", "✏️", "tabEdit"], ["more", "⋯", "more"]] as const).map(([key, icon, label]) => (
-            <button key={key} type="button" aria-label={t(lang, label)} onClick={() => setActiveTab(key)}
+          {([["🛍️", "showInStoreFull", () => onShowStore(item)] /* the parent closes this page */, ["⋯", "more", () => setActiveTab("more")]] as const).map(([icon, label, run]) => (
+            <button key={label} type="button" aria-label={t(lang, label)} onClick={run}
               className="flex-1 min-h-[52px] px-3 rounded-xl text-[16px] font-bold cursor-pointer bg-card border border-border-light text-text active:brightness-90">
               <span aria-hidden="true">{icon} </span>{t(lang, label)}
             </button>
@@ -561,7 +558,7 @@ export default function ItemDetail({
 
   const transPane = (
     <div key="t0" style={{ padding: "12px 16px", flex: 1 }}>
-      <div style={{ textAlign: "center", marginBottom: 10 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={32} /></span>{" "}<span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-accent-ink)" }}>{formatQtyUnit(qty, unit, lang)}</span></div>
+      <div style={{ textAlign: "center", marginBottom: 10 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={32} /></span></div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 6 }}>
         {[{ flag: (tr[`${userLang}-${myCountry}`] && getCountryFlag(myCountry)) || getLangFlag(userLang), word: myWord, label: t(lang, "yourLanguage"), bg: "color-mix(in srgb, var(--color-info) 8%, transparent)", border: "color-mix(in srgb, var(--color-info) 20%, transparent)", color: "var(--color-text)" },
           ...(showShelf || shelfWord.toLowerCase() !== myWord.toLowerCase() ? [{ flag: countryFlag || getLangFlag(shelfLang), word: shelfWord, label: t(lang, "shelfLabel"), bg: "color-mix(in srgb, var(--color-shelf) 8%, transparent)", border: "color-mix(in srgb, var(--color-shelf) 20%, transparent)", color: "var(--color-shelf)" }] : []),
@@ -627,22 +624,7 @@ export default function ItemDetail({
   // ── MORE OPTIONS ────────────────────────────────────────────────────────
   const morePane = (
     <div className="p-3">
-      <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
-        {MORE.map(m => (
-          <button key={m.key} type="button" onClick={() => setActiveTab(m.key)}
-            className="w-full min-h-[60px] flex items-center gap-3 px-4 text-left cursor-pointer active:bg-text/5">
-            <span className="text-[22px]" aria-hidden="true">{m.icon}</span>
-            <span className="flex-1 min-w-0 text-[17px] text-text">{t(lang, m.label)}</span>
-            {m.key === "comm" && comments.length > 0 && <span className="text-[15px] text-text-soft tabular-nums">{comments.length}</span>}
-            <IconChevronRight size={20} className="text-text-muted" />
-          </button>
-        ))}
-      </div>
-      <button type="button" onClick={() => setActiveTab("del")}
-        className="w-full min-h-[56px] mt-4 flex items-center gap-3 px-4 rounded-[14px] text-left text-[17px] font-semibold cursor-pointer"
-        style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
-        <span className="text-[22px]" aria-hidden="true">🗑</span>{t(lang, "tabDelete")}
-      </button>
+      <ProductOptions lang={lang} comments={comments.length} onPick={setActiveTab} />
     </div>
   );
 
@@ -655,7 +637,7 @@ export default function ItemDetail({
       <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 8 }}>
         <button type="button" onClick={up}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
-        <button type="button" onClick={() => { edited.current.clear(); closeThenGo(() => setActiveTab("show"), () => onDelete(item.id)); } /* the parent leaves the detail itself */}
+        <button type="button" onClick={() => { edited.current.clear(); closeThenGo(() => setActiveTab(base), () => onDelete(item.id)); } /* the parent leaves the detail itself */}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-danger-strong)", border: "none", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "deleteThis")}</button>
       </div>
     </div>
@@ -681,15 +663,19 @@ export default function ItemDetail({
     id: p.id,
     store: p.store as string,
     price: formatPrice(Number(p.price_value), p.currency),
+    mine: about(toMine(Number(p.price_value), p.currency, p.rate_day)),
     date: relativeTime(p.created_at, lang),
     best: p.id === cheapestId,
   }));
   const emptyPriceMessage = (
     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>💰</span>
-      <span>{t(lang, "noPrices")}</span>
+      <span>{t(lang, pricesFailed ? "loadFailed" : "noPrices")}</span>
     </div>
   );
+
+  const typed = parseFloat(newPriceValue.replace(",", "."));
+  const typedMine = typed > 0 ? about(toMine(typed, newPriceCurrency, "latest")) : "";
 
   // Add price form (shown when user clicks "+ Añadir precio")
   const addPriceFormBlock = showAddPriceForm ? (
@@ -720,13 +706,14 @@ export default function ItemDetail({
             paddingRight: 22,
           }}
         >
-          {["EUR", "USD", "GBP", "PLN", "CZK", "HUF", "RON", "SEK", "NOK", "DKK", "CHF", "JPY", "CNY", "CAD", "AUD", "MXN", "BRL", "ARS", "CLP", "COP", "PEN", "TRY", "INR", "ZAR"].map(c => (
+          {[...new Set([userCurrency, ...CURRENCIES])].map(c => (
             <option key={c} value={c} style={{ background: "var(--color-bg)", color: "var(--color-text)" }}>
               {c} {c === "EUR" ? "€" : c === "USD" ? "$" : c === "GBP" ? "£" : c === "PLN" ? "zł" : c === "JPY" ? "¥" : ""}
             </option>
           ))}
         </select>
       </div>
+      {typedMine && <p role="status" className="text-[15px] text-text-soft px-1">{typedMine}</p>}
       <div style={{ display: "flex", gap: 6 }}>
         <button type="button" onClick={() => { setShowAddPriceForm(false); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
         <button type="button" onClick={handleAddPrice} disabled={!newPriceStore.trim() || !newPriceValue.trim()} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "var(--color-accent)", border: "none", color: "var(--color-on-accent)", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: (!newPriceStore.trim() || !newPriceValue.trim()) ? 0.5 : 1 }}>{t(lang, "save")}</button>
@@ -746,11 +733,12 @@ export default function ItemDetail({
         <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: p.best ? "color-mix(in srgb, var(--color-success) 4%, transparent)" : "var(--color-card)", borderRadius: 10, border: `1px solid ${p.best ? "color-mix(in srgb, var(--color-success) 15%, transparent)" : "var(--color-border)"}` }}>
           <span style={{ fontSize: 14, width: 20, textAlign: "center", flexShrink: 0 }}>{p.best ? "🏷" : "🏪"}</span>
           <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{p.store}</span>
-          <span style={{ fontSize: 14, fontWeight: 800, color: p.best ? "var(--color-success)" : "var(--color-text)" }}>{p.price}</span>
+          <span style={{ fontSize: 14, fontWeight: 800, color: p.best ? "var(--color-success)" : "var(--color-text)", textAlign: "right" }}>{p.price}{p.mine && <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "var(--color-text-soft)" }}>{p.mine}</span>}</span>
           <span style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{p.date}</span>
           {deleteButton(p.id, handleDeletePrice)}
         </div>
       ))}
+      {displayPrices.some(p => p.mine) && <p className="text-[13px] text-text-muted text-center py-1">{t(lang, "rateNote")}</p>}
       {addPriceFormBlock}
       {addPriceButton}
     </div>
@@ -761,19 +749,23 @@ export default function ItemDetail({
   const emptyStatsMessage = (
     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>📊</span>
-      <span>{t(lang, "noStats")}</span>
+      <span>{t(lang, purchasesFailed ? "loadFailed" : "noStats")}</span>
     </div>
   );
 
   // Said in words, and only what is known: no "0.00" when nobody wrote a price.
   const times = (n: number) => `${n} ${t(lang, n === 1 ? "timesOne" : "timesMany")}`;
   const days = stats.frequencyDays;
+  // Each purchase with the rates of its day; nothing if one of them is missing.
+  const spent = (logHasPrices ? productPurchases.map(p => ({ value: p.price, currency: p.currency || "EUR", day: p.rate_day })) : prices.map(p => ({ value: Number(p.price_value), currency: p.currency || "EUR", day: p.rate_day })))
+    .filter(p => p.value > 0 && p.currency === stats.currency).map(p => toMine(p.value, p.currency, p.day));
+  const spentMine = spent.length && spent.every(v => v !== null) ? spent.reduce<number>((a, b) => a + (b ?? 0), 0) : null;
   const statLines: [string, string][] = stats.totalPurchases === 0 ? [] : [
     ["🛒", t(lang, "statBought").replace("{times}", times(stats.totalPurchases))],
     ...(stats.lastPurchase ? [["🕒", t(lang, "statLast").replace("{when}", usedAgo(stats.lastPurchase, lang))] as [string, string]] : []),
     ...(days !== null ? [["📅", days <= 1 ? t(lang, "statDaily") : t(lang, "statEveryDays").replace("{n}", String(days))] as [string, string]] : []),
     ...(stats.pricedCount ? [["💰", (stats.pricedCount === 1 ? t(lang, "statOnePrice") : t(lang, "statMoney"))
-      .replace("{total}", formatPrice(stats.totalSpent, stats.currency)).replace("{average}", formatPrice(stats.averagePrice, stats.currency)).replace("{n}", String(stats.pricedCount))] as [string, string]] : []),
+      .replace("{total}", formatPrice(stats.totalSpent, stats.currency) + (spentMine === null ? "" : ` (${about(spentMine)})`)).replace("{average}", formatPrice(stats.averagePrice, stats.currency)).replace("{n}", String(stats.pricedCount))] as [string, string]] : []),
     ...(stats.byUser.length > 1 ? [["👥", `${t(lang, "statWho")} ${stats.byUser.map(u => `${u.name === "Unknown" ? t(lang, "someone") : u.name} ${u.count}`).join(", ")}`] as [string, string]] : []),
   ];
   const statsPane = (
@@ -815,7 +807,7 @@ export default function ItemDetail({
   const emptyCommMessage = (
     <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>💬</span>
-      <span>{t(lang, "noComments")}</span>
+      <span>{t(lang, commentsFailed ? "loadFailed" : "noComments")}</span>
     </div>
   );
 
@@ -850,53 +842,7 @@ export default function ItemDetail({
   );
 
 
-  // ── HISTORY PANE — Real events from Supabase ─────────────────────────
-  // Color map for event types
-  const eventColor = (type: string): string => {
-    if (type === "created") return "var(--color-success)";
-    if (type === "qty_changed" || type === "unit_changed") return "var(--color-info)";
-    if (type === "important") return "var(--color-danger)";
-    if (type === "note_changed") return "#c76dff";
-    if (type === "purchased") return "var(--color-success)";
-    if (type === "translated") return "#34d6c0";
-    if (type === "price_added") return "var(--color-shelf)";
-    if (type === "comment") return "var(--color-accent)";
-    return "var(--color-text-soft)";
-  };
-  const displayHistory = history.map(h => ({
-    id: h.id,
-    t: relativeTime(h.created_at, lang),
-    icon: h.icon || "📝",
-    text: historyText(h, lang),
-    color: eventColor(h.event_type),
-  }));
-  const emptyHistMessage = (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
-      <span style={{ fontSize: 32, opacity: 0.4 }}>📋</span>
-      <span>{t(lang, "noHistory")}</span>
-    </div>
-  );
-
-  const histPane = (
-    // v1: Timeline Dots
-    <div key="h0" style={{ padding: "12px 16px 12px 32px", position: "relative", flex: 1, overflow: "auto" }}>
-      {displayHistory.length === 0 ? emptyHistMessage : (
-        <>
-          <div style={{ position: "absolute", left: 22, top: 36, bottom: 16, width: 2, background: "color-mix(in srgb, var(--color-text) 6%, transparent)" }} />
-          {displayHistory.map(e => (
-            <div key={e.id} style={{ position: "relative", padding: "6px 0 14px 16px" }}>
-              <div style={{ position: "absolute", left: -6, top: 10, width: 10, height: 10, borderRadius: "50%", background: e.color, border: "2px solid var(--color-bg, #0d1017)" }} />
-              <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{e.t}</div>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{e.icon} {e.text}</div>
-            </div>
-          ))}
-        </>
-      )}
-    </div>
-  );
-
-
-  const title: TranslationKey = activeTab === "edit" ? "tabEdit" : activeTab === "del" ? "tabDelete" : MORE.find(m => m.key === activeTab)?.label ?? "more";
+  const title: TranslationKey = activeTab === "show" || activeTab === "more" ? "more" : PANE_TITLE[activeTab];
   const paneContent: Record<DetailTab, React.ReactNode> = {
     show: showPane,
     edit: editPane,
@@ -906,7 +852,7 @@ export default function ItemDetail({
     price: pricePane,
     stats: statsPane,
     comm: commPane,
-    hist: histPane,
+    hist: <ProductHistory history={history} failed={historyFailed} lang={lang} />,
   };
 
   // ── RENDER: a full screen (#/list/ID/item/ITEM) — header with ←, side
@@ -919,7 +865,7 @@ export default function ItemDetail({
       style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <header className="shrink-0 h-14 flex items-center gap-1 px-1.5 border-b border-border">
-        <button type="button" onClick={activeTab === "show" ? onClose : () => { if (activeTab === "edit") leave.current(); up(); }} aria-label={t(lang, "back")}
+        <button type="button" onClick={up} aria-label={t(lang, "back")}
           className="w-11 h-11 flex items-center justify-center rounded-full text-text-soft active:bg-text/5 cursor-pointer">
           <IconBack />
         </button>

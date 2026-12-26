@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { List } from "../../lib/pocketbase";
+import { asked, tooSoon } from "../../lib/doubleTap";
 import RemoveListAsk from "./RemoveListAsk";
 import { t } from "../../data/i18n";
 import { getActiveCountries } from "../../lib/langConfig";
@@ -17,6 +18,8 @@ interface ListSettingsSheetProps {
   userCountry: string;
   isOwner: boolean;
   onChange: (updates: Partial<Pick<List, "name" | "country" | "unavailable_policy" | "who_can_approve" | "who_can_remove" | "clear_bought">>) => void;
+  boughtCount: number;
+  onClearBought: () => void;
   /** Owner: delete the list for everyone. Others: leave it. */
   onDeleteOrLeave: () => void;
 }
@@ -25,16 +28,21 @@ const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "end" }
 
 // 3.6 — name, country, what happens to "No hay" items, who can approve and
 // remove, delete (or leave). No invite code here.
-export default function ListSettingsSheet({ open, onClose, list, lang, userCountry, isOwner, onChange, onDeleteOrLeave }: ListSettingsSheetProps) {
+export default function ListSettingsSheet({ open, onClose, list, lang, userCountry, isOwner, onChange, boughtCount, onClearBought, onDeleteOrLeave }: ListSettingsSheetProps) {
   const [name, setName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     if (open) {
       setName(list?.name ?? "");
       setConfirmDelete(false);
+      setConfirmClear(false);
     }
   }, [open, list?.name]);
+
+  // Asked about 5 and now there are 6: it asks again.
+  useEffect(() => { setConfirmClear(false); }, [boughtCount]);
 
   if (!list) return null;
   const countries = getActiveCountries();
@@ -101,13 +109,28 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
         {radio<Who>("who", "any_member", who, t(lang, "anyMember"), v => onChange({ who_can_approve: v, who_can_remove: v }), !isOwner)}
       </div>
 
+      <div className={`${block} mt-5`}>
+        <button type="button" disabled={boughtCount === 0}
+          onClick={() => {
+            if (!confirmClear) { setConfirmClear(true); asked(); return; }
+            if (tooSoon()) return;
+            onClearBought();
+            onClose();
+          }}
+          className="w-full min-h-[52px] px-4 flex items-center gap-3 text-left text-[15px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default"
+          style={{ color: confirmClear ? "#fff" : "var(--color-important)", background: confirmClear ? "var(--color-danger-strong)" : undefined }}>
+          <span className="flex-1">{confirmClear ? t(lang, "confirmClearBought").replace("{n}", String(boughtCount)) : t(lang, "clearBought")}</span>
+          {!confirmClear && boughtCount > 0 && <span className="text-[13px] tabular-nums">{boughtCount}</span>}
+        </button>
+      </div>
+
       {confirmDelete ? (
-        <div ref={intoView} className="mt-5 mb-2 p-4 rounded-[14px] bg-bg">
+        <div ref={intoView} className="mt-3 mb-2 p-4 rounded-[14px] bg-bg">
           <RemoveListAsk name={list.name} people={list.active_members?.length ?? 1} isOwner={isOwner} lang={lang}
             onNo={() => setConfirmDelete(false)} onYes={onDeleteOrLeave} />
         </div>
       ) : (
-        <div className={`${block} mt-5 mb-2`}>
+        <div className={`${block} mt-3 mb-2`}>
           <button type="button" onClick={() => setConfirmDelete(true)}
             className="w-full min-h-[52px] px-4 text-left text-[15px] font-semibold cursor-pointer" style={{ color: "var(--color-important)" }}>
             {t(lang, isOwner ? "deleteList" : "leaveList")}

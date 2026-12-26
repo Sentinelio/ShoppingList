@@ -7,14 +7,20 @@ import { IS_DEMO, IS_SERVER_COPY, SERVER_APP_URL, type User } from "../../lib/po
 import { closeThenGo } from "../../lib/router";
 import { openOnServer } from "../../lib/sessionTransfer";
 import { setLook, useLook, type Look } from "../../lib/themeStore";
-import TextSizePicker from "../ui/TextSizePicker";
+import TextSizeButton from "../ui/TextSizeButton";
+import Sheet from "../ui/Sheet";
 import { flushKept } from "../../lib/outbox";
-import { tipsAgain } from "../../lib/tips";
-import { IconBack } from "../ui/icons";
+import { CURRENCIES, homeCurrency } from "../../lib/money";
+import { tourAgain } from "../../lib/tour";
+import { IconBack, IconChevronRight } from "../ui/icons";
 import Modal from "../ui/Modal";
 import AdminProfileSection from "./AdminProfileSection";
 
-type Updates = Partial<Pick<User, "name" | "lang" | "country" | "notification_prefs" | "admin_edit">>;
+type Updates = Partial<Pick<User, "name" | "lang" | "country" | "notification_prefs" | "admin_edit" | "home_currency">>;
+
+function currencyName(code: string, lang: string): string {
+  try { return `${code} · ${new Intl.DisplayNames([lang], { type: "currency" }).of(code)}`; } catch { return code; }
+}
 
 // #/settings — my profile: public ID, name, language, country, which
 // notifications I get, and sign out. A screen of its own (Back returns).
@@ -31,7 +37,9 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
   const [leaving, setLeaving] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
   const look = useLook();
-  const [tipsBack, setTipsBack] = useState(false);
+  const money = homeCurrency(user);
+  const [showNotif, setShowNotif] = useState(false);
+  const row = "w-full min-h-[52px] px-4 rounded-xl bg-card text-text text-[15px] flex items-center gap-3 text-left cursor-pointer active:brightness-90";
   const prefs = user.notification_prefs ?? {};
   const label = "text-[13px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block";
   const field = "w-full py-3 px-4 bg-card border border-border-light rounded-xl text-text text-[16px] outline-none focus:border-accent";
@@ -89,6 +97,13 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
               </select>
             </div>
           </div>
+          <div>
+            <label className={label} htmlFor="profile-money">{t(lang, "homeCurrency")}</label>
+            <select id="profile-money" value={money} onChange={e => onUpdate({ home_currency: e.target.value })} className={`${field} cursor-pointer`}>
+              {[...new Set([money, ...CURRENCIES])].map(c => <option key={c} value={c}>{currencyName(c, lang)}</option>)}
+            </select>
+            <p className="text-[13px] text-text-muted px-1 mt-1.5">{t(lang, "homeCurrencyHint")}</p>
+          </div>
         </section>
 
         <section>
@@ -104,19 +119,23 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
           </div>
         </section>
 
-        <section>
-          <h2 className={label} id="profile-size">{t(lang, "textSize")}</h2>
-          <TextSizePicker lang={lang} labelledBy="profile-size" />
-          <button type="button" onClick={() => { tipsAgain(); setTipsBack(true); }}
-            className="w-full min-h-12 mt-3 rounded-xl bg-card text-text text-[15px] font-semibold cursor-pointer">
-            💡 {t(lang, tipsBack ? "tipsAgainDone" : "tipsAgain")}
+        <section className="flex flex-col gap-2">
+          <TextSizeButton lang={lang} />
+          <button type="button" aria-haspopup="dialog" onClick={() => setShowNotif(true)} className={row}>
+            <span aria-hidden="true">🔔</span>
+            <span className="flex-1 min-w-0">{t(lang, "notifications")}</span>
+            <IconChevronRight size={18} className="text-text-muted" />
+          </button>
+          {/* It starts at once, on "My lists". */}
+          <button type="button" onClick={() => { tourAgain(); onBack(); }} className={row}>
+            <span aria-hidden="true">🎓</span>
+            <span className="flex-1 min-w-0">{t(lang, "tourAgain")}</span>
           </button>
         </section>
 
-        <section>
-          <h2 className={label}>{t(lang, "notifications")}</h2>
-          <p className="text-[13px] text-text-muted mb-2">{t(lang, "notifSettingsHint")}</p>
-          <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
+        <Sheet open={showNotif} onClose={() => setShowNotif(false)} title={t(lang, "notifications")} closeLabel={t(lang, "close")}>
+          <p className="text-[14px] text-text-soft mb-2">{t(lang, "notifSettingsHint")}</p>
+          <div className="rounded-[14px] bg-bg divide-y divide-border overflow-hidden">
             {OPTIONAL_PREFS.map(p => {
               const on = p.types.every(ty => prefs[ty] !== false);
               return (
@@ -134,7 +153,7 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
               </div>
             ))}
           </div>
-        </section>
+        </Sheet>
 
         {user.is_admin && !IS_DEMO && <AdminProfileSection user={user} onEditChange={on => onUpdate({ admin_edit: on })} />}
 

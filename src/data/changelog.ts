@@ -20,6 +20,22 @@ export const CHANGELOG: ChangelogEntry[] = [
     hash: "HEAD",
     date: "2026-12-26",
     type: "feat",
+    title: "Fewer buttons, a real tutorial, prices in your own currency",
+    details: [
+      "Tutorial that points at each button; it can be restarted from Settings",
+      "Light really is light where the browser darkens pages; right size on a folded phone that asks for the desktop site",
+      "Edit is under More options, which the Store tab has too; Share is in the list's menu; Delete bought items, in the list's settings",
+      "A ticked product flies to Bought; what is usually bought has its own tab instead of being suggested in the list",
+      "Letter size with a slider, notifications in their own window",
+      "Prices also show what they were in your currency, at the rate of the day they were written (National Bank of Poland)",
+      "A product's history is grouped by day",
+    ],
+  },
+  {
+    version: "v1.05",
+    hash: "9026271",
+    date: "2026-12-26",
+    type: "feat",
     title: "Works without a connection; easier to use",
     details: [
       "Opens without a connection; ticks, quantities, notes and new products wait on the phone and are sent when it is back",

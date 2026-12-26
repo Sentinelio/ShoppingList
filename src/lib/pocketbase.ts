@@ -248,6 +248,8 @@ export interface User {
   is_admin?: boolean;
   /** Admins: may write in lists they are not a member of (off = read-only; migration 1792540013). */
   admin_edit?: boolean;
+  /** Prices are also shown in it (lib/money.ts); "" = guessed. */
+  home_currency?: string;
   created_at: string;
   last_seen_at: string | null;
 }
@@ -318,6 +320,8 @@ export interface ItemPrice {
   store: string | null;
   price_value: number | null;
   currency: string;
+  /** Whose exchange rates count for it (set by the server). */
+  rate_day?: string;
   added_by: string | null;
   added_by_name: string | null;
   created_at: string;

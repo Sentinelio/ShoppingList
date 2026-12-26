@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getTextSize, TEXT_SIZES } from "../lib/textSize";
+import { zoomNow } from "../lib/textSize";
 
 // Height of the on-screen keyboard (px) covering the bottom of the layout
 // viewport. iOS Safari doesn't shrink the layout viewport when the keyboard
@@ -18,7 +18,7 @@ export function useKeyboardInset(active = true): number {
     const update = () => {
       const covered = window.innerHeight - (vv.height + vv.offsetTop);
       // Ignore sub-pixel noise and the iOS toolbar wobble.
-      setInset(covered > 40 ? Math.round(covered / TEXT_SIZES[getTextSize()]) : 0);
+      setInset(covered > 40 ? Math.round(covered / zoomNow()) : 0);
     };
     update();
     vv.addEventListener("resize", update);

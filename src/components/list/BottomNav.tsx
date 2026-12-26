@@ -37,6 +37,7 @@ export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, p
           return (
             <button
               key={id}
+              data-tour={id === "store" ? "store" : undefined}
               type="button"
               onClick={() => onTab(id)}
               aria-label={label}
@@ -44,6 +45,7 @@ export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, p
               className="relative flex-1 min-w-0 h-[60px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
             >
               <span
+                data-fly={id === "list" ? "list" : undefined}
                 className="w-16 h-8 rounded-full flex items-center justify-center transition-colors"
                 style={{
                   background: active ? "var(--color-accent-soft)" : "transparent",
@@ -63,6 +65,7 @@ export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, p
         })}
         <button
           type="button"
+          data-tour="add"
           onClick={onAdd}
           onAnimationEnd={onLanded}
           aria-label={t(lang, "addProduct")}

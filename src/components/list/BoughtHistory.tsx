@@ -3,6 +3,7 @@ import { t } from "../../data/i18n";
 import { primaryName, secondaryName } from "../../lib/names";
 import { formatQtyUnit } from "../../data/i18n";
 import { productKeyOf, type Purchase } from "../../hooks/usePurchases";
+import { byDay, dayKey, dayTitle } from "../../lib/days";
 import { IconChevronDown } from "../ui/icons";
 
 interface Props {
@@ -17,41 +18,18 @@ interface Props {
   onAddAgain: (p: Purchase) => void;
 }
 
-const dayKey = (iso: string) => {
-  const d = new Date(iso.replace(" ", "T"));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
 // Under "Bought": what was bought on earlier days (the list clears its
 // bought items; the purchase log keeps them), one folded block per day,
 // each product with "add again".
 export default function BoughtHistory({ purchases, listLang, userLang, lang, pendingKeys, listedItemIds, onAddAgain }: Props) {
   // Fixed for the life of the screen (impure clock reads stay out of render).
-  const [{ today, yesterday }] = useState(() => ({
-    today: dayKey(new Date().toISOString()),
-    yesterday: dayKey(new Date(Date.now() - 86400000).toISOString()),
-  }));
-  const days = useMemo(() => {
-    const map = new Map<string, Purchase[]>();
-    for (const p of purchases) {
-      const k = dayKey(p.bought_at);
-      // Today's purchases show in the list itself, unless already cleared.
-      if (k === today && listedItemIds.has(p.item_id)) continue;
-      (map.get(k) ?? map.set(k, []).get(k)!).push(p);
-    }
-    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [purchases, today, listedItemIds]);
+  const [now] = useState(Date.now);
+  // Today's purchases show in the list itself, unless already cleared.
+  const days = useMemo(() => byDay(purchases.filter(p => !(dayKey(p.bought_at) === dayKey(now) && listedItemIds.has(p.item_id))), p => p.bought_at),
+    [purchases, now, listedItemIds]);
   const [open, setOpen] = useState<string | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   if (!days.length) return null;
-
-  const fmt = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" });
-  const title = (k: string) => {
-    if (k === today) return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(0, "day");
-    if (k === yesterday) return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(-1, "day");
-    const [y, m, d] = k.split("-").map(Number);
-    return fmt.format(new Date(y, m - 1, d));
-  };
 
   return (
     <section className="mt-5">
@@ -63,7 +41,7 @@ export default function BoughtHistory({ purchases, listLang, userLang, lang, pen
             <div key={k} className="rounded-[14px] bg-card overflow-hidden">
               <button type="button" onClick={() => setOpen(isOpen ? "" : k)} aria-expanded={isOpen}
                 className="w-full min-h-[48px] flex items-center gap-2 px-4 cursor-pointer">
-                <span className="flex-1 text-left text-[14px] font-semibold text-text first-letter:uppercase">{title(k)}</span>
+                <span className="flex-1 text-left text-[14px] font-semibold text-text first-letter:uppercase">{dayTitle(k, lang, now)}</span>
                 <span className="text-[13px] text-text-muted tabular-nums">{rows.length}</span>
                 <IconChevronDown size={18} className={`text-text-muted transition-transform ${isOpen ? "" : "-rotate-90"}`} />
               </button>

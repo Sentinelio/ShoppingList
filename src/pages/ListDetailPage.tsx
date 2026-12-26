@@ -9,7 +9,7 @@ import { updateItem, deleteItem, addItemKept } from "../hooks/useItems";
 import { usePurchases, productKeyOf, type Purchase } from "../hooks/usePurchases";
 import BoughtHistory from "../components/list/BoughtHistory";
 import UsualProducts from "../components/list/UsualProducts";
-import TopProductsSheet from "../components/list/TopProductsSheet";
+import TopProducts from "../components/list/TopProducts";
 import { logItemChanges } from "../lib/itemData";
 import { t } from "../data/i18n";
 import { CATEGORY_ORDER } from "../data/categories";
@@ -27,16 +27,18 @@ import AddItemSheet from "../components/items/AddItemSheet";
 import ItemDetail from "../components/items/ItemDetail";
 import BottomNav, { type ListTab } from "../components/list/BottomNav";
 import { go, goBack, goBackOut, closeThenGo, backSteps, useBackToClose } from "../lib/router";
-import { startTips } from "../lib/tips";
+import { startTour } from "../lib/tour";
+import { flyToBought } from "../lib/onScreen";
+import type { ProductPane } from "../components/items/ProductOptions";
 import { removeCache } from "../lib/deviceCache";
-import Tip from "../components/list/Tip";
+import Tour from "../components/ui/Tour";
 import StoreTab from "../components/list/StoreTab";
 import MembersTab from "../components/list/MembersTab";
 import ShareSheet from "../components/list/ShareSheet";
 import ListMenu from "../components/list/ListMenu";
 import ListSettingsSheet from "../components/list/ListSettingsSheet";
 import ImportReceiptModal from "../components/receipts/ImportReceiptModal";
-import { IconBack, IconCamera, IconChevronDown, IconClose, IconMore, IconPlus, IconSearch, IconShare } from "../components/ui/icons";
+import { IconBack, IconCamera, IconChevronDown, IconClose, IconMore, IconPlus, IconSearch } from "../components/ui/icons";
 
 interface ListDetailPageProps {
   listId: string;
@@ -99,7 +101,6 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // Purchase log of this list (kept when bought items leave the list): the
   // history under "Bought", "Most bought", and the order of the categories.
   const { purchases: listPurchases, reload: reloadPurchases } = usePurchases({ listId, days: 120 });
-  const [showTop, setShowTop] = useState(false);
   const purchaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Categories bought most often in the last 90 days first; the usual
   // supermarket order breaks ties and places the never-bought ones.
@@ -116,6 +117,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   }, [listPurchases]);
   const listedItemIds = useMemo(() => new Set(items.map(i => i.id)), [items]);
   const pendingKeys = useMemo(() => new Set(items.filter(i => !i.checked && !i.unavailable).map(productKeyOf)), [items]);
+  const listedKeys = useMemo(() => new Set(items.filter(i => !i.checked).map(productKeyOf)), [items]);
   // "Add again" from the history or "Most bought".
   const addAgain = async (p: Purchase) => {
     if (!user) return;
@@ -132,13 +134,15 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   };
 
   const created = user?.created_at;
-  useEffect(() => { if (created) startTips(created); }, [created]);
+  useEffect(() => { if (created) startTour(created); }, [created]);
 
   const editingItem = itemId ? items.find(i => i.id === itemId) ?? null : null;
   const listRoute = { page: "list" as const, listId, tab: "list" as const };
   const closeItem = () => goBack(listRoute);
   // Product the Store tab opens on ("Mostrar en la tienda").
   const [storeStartId, setStoreStartId] = useState<string | null>(null);
+  // One of the product's screens, opened from the Store tab.
+  const [startPane, setStartPane] = useState<{ id: string; pane: ProductPane } | null>(null);
   // The Tienda tab has its own theme; Lista and Miembros share the list's.
   useThemeView(tab === "store" ? "store" : "list");
   const [filter, setFilter] = useState<Filter>("pending");
@@ -331,6 +335,8 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     if (checked) {
       const item = items.find(i => i.id === id);
       setLeaving(prev => new Set(prev).add(id));
+      // Once it has been seen crossed out.
+      setTimeout(() => flyToBought(id), 200);
       if (item) setJustBought({ id, name: item.translations?.[userLang] || item.original });
     } else {
       setJustBought(prev => (prev?.id === id ? null : prev));
@@ -356,7 +362,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     const before = items.find(i => i.id === deletedId);
     setItems(prev => prev.filter(i => i.id !== deletedId));
     if (itemId === deletedId) goBack(listRoute);
-    if (dropNew(deletedId)) return;
+    if (dropNew(deletedId)) return true;
     const deleted = await send(async () => {
       try { await settled(deletedId); await deleteItem(deletedId); } catch (err) {
         if (!isGone(err)) throw err; // gone: someone else deleted it first
@@ -364,6 +370,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     });
     if (deleted) forgetKept(deletedId);
     if (!deleted && before) setItems(prev => (prev.some(i => i.id === deletedId) ? prev : [...prev, before]));
+    return deleted;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- listRoute is derived from listId
   }, [items, setItems, itemId, listId, send]);
 
@@ -388,17 +395,24 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
 
   // "Borrar comprados". With the "next_trip" policy it also closes the
   // shopping trip: "No hay" items go back to "to buy".
-  const clearBought = () => {
-    items.filter(i => statusOf(i) === "bought").forEach(i => handleDelete(i.id));
-    if (list?.unavailable_policy === "next_trip") {
+  const clearBought = async () => {
+    const gone = await Promise.all(items.filter(i => statusOf(i) === "bought").map(i => handleDelete(i.id)));
+    if (gone.every(Boolean) && list?.unavailable_policy === "next_trip") {
       items.filter(i => i.unavailable).forEach(i => handleSetUnavailable(i.id, false));
     }
   };
 
   // The detail is a screen of its own (#/list/ID/item/ITEM): Back closes it.
   const openItem = useCallback((item: Item) => {
+    setStartPane(null);
     go({ page: "list", listId, tab: "list", itemId: item.id });
   }, [listId]);
+  // From the Store tab, which is still on that product when coming back.
+  const openPane = (item: Item, pane: ProductPane) => {
+    setStoreStartId(item.id);
+    setStartPane({ id: item.id, pane });
+    go({ page: "list", listId, tab: "list", itemId: item.id });
+  };
 
   const closeSearch = () => {
     setSearching(false);
@@ -508,11 +522,10 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             <button onClick={() => (tab === "list" ? goBack({ page: "lists", view: "home" }) : openTab("list"))} className={iconBtn} aria-label={t(lang, "back")}><IconBack /></button>
             <h1 className={`flex-1 min-w-0 line-clamp-2 break-words leading-[1.15] ${(list?.name.length ?? 0) > 9 ? "text-[16px]" : "text-[20px]"} font-bold text-text px-1`}>{list?.name ?? "…"}</h1>
             {/* With bigger letters these stay the same size: the name needs the room. */}
-            <div className="shrink-0 flex items-center gap-0.5" style={{ zoom: "calc(1 / var(--zoom, 1))" }}>
+            <div className="shrink-0 flex items-center gap-0.5" style={{ zoom: "calc(1 / var(--letters, 1))" }}>
             <button onClick={() => setSearching(true)} className={iconBtn} aria-label={t(lang, "search")}><IconSearch size={22} /></button>
             <button onClick={ro(() => setShowImportReceipt(true))} className={iconBtn} aria-label={t(lang, "importReceipt")}><IconCamera size={22} /></button>
-            <button onClick={() => setShowShare(true)} className={iconBtn} aria-label={t(lang, "share")}><IconShare size={22} /></button>
-            <button onClick={() => setShowMenu(true)} className={iconBtn} aria-label={t(lang, "more")} aria-haspopup="menu"><IconMore size={22} /></button>
+            <button data-tour="menu" onClick={() => setShowMenu(true)} className={iconBtn} aria-label={t(lang, "more")} aria-haspopup="menu"><IconMore size={22} /></button>
             </div>
           </>
         )}
@@ -551,7 +564,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         </div>
       ) : tab === "store" ? (
         <StoreTab items={storeItems} startItemId={storeStartId} listLang={shelfLang} userLang={userLang}
-          onBought={ro((id: string) => void tick(id, true))} onUnavailable={ro((id: string) => void markUnavailable(id, true))} />
+          onBought={ro((id: string) => void tick(id, true))} onUnavailable={ro((id: string) => void markUnavailable(id, true))} onOption={openPane} />
       ) : tab === "members" ? (
         <MembersTab
           list={list}
@@ -594,16 +607,23 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
               return (
                 <button
                   key={f.id}
+                  data-fly={f.id}
                   role="radio"
                   aria-checked={active}
                   onClick={() => setFilter(f.id)}
-                  className="flex-auto min-w-0 min-h-[44px] rounded-full text-[13px] leading-tight font-semibold px-1.5 cursor-pointer transition-colors"
+                  className="relative flex-auto min-w-0 min-h-[44px] rounded-full text-[13px] leading-tight font-semibold px-1.5 cursor-pointer transition-colors"
                   style={{
                     background: active ? "var(--color-accent-soft)" : "var(--color-card)",
                     color: active ? "var(--color-accent-ink)" : "var(--color-text-soft)",
                   }}
                 >
-                  {f.label} {counts[f.id]}
+                  {f.label}{f.id !== "unavailable" && ` ${counts[f.id]}`}
+                  {f.id === "unavailable" && counts.unavailable > 0 && (
+                    <span role="img" aria-label={`${t(lang, "notHere")}: ${counts.unavailable}`}
+                      className="absolute -top-1.5 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--color-danger-strong)] text-white text-[13px] font-bold flex items-center justify-center">
+                      {counts.unavailable}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -617,22 +637,23 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             ) : items.length === 0 && filter === "pending" ? (
               <div className="flex flex-col items-center justify-center min-h-full pb-10 text-center px-6 gap-5">
                 <p className="text-[20px] font-bold text-text">{t(lang, "emptyList")}</p>
-                <button type="button" onClick={ro(() => setShowAdd(true))} aria-label={t(lang, "addFirstProduct")}
+                <button type="button" data-tour="add" onClick={ro(() => setShowAdd(true))} aria-label={t(lang, "addFirstProduct")}
                   className="first-add w-24 h-24 rounded-[28px] flex items-center justify-center text-on-accent cursor-pointer"
                   style={{ background: "var(--color-accent)" }}>
                   <IconPlus size={52} strokeWidth={2.6} />
                 </button>
                 <p className="text-[16px] text-text-soft max-w-[280px]">{t(lang, "addFirstProduct")}</p>
               </div>
-            ) : categoryGroups.length === 0 ? (
+            ) : filter === "unavailable" && !counts.unavailable ? null : categoryGroups.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center px-6">
                 <div className="text-5xl mb-3 opacity-40">{filter === "pending" && items.length > 0 && !counts.unavailable ? "🎉" : "🛒"}</div>
                 <p className="text-text-soft font-medium">
                   {filter !== "pending" ? t(lang, "emptyFilter") : counts.unavailable ? t(lang, "onlyUnavailable").replace("{n}", String(counts.unavailable)) : t(lang, "allBought")}
                 </p>
               </div>
-            ) : (
-              categoryGroups.map(group => {
+            ) : (<>
+              {filter === "unavailable" && <h2 className="px-1 pt-1 text-[15px] font-semibold text-text-soft">🚫 {t(lang, "notHere")} <span className="tabular-nums">{counts.unavailable}</span></h2>}
+              {categoryGroups.map(group => {
                 const collapsed = collapsedCategories.has(group.key);
                 return (
                   <section key={group.key} className="mb-3">
@@ -658,14 +679,19 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                     )}
                   </section>
                 );
-              })
-            )}
-            {filter === "pending" && !loading && !readOnly && (
-              <UsualProducts key={listId} listId={listId} purchases={listPurchases} items={items} listLang={shelfLang} userLang={userLang} onAdd={p => void addAgain(p)} />
+              })}
+            </>)}
+            {/* Only for whoever comes to look for it: under the list it was
+                in the way. */}
+            {filter === "unavailable" && !loading && user && (
+              <>
+                {!readOnly && <UsualProducts key={listId} listId={listId} purchases={listPurchases} items={items} listLang={shelfLang} userLang={userLang} onAdd={p => void addAgain(p)} />}
+                <TopProducts listId={listId} userId={user.id} listLang={shelfLang} userLang={userLang} lang={lang} listedKeys={listedKeys} onAdd={ro((p: Purchase) => void addAgain(p))} />
+              </>
             )}
             {filter === "bought" && !loading && (
               <BoughtHistory purchases={listPurchases} listLang={shelfLang} userLang={userLang} lang={lang}
-                pendingKeys={pendingKeys} listedItemIds={listedItemIds} onAddAgain={p => void addAgain(p)} />
+                pendingKeys={pendingKeys} listedItemIds={listedItemIds} onAddAgain={ro((p: Purchase) => void addAgain(p))} />
             )}
           </main>
         </>
@@ -690,9 +716,8 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         </div>
       )}
 
-      {tab === "list" && !showAdd && !itemId && !searching && !stillBought && filter === "pending" && !readOnly && (
-        <Tip lang={lang} onShare={() => setShowShare(true)}
-          ready={{ tick: counts.pending > 0, open: counts.pending > 0, share: items.length >= 3 && members.length === 1 }} />
+      {tab === "list" && !loading && !showAdd && !itemId && !searching && !leaving.size && filter === "pending" && !readOnly && (
+        <Tour lang={lang} ready={{ add: true, tick: counts.pending > 0, open: counts.pending > 0, store: items.length > 0, menu: items.length > 0 }} />
       )}
 
       <BottomNav tab={tab} onLanded={() => setWasEmpty(false)}
@@ -723,6 +748,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       <ItemDetail
         item={editingItem}
         open={editingItem !== null}
+        startPane={startPane && startPane.id === itemId ? startPane.pane : undefined}
         onClose={closeItem}
         listName={list?.name}
         userLang={userLang}
@@ -743,21 +769,14 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         lang={lang}
         sortByCategory={sortByCategory}
         onToggleSort={toggleSort}
-        boughtCount={counts.bought}
-        onClearBought={ro(clearBought)}
+        onShare={() => setShowShare(true)}
         onArchive={async () => {
           // Personal: hides the list from my home only.
           try { await archiveList(listId, true); } catch (err) { console.error("[archiveList]", err); setSaveFailed(true); return; }
           go({ page: "lists", view: "home" }, { replace: true });
         }}
         onSettings={() => setShowSettings(true)}
-        onMostBought={() => setShowTop(true)}
       />
-
-      {user && (
-        <TopProductsSheet open={showTop} onClose={() => setShowTop(false)} listId={listId} userId={user.id}
-          listLang={shelfLang} userLang={userLang} lang={lang} pendingKeys={pendingKeys} onAdd={ro(addAgain)} />
-      )}
 
       <ShareSheet
         open={showShare}
@@ -778,6 +797,8 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         userCountry={user?.country ?? ""}
         isOwner={isOwner}
         onChange={changeList}
+        boughtCount={counts.bought}
+        onClearBought={ro(clearBought)}
         onDeleteOrLeave={async () => {
           try { if (user) await exitList(listId, user.id); } catch (err) {
             if (!isGone(err)) { // gone already: nothing left to do

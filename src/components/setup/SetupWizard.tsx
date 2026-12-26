@@ -1,4 +1,4 @@
-import TextSizePicker from "../ui/TextSizePicker";
+import TextSizeButton from "../ui/TextSizeButton";
 import { useEffect, useState, useMemo } from "react";
 import { useAuth, NoStorageError } from "../../hooks/useAuth";
 import { t, type Lang, strings } from "../../data/i18n";
@@ -189,10 +189,7 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
             <p className="text-[13px] text-text-muted px-1">{t(ui, "setupCountryHint")}</p>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <span id="setup-size" className="text-sm font-semibold text-text-soft px-1">{t(ui, "textSize")}</span>
-            <TextSizePicker lang={ui} labelledBy="setup-size" />
-          </div>
+          <TextSizeButton lang={ui} />
         </div>
 
         <button

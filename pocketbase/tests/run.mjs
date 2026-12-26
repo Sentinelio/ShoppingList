@@ -1116,6 +1116,23 @@ await test("avatars and other sites' links are refused", async () => {
   await rejects(A.pb.send("/api/babelcart/photo-link", { method: "POST", body: { url: "https://127.0.0.1/a.jpg" } }), [400], "private address");
 });
 
+section("Exchange rates");
+await test("only the server says whose day's rates a price has, and it never changes", async () => {
+  const it = await A.pb.collection("items").create({ list_id: list.id, original: "ser", translations: { en: "cheese" }, category: "dairy", added_by: A.id });
+  const p = await A.pb.collection("item_prices").create({ item_id: it.id, store: "Lidl", price_value: 5, currency: "PLN", added_by: A.id, rate_day: "1999-01-01" });
+  assert(p.rate_day !== "1999-01-01", "taken from the phone");
+  const q = await A.pb.collection("item_prices").update(p.id, { rate_day: "1999-01-01" });
+  assert(q.rate_day === p.rate_day, "changed later");
+  await A.pb.collection("items").delete(it.id);
+});
+await test("nobody writes the rates, and only signed-in people read them", async () => {
+  await rejects(A.pb.collection("exchange_rates").create({ day: "2001-01-01", rates: { PLN: 1 } }), [400, 403], "create");
+  await A.pb.collection("exchange_rates").getList(1, 1);
+  const guest = new PocketBase(URL_);
+  const seen = await guest.collection("exchange_rates").getList(1, 1).catch(() => ({ totalItems: 0 }));
+  assert(!seen.totalItems, "read by a guest");
+});
+
 section("Deleting");
 await test("non-owner can't delete the list", async () => {
   await rejects(B.pb.collection("lists").delete(list.id), [400, 403, 404], "member deletes list");

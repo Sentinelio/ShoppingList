@@ -166,6 +166,7 @@ export function paletteVars(p: Palette): Record<string, string> {
     // Borders and overlays follow the text colour, so they work on light too.
     "--color-border": `color-mix(in srgb, ${c.text} 7%, transparent)`,
     "--color-border-light": `color-mix(in srgb, ${c.text} 11%, transparent)`,
-    "color-scheme": p.mode,
+    // "only": the browser must not darken a light palette by itself.
+    "color-scheme": p.mode === "light" ? "only light" : "dark",
   };
 }

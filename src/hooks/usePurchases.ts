@@ -18,6 +18,7 @@ export interface Purchase {
   unit: string;
   price: number;
   currency: string;
+  rate_day?: string;
   bought_at: string;
   expand?: { user_id?: { name?: string } };
 }
@@ -42,6 +43,7 @@ export function productKeyOf(x: { original?: string; translations?: Record<strin
 export function usePurchases({ listId, productKey, days, userId, enabled = true }: PurchaseQuery) {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!enabled || IS_DEMO) { setPurchases([]); setLoading(false); return; }
@@ -56,12 +58,14 @@ export function usePurchases({ listId, productKey, days, userId, enabled = true 
         filter: parts.length ? pb.filter(parts.join(" && "), params) : "",
         sort: "-bought_at",
         expand: "user_id",
-        fields: "id,list_id,user_id,item_id,product_key,original,translations,category,qty,unit,price,currency,bought_at,expand.user_id.name",
+        fields: "id,list_id,user_id,item_id,product_key,original,translations,category,qty,unit,price,currency,rate_day,bought_at,expand.user_id.name",
         batch: 1000,
       });
       setPurchases(rows);
+      setFailed(false);
     } catch (err) {
       console.error("[usePurchases]", err);
+      setFailed(true);
     }
     setLoading(false);
   }, [listId, productKey, days, userId, enabled]);
@@ -69,7 +73,7 @@ export function usePurchases({ listId, productKey, days, userId, enabled = true 
   useEffect(() => { void load(); }, [load]);
   useRefreshOnReturn(load);
 
-  return { purchases, loading, reload: load };
+  return { purchases, loading, failed, reload: load };
 }
 
 export interface ProductTally {

@@ -86,14 +86,10 @@ const asScope = (s: string | ProductScope): ProductScope => (typeof s === "strin
 
 export async function getItemPrices(scope: string | ProductScope): Promise<ItemPrice[]> {
   if (IS_DEMO) return [];
-  try {
-    return await pb.collection("item_prices").getFullList<ItemPrice>({
-      filter: scopeFilter(asScope(scope)),
-      sort: "-created_at",
-    });
-  } catch {
-    return [];
-  }
+  return pb.collection("item_prices").getFullList<ItemPrice>({
+    filter: scopeFilter(asScope(scope)),
+    sort: "-created_at",
+  });
 }
 
 // ── COMMENTS ───────────────────────────────────────────────────────────
@@ -122,14 +118,10 @@ export async function deleteItemComment(commentId: string): Promise<void> {
 
 export async function getItemComments(scope: string | ProductScope): Promise<ItemComment[]> {
   if (IS_DEMO) return [];
-  try {
-    return await pb.collection("item_comments").getFullList<ItemComment>({
-      filter: scopeFilter(asScope(scope)),
-      sort: "created_at",
-    });
-  } catch {
-    return [];
-  }
+  return pb.collection("item_comments").getFullList<ItemComment>({
+    filter: scopeFilter(asScope(scope)),
+    sort: "created_at",
+  });
 }
 
 // ── HISTORY ────────────────────────────────────────────────────────────
@@ -155,14 +147,10 @@ export async function logItemHistory(params: {
 
 export async function getItemHistory(scope: string | ProductScope): Promise<ItemHistoryEvent[]> {
   if (IS_DEMO) return [];
-  try {
-    return await pb.collection("item_history").getFullList<ItemHistoryEvent>({
-      filter: scopeFilter(asScope(scope)),
-      sort: "-created_at",
-    });
-  } catch {
-    return [];
-  }
+  return pb.collection("item_history").getFullList<ItemHistoryEvent>({
+    filter: scopeFilter(asScope(scope)),
+    sort: "-created_at",
+  });
 }
 
 /** The product's history (and the purchases of its page) after changes that
@@ -359,9 +347,9 @@ const COUNTRY_CURRENCY: Record<string, string> = {
   // Eurozone
   ES: "EUR", FR: "EUR", DE: "EUR", IT: "EUR", PT: "EUR", NL: "EUR", BE: "EUR",
   AT: "EUR", IE: "EUR", FI: "EUR", GR: "EUR", LU: "EUR", MT: "EUR", CY: "EUR",
-  SK: "EUR", SI: "EUR", EE: "EUR", LV: "EUR", LT: "EUR", HR: "EUR",
+  SK: "EUR", SI: "EUR", EE: "EUR", LV: "EUR", LT: "EUR", HR: "EUR", BG: "EUR",
   // Non-euro EU
-  PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", BG: "BGN", DK: "DKK", SE: "SEK",
+  PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", DK: "DKK", SE: "SEK",
   // Others
   GB: "GBP", US: "USD", CA: "CAD", MX: "MXN", AR: "ARS", BR: "BRL", CL: "CLP",
   CO: "COP", PE: "PEN", JP: "JPY", CN: "CNY", KR: "KRW", IN: "INR", AU: "AUD",

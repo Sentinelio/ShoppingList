@@ -50,6 +50,7 @@ onRecordAfterCreateSuccess((e) => {
       if (rows.length) {
         rows[0].set("price", price)
         rows[0].set("currency", e.record.getString("currency") || "EUR")
+        rows[0].set("rate_day", e.record.getString("rate_day"))
         e.app.save(rows[0])
       }
     } catch (err) {
