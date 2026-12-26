@@ -1,4 +1,3 @@
-import TextSizeButton from "../ui/TextSizeButton";
 import { useEffect, useState, useMemo } from "react";
 import { useAuth, NoStorageError } from "../../hooks/useAuth";
 import { t, type Lang, strings } from "../../data/i18n";
@@ -188,8 +187,6 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
             </div>
             <p className="text-[13px] text-text-muted px-1">{t(ui, "setupCountryHint")}</p>
           </div>
-
-          <TextSizeButton lang={ui} />
         </div>
 
         <button
