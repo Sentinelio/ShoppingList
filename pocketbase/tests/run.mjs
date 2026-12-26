@@ -634,6 +634,47 @@ await test("ticked twice at once, it is one purchase; ticked again after unticki
   eq(await log(), 1, "again");
   await A.pb.collection("lists").delete(list.id);
 });
+await test("what was done without a connection counts from when it was done, by the server's clock", async () => {
+  const list = await A.pb.collection("lists").create({ name: "Offline", created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() });
+  const add = () => A.pb.collection("items").create({ list_id: list.id, original: "Milk", translations: { en: "Milk" }, category: "dairy", added_by: A.id });
+  // `skew`: how wrong the phone's clock is; `ago`: minutes since the touch.
+  const send = (id, checked, ago, skew = 0) => {
+    const now = Date.now() + skew, touched = now - ago * 60e3;
+    return A.pb.collection("items").update(id, { checked, checked_at: checked ? new Date(touched).toISOString() : null, touched_at: touched, sent_at: now }, { requestKey: null });
+  };
+  const at = (r) => Math.round((Date.now() - new Date(r.checked_at.replace(" ", "T"))) / 60e3);
+  const log = async (id) => (await A.pb.collection("purchases").getFullList({ filter: A.pb.filter("item_id = {:i}", { i: id }), requestKey: null })).length;
+  for (const skew of [0, -3 * 864e5, 5 * 365 * 864e5]) {
+    const item = await add();
+    eq(at(await send(item.id, true, 30, skew)), 30, `ticked half an hour ago, clock off by ${skew}`);
+    eq((await send(item.id, false, 0, skew)).checked, false, "unticked now");
+    eq(await log(item.id), 0, "and undone");
+  }
+  const item = await add();
+  eq(at(await A.pb.collection("items").update(item.id, { checked: true, checked_at: new Date(Date.now() + 864e5).toISOString() })), 0, "never in the future");
+  const late = await send(item.id, false, 40);
+  eq([late.checked, await log(item.id)], [true, 1], "an old untick doesn't undo a later purchase");
+  eq((await send(item.id, false, 0)).checked, false, "a new one does");
+  await A.pb.collection("lists").delete(list.id);
+});
+await test("a price written before ticking goes to that purchase; next_trip keeps what was marked just now", async () => {
+  const list = await A.pb.collection("lists").create({ name: "Trip", created_by: A.id, unavailable_policy: "next_trip", code: randomBytes(3).toString("hex").toUpperCase() });
+  const add = (en) => A.pb.collection("items").create({ list_id: list.id, original: en, translations: { en }, category: "dairy", added_by: A.id });
+  const price = (id, value) => A.pb.collection("item_prices").create({ item_id: id, store: "Lidl", price_value: value, currency: "PLN", added_by: A.id, added_by_name: "A" });
+  const log = (id) => A.pb.collection("purchases").getFullList({ filter: A.pb.filter("item_id = {:i}", { i: id }), requestKey: null });
+  const milk = await add("Milk"), old = await add("Tea"), now = await add("Salt");
+  await price(milk.id, 4);
+  eq((await log(milk.id)).length, 0, "nothing bought yet");
+  await A.pb.collection("items").update(old.id, { unavailable: true, unavailable_at: new Date(Date.now() - 5 * 36e5).toISOString() });
+  await A.pb.collection("items").update(now.id, { unavailable: true });
+  await A.pb.collection("items").update(milk.id, { checked: true });
+  eq((await log(milk.id)).map((p) => [p.price, p.currency]), [[4, "PLN"]], "with its price");
+  await price(milk.id, 5);
+  eq((await log(milk.id)).map((p) => p.price), [5], "corrected afterwards");
+  const back = async (id) => (await A.pb.collection("items").getOne(id)).unavailable;
+  eq([await back(old.id), await back(now.id)], [false, true], "yesterday's is back, today's stays");
+  await A.pb.collection("lists").delete(list.id);
+});
 await test("translate no longer calls the AI for people's products", async () => {
   await rejects(A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "lehe", langs: ["es"] } }), [503], "translate");
 });
@@ -830,6 +871,7 @@ await test("policy next_trip: a check within 3 h keeps them", async () => {
 if (ADMIN_EMAIL) {
   await test("policy next_trip: the first check after > 3 h brings them back", async () => {
     await su.collection("lists").update(nhList.id, { last_checked_at: hoursAgo(4) });
+    await su.collection("items").update(nhX.id, { unavailable_at: hoursAgo(4) }); // marked in the trip before
     await A.pb.collection("items").update(nhY.id, { checked: false, checked_at: "" });
     await A.pb.collection("items").update(nhY.id, { checked: true, checked_at: new Date().toISOString() });
     const x = await A.pb.collection("items").getOne(nhX.id);

@@ -87,9 +87,9 @@ function PhotosScreen({ item, name, shelfName, lang, onClose }: Omit<Props, "cla
         )}
         {list.map(p => (
           <figure key={p.url} className="shrink-0 rounded-2xl bg-card overflow-hidden">
-            <img src={p.url} alt={name} loading="lazy" referrerPolicy="no-referrer" className="w-full min-h-[160px] max-h-[70dvh] object-contain"
+            <img src={p.url} alt={name} loading="lazy" referrerPolicy="no-referrer" className="w-full min-h-[160px] max-h-[calc(70dvh/var(--zoom,1))] object-contain"
               onError={() => drop(p.url)} />
-            <figcaption className="px-3 py-1.5 text-[11px] text-text-muted truncate">{p.credit}</figcaption>
+            <figcaption className="px-3 py-1.5 text-[13px] text-text-muted truncate">{p.credit}</figcaption>
           </figure>
         ))}
         {photos !== null && (askGoogle ? (

@@ -121,7 +121,7 @@ export const PRODUCT_EMOJIS: [string, string, string][] = [
   ["cinnamon|canela|cynamon|zimt","🥔","#864"],
   ["baking powder|levadura quimica","🧁","#ca8"],
   // Household
-  ["detergent|detergente|plyn do|płyn do","🧴","#5ae"],
+  ["washing powder|detergent|detergente|plyn do|płyn do","🧴","#5ae"],
   ["soap|jabon|jabón|mydlo|mydło|seife","🧴","#8be"],
   ["shampoo|champu|champú|szampon","🧴","#a8e"],
   ["toothpaste|pasta de dientes|pasta do zebow|pasta do zębów","🧴","#5ae"],

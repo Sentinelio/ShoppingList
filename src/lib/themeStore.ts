@@ -10,6 +10,7 @@
 // background, sheets and the iOS overscroll area follow) or with a
 // data-theme-view attribute on a container (the product detail).
 
+import { applyTextSize } from "./textSize";
 import { useEffect, useSyncExternalStore } from "react";
 import {
   DEFAULT_THEME_IDS,
@@ -112,6 +113,7 @@ function changed() {
 // main.tsx calls this after applying the server's app_config, so it reads
 // the fresh copy rather than the one read at import time.
 export function initThemes() {
+  applyTextSize();
   current = readSelection();
   applyCss(current);
 }

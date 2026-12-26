@@ -23,8 +23,9 @@ function release(app, filter, params) {
   return rows.length
 }
 
-function releaseList(app, listId) {
-  return release(app, "list_id = {:list}", { list: listId })
+// Only what was marked before `before`.
+function releaseList(app, listId, before) {
+  return release(app, "list_id = {:list} && unavailable_at < {:before}", { list: listId, before: pbDate(before) })
 }
 
 // "next_day" lists: items marked before today (server local time) go back.

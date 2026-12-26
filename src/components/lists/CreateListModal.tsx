@@ -49,7 +49,7 @@ export default function CreateListModal({
   };
 
   return (
-    <Modal open={open} onClose={handleClose}>
+    <Modal label={t(lang, "newList")} open={open} onClose={handleClose}>
       <h2 className="text-text font-bold text-lg mb-4">{t(lang, "newList")}</h2>
 
       <form onSubmit={handleSubmit} className="space-y-5">

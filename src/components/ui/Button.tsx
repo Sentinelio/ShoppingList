@@ -10,7 +10,7 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "cla
 const variantClasses = {
   primary: "bg-accent text-on-accent active:brightness-90",
   secondary: "bg-card border border-border-light text-text active:brightness-90",
-  danger: "bg-danger text-white active:brightness-90",
+  danger: "bg-[var(--color-danger-strong)] text-white active:brightness-90",
   ghost: "bg-transparent text-text-soft active:bg-border",
 } as const;
 

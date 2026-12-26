@@ -157,7 +157,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Network or server trouble: keep the credentials. Go on with the
         // cached session if there is one, otherwise ask to retry (never
         // fall through to the setup wizard, which would create a 2nd account).
-        const cached = currentUser();
+        // Expired is enough to look at what this device kept; keepAlive
+        // renews it when the connection is back.
+        const cached = currentUser() ?? (isNetworkError(err) ? (pb.authStore.record as unknown as User | null) : null);
         if (cached) setUser(cached);
         else setAuthError(isNetworkError(err) ? "network" : "other");
       })
@@ -239,10 +241,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (IS_DEMO || !user) return;
     let busy = false;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const keepAlive = async () => {
       const creds = readCreds();
       if (busy || !creds || (pb.authStore.token && !isTokenExpired(pb.authStore.token, 24 * 3600))) return;
       busy = true;
+      clearTimeout(again);
       try {
         if (pb.authStore.isValid) await pb.collection("users").authRefresh();
         else await pb.collection("users").authWithPassword(creds.email, creds.password);
@@ -251,6 +255,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await pb.collection("users").authWithPassword(creds.email, creds.password);
         } catch (err2) {
           console.error("[auth] could not renew the session", err, err2);
+          // The account is gone: starting again deals with it (above).
+          if (isRejectedCredentials(err2)) { restartApp(); return; }
+          if (!pb.authStore.isValid) again = setTimeout(keepAlive, 20_000);
         }
       } finally {
         busy = false;
@@ -265,6 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", keepAlive);
       clearInterval(timer);
+      clearTimeout(again);
     };
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- re-arm per account, not per profile edit
 

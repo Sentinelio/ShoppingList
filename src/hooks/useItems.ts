@@ -1,4 +1,5 @@
 import { pb, IS_DEMO, type Item } from "../lib/pocketbase";
+import { keepNew } from "../lib/outbox";
 import { demoAddItem, demoUpdateItem, demoDeleteItem, demoCheckDuplicate } from "../lib/demoStore";
 
 export interface AddItemParams {
@@ -39,9 +40,20 @@ export async function addItem(params: AddItemParams): Promise<Item> {
   return pb.collection("items").create<Item>(row);
 }
 
+/** The same, waiting on this device when there is no connection. Its
+ *  "added" line in the product's history goes with it. */
+export async function addItemKept(params: AddItemParams): Promise<Item> {
+  if (IS_DEMO) return demoAddItem(params);
+  return keepNew({
+    list_id: params.listId, original: params.original, translations: params.translations, category: params.category,
+    qty: params.qty, unit: params.unit, note: params.note, brand: params.brand ?? "", photo: params.photo ?? null,
+    important: !!params.important, unavailable: false, unavailable_at: null, added_by: params.addedBy, added_by_name: params.addedByName,
+  });
+}
+
 export async function updateItem(
   itemId: string,
-  updates: Partial<Pick<Item, "original" | "translations" | "category" | "qty" | "unit" | "note" | "photo" | "important" | "checked" | "brand" | "checked_at" | "unavailable">>,
+  updates: Partial<Pick<Item, "original" | "translations" | "category" | "qty" | "unit" | "note" | "photo" | "important" | "checked" | "brand" | "checked_at" | "unavailable" | "unavailable_at">>,
 ): Promise<Item> {
   if (IS_DEMO) {
     const result = demoUpdateItem(itemId, updates);
@@ -50,23 +62,6 @@ export async function updateItem(
   }
 
   return pb.collection("items").update<Item>(itemId, updates);
-}
-
-export async function toggleItem(itemId: string, checked: boolean): Promise<Item> {
-  if (typeof navigator !== "undefined" && navigator.vibrate) {
-    navigator.vibrate(10);
-  }
-
-  if (IS_DEMO) {
-    const result = demoUpdateItem(itemId, { checked });
-    if (!result) throw new Error("Item not found");
-    return result;
-  }
-
-  return pb.collection("items").update<Item>(itemId, {
-    checked,
-    checked_at: checked ? new Date().toISOString() : null,
-  });
 }
 
 export async function deleteItem(itemId: string): Promise<void> {

@@ -87,7 +87,7 @@ export default function JoinListModal({
 
   if (state === "request_sent") {
     return (
-      <Modal open={open} onClose={handleClose}>
+      <Modal label={t(lang, "joinList")} open={open} onClose={handleClose}>
         <div className="flex flex-col items-center text-center py-4">
           <div className="text-[44px] mb-3">✅</div>
           <h2 className="text-text font-bold text-lg mb-1">
@@ -110,7 +110,7 @@ export default function JoinListModal({
 
   if (state === "not_found") {
     return (
-      <Modal open={open} onClose={handleClose}>
+      <Modal label={t(lang, "joinList")} open={open} onClose={handleClose}>
         <div className="flex flex-col items-center text-center py-4">
           <div className="text-[44px] mb-3">❌</div>
           <h2 className="text-[var(--color-danger-ink)] font-bold text-lg mb-1">
@@ -133,7 +133,7 @@ export default function JoinListModal({
 
   if (state === "already_pending") {
     return (
-      <Modal open={open} onClose={handleClose}>
+      <Modal label={t(lang, "joinList")} open={open} onClose={handleClose}>
         <div className="flex flex-col items-center text-center py-4">
           <div className="text-[44px] mb-3">⏳</div>
           <h2 className="text-text font-bold text-lg mb-1">
@@ -155,7 +155,7 @@ export default function JoinListModal({
   }
 
   return (
-    <Modal open={open} onClose={handleClose}>
+    <Modal label={t(lang, "joinList")} open={open} onClose={handleClose}>
       <h2 className="text-text font-bold text-lg mb-1">
         {t(lang, "joinList")}
       </h2>

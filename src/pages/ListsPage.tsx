@@ -5,9 +5,10 @@ import { useLists, exitList, useMyPendingRequests, cancelJoinRequest, archiveLis
 import { useListsOverview, usedAgo, type ListOverview } from "../hooks/useListsOverview";
 import { t } from "../data/i18n";
 import type { Lang } from "../data/i18n";
-import { CHANGELOG } from "../data/changelog";
+import { APP_VERSION } from "../data/version";
 import NotificationsPage from "../components/notifications/NotificationsPage";
 import ProfilePage from "../components/lists/ProfilePage";
+import { onSentLater } from "../lib/outbox";
 import { go, goBack, type HomeView } from "../lib/router";
 import { useNotifications } from "../lib/notifications";
 import Avatar from "../components/ui/Avatar";
@@ -53,7 +54,17 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
   const notif = useNotifications(user?.id);
   const home = { page: "lists" as const, view: "home" as const };
   const [askRemove, setAskRemove] = useState<ListOverview | null>(null);
-  const { overview, ready: overviewReady, reload, setOverview } = useListsOverview(lists, user?.id);
+  const { overview, ready: overviewReady, failed: overviewFailed, reload, setOverview } = useListsOverview(lists, user?.id);
+
+  // Something kept without a connection that the server didn't want (out of
+  // that list, or it is gone).
+  const [refused, setRefused] = useState(false);
+  useEffect(() => onSentLater((_, no) => { if (no) setRefused(true); void reload(); }), [reload]);
+  useEffect(() => {
+    if (!refused) return;
+    const id = setTimeout(() => setRefused(false), 10_000);
+    return () => clearTimeout(id);
+  }, [refused]);
 
   const handleCreated = (listId: string) => {
     refresh();
@@ -122,7 +133,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         </span>
       ))}
       {o.members.length > 3 && (
-        <span className="w-6 h-6 rounded-full ring-2 ring-card bg-bg text-[10px] font-bold text-text-soft flex items-center justify-center">
+        <span className="w-6 h-6 rounded-full ring-2 ring-card bg-bg text-[13px] font-bold text-text-soft flex items-center justify-center">
           +{o.members.length - 3}
         </span>
       )}
@@ -150,8 +161,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
 
   const section = "text-[13px] font-bold uppercase tracking-wide px-1 mb-2 mt-5";
   const userAvatar = (
-    <span className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold"
-      style={{ background: user?.avatar_color || "var(--color-accent)" }}>
+    <span className="w-10 h-10 rounded-full flex items-center justify-center font-bold"
+      style={{ background: user?.avatar_color || "var(--color-accent)", color: "#1a1206" }}>
       {(user?.name || "?")[0].toUpperCase()}
     </span>
   );
@@ -198,8 +209,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
                     <div className="flex items-center gap-3">
                     {flagTile(o)}
                     <span className="flex-1 min-w-0">
-                      <span className="block truncate text-[15px] font-semibold text-text">{o.list.name}</span>
-                      <span className="block truncate text-[12px] text-text-muted">{toBuyLabel(o)}</span>
+                      <span className="line-clamp-2 break-words leading-tight text-[15px] font-semibold text-text">{o.list.name}</span>
+                      <span className="line-clamp-2 break-words leading-tight text-[13px] text-text-muted">{toBuyLabel(o)}</span>
                     </span>
                     </div>
                     <div className="flex justify-end gap-2 mt-2">
@@ -220,7 +231,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
             </div>
           )}
         </main>
-        <Modal open={!!askRemove} onClose={closeAsk}>
+        <Modal label={t(lang, "deleteThis")} open={!!askRemove} onClose={closeAsk}>
           {askRemove && (
             <RemoveListAsk name={askRemove.list.name} people={askRemove.members.length} isOwner={owns(askRemove)} lang={lang}
               onNo={closeAsk} onYes={() => { void handleDelete(askRemove.list.id); closeAsk(); }} />
@@ -233,14 +244,14 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
   return (
     <div className="fixed inset-0 bg-bg flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       {/* 2.1 top bar: title, Join, my avatar (opens my settings) */}
-      <header className="shrink-0 h-14 flex items-center gap-2 pl-4 pr-2">
-        <h1 className="flex-1 min-w-0 truncate text-[22px] font-bold text-text">{t(lang, "myLists")}</h1>
+      <header className="shrink-0 min-h-14 flex items-center gap-2 pl-4 pr-2">
+        <h1 className="flex-1 min-w-0 line-clamp-2 leading-[1.1] text-[22px] font-bold text-text">{t(lang, "myLists")}</h1>
         <button type="button" onClick={() => go({ page: "lists", view: "notifications" })}
           aria-label={notif.unread ? `${t(lang, "notifications")} (${notif.unread})` : t(lang, "notifications")}
           className="relative w-11 h-11 rounded-full flex items-center justify-center text-text-soft cursor-pointer active:bg-text/5">
           <IconBell size={22} />
           {notif.unread > 0 && (
-            <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold flex items-center justify-center"
+            <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[13px] font-bold flex items-center justify-center"
               style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
               {notif.unread > 9 ? "9+" : notif.unread}
             </span>
@@ -258,13 +269,18 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         </button>
       </header>
 
+      {refused && (
+        <p role="alert" className="shrink-0 mx-3 mb-2 rounded-xl px-4 py-3 text-[15px] font-semibold text-white" style={{ background: "var(--color-danger-strong)" }}>
+          {t(lang, "saveFailed")}
+        </p>
+      )}
       <main className="flex-1 overflow-y-auto px-3 pb-28">
-        {listsError && lists.length === 0 && !loading ? (
+        {(listsError && lists.length === 0 && !loading) || (overviewFailed && !overviewReady) ? (
           <div className="flex flex-col items-center justify-center py-20 text-center px-6">
             <div className="text-[44px] opacity-60 mb-3">📡</div>
             <p className="text-text font-semibold text-lg mb-1">{t(lang, "listsLoadFailed")}</p>
             <p className="text-text-muted text-sm max-w-[280px] mb-4">{t(lang, "listsLoadFailedHint")}</p>
-            <button type="button" onClick={() => refresh()}
+            <button type="button" onClick={() => { void refresh(); void reload(); }}
               className="h-11 px-5 rounded-xl text-[14px] font-bold cursor-pointer"
               style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
               {t(lang, "retry")}
@@ -299,8 +315,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
                     className="w-full flex items-center gap-3 px-3 min-h-[72px] py-2 text-left cursor-pointer active:bg-text/5">
                     {flagTile(o)}
                     <span className="flex-1 min-w-0">
-                      <span className="block truncate text-[16px] font-semibold text-text">{o.list.name}</span>
-                      <span className="block truncate text-[13px] mt-0.5">
+                      <span className="line-clamp-2 break-words leading-tight text-[16px] font-semibold text-text">{o.list.name}</span>
+                      <span className="line-clamp-2 break-words leading-tight text-[13px] mt-0.5">
                         <span style={{ color: o.toBuy ? "var(--color-accent-ink)" : "var(--color-text-soft)" }}>
                           {toBuyLabel(o)}
                         </span>
@@ -320,8 +336,8 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
                   {pendingRequests.map(pr => (
                     <div key={pr.list_id} className="flex items-center gap-3 px-3 min-h-[60px] py-2">
                       <span className="flex-1 min-w-0">
-                        <span className="block truncate text-[15px] font-semibold text-text">{pr.list_name}</span>
-                        <span className="block text-[12px]" style={{ color: pr.status === "rejected" ? "var(--color-danger-ink)" : "var(--color-text-muted)" }}>
+                        <span className="line-clamp-2 break-words leading-tight text-[15px] font-semibold text-text">{pr.list_name}</span>
+                        <span className="block text-[13px]" style={{ color: pr.status === "rejected" ? "var(--color-danger-ink)" : "var(--color-text-muted)" }}>
                           {pr.status === "rejected" ? t(lang, "statusRejected") : t(lang, "statusPending")}
                         </span>
                       </span>
@@ -354,7 +370,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
           userSelect: "none",
         }}
       >
-        {CHANGELOG[0]?.version ?? "v?"}
+        {APP_VERSION}
       </div>
 
       {/* Safari on iPhone, not installed: once, how to add it to the Home Screen */}

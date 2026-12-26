@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { asked, tooSoon } from "../../lib/doubleTap";
 import type { Item } from "../../lib/pocketbase";
 import { getLangFlag } from "../../data/langs";
@@ -22,7 +23,9 @@ import ProductPhotos from "./ProductPhotos";
 import ZoomablePhoto from "./ZoomablePhoto";
 import ItemPhoto from "./ItemPhoto";
 import EmojiImage from "../ui/EmojiImage";
-import { IconBack } from "../ui/icons";
+import { closeThenGo, useBackToClose } from "../../lib/router";
+import { usedAgo } from "../../hooks/useListsOverview";
+import { IconBack, IconChevronRight } from "../ui/icons";
 
 interface ItemDetailProps {
   /** Shown in the header: the ← goes back to this list. */
@@ -55,55 +58,20 @@ const SHOW_STYLE = {
   mineFontSize: 13, mineBg: undefined as string | undefined, mineBorderRadius: undefined as string | undefined,
   emojiFilter: undefined as string | undefined, emojiOpacity: undefined as number | undefined,
   toggleBorderTop: "1px solid var(--color-border)", toggleBg: undefined as string | undefined, toggleBorderRadius: undefined as string | undefined,
-  toggleBorder: undefined as string | undefined, toggleLabelColor: "var(--color-text-muted)", toggleLabelSize: 11, toggleLabelWeight: 700,
+  toggleBorder: undefined as string | undefined, toggleLabelColor: "var(--color-text-muted)", toggleLabelSize: 13, toggleLabelWeight: 700,
   bodyBg: undefined as string | undefined, listBorderRadius: undefined as string | undefined, listBorder: undefined as string | undefined, listMargin: undefined as string | undefined,
 };
 
-type DetailTab = "show" | "edit" | "price" | "trans" | "stats" | "comm" | "hist" | "del";
+type DetailTab = "show" | "edit" | "more" | "price" | "trans" | "stats" | "comm" | "hist" | "del";
 
-const TABS: { key: DetailTab; icon: string; label: TranslationKey }[] = [
-  { key: "show", icon: "📱", label: "tabShow" },
-  { key: "edit", icon: "✏️", label: "tabEdit" },
+// The less used screens of a product, under "More options".
+const MORE: { key: DetailTab; icon: string; label: TranslationKey }[] = [
   { key: "price", icon: "💰", label: "tabPrices" },
-  { key: "trans", icon: "🌍", label: "tabLangs" },
   { key: "stats", icon: "📊", label: "tabStats" },
   { key: "comm", icon: "💬", label: "tabComments" },
+  { key: "trans", icon: "🌍", label: "tabLangs" },
   { key: "hist", icon: "📋", label: "tabHistory" },
 ];
-
-// ── Side-tab styles (matching the lab phone preview) ─────────────────────
-const tabBarStyle: React.CSSProperties = {
-  width: 68,
-  background: "var(--color-bg)",
-  display: "flex",
-  flexDirection: "column",
-  gap: 2,
-  padding: "12px 3px 10px",
-  borderRight: "1px solid color-mix(in srgb, var(--color-text) 6%, transparent)",
-  flexShrink: 0,
-  overflowY: "auto",
-  overflowX: "hidden",
-};
-
-const tabBtnBase: React.CSSProperties = {
-  width: 62,
-  minHeight: 48,
-  flexDirection: "column",
-  gap: 1,
-  fontFamily: "inherit",
-  color: "var(--color-text-soft)",
-  borderRadius: 10,
-  border: "none",
-  background: "transparent",
-  cursor: "pointer",
-  fontSize: 16,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  position: "relative",
-  transition: "background 0.15s",
-  flexShrink: 0,
-};
 
 export default function ItemDetail({
   listName,
@@ -135,6 +103,12 @@ export default function ItemDetail({
   void _deleteStep; // used only for reset in useEffect
   const [activeTab, setActiveTab] = useState<DetailTab>("show");
   const sv = SHOW_STYLE;
+  // Every screen of the product is one step from it: ← and the phone's Back
+  // return to it (from the ones under "More options", to those).
+  const isMore = activeTab !== "show" && activeTab !== "edit" && activeTab !== "more";
+  const up = () => { setAskDelete(null); setFailed(false); setActiveTab(prev => (prev === "edit" || prev === "more" ? "show" : "more")); };
+  useBackToClose(open && !!item && activeTab !== "show", () => { if (activeTab === "edit") leave.current(); setActiveTab("show"); });
+  useBackToClose(open && !!item && isMore, () => up());
 
   // Fields the person has typed in and aren't saved yet: only those are sent,
   // so as not to undo what someone else changed meanwhile.
@@ -183,7 +157,7 @@ export default function ItemDetail({
     frequencyDays: fromLog.frequencyDays,
     lastPurchase: fromLog.lastPurchase,
     byUser: fromLog.byUser,
-    ...(logHasPrices ? { totalSpent: fromLog.totalSpent, averagePrice: fromLog.averagePrice, currency: fromLog.currency } : {}),
+    ...(logHasPrices ? { totalSpent: fromLog.totalSpent, averagePrice: fromLog.averagePrice, currency: fromLog.currency, pricedCount: fromLog.pricedCount } : {}),
   } : fromPrices;
 
   // Add price form state
@@ -365,6 +339,15 @@ export default function ItemDetail({
   useEffect(() => () => leave.current(), [itemId, open]);
   useEffect(() => { leave.current = () => { if (open && edited.current.size) void saveChanges(); }; });
 
+  // The phone may close the page once it is out of sight, without a word.
+  const keepTyped = useRef<() => void>(() => {});
+  useEffect(() => { keepTyped.current = () => { if (open) void saveFields(); }; });
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") keepTyped.current(); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+
   // A field nobody is typing in follows what others change.
   useEffect(() => {
     if (!item) return;
@@ -405,7 +388,7 @@ export default function ItemDetail({
           <div style={{ fontSize: 13, color: "var(--color-text-soft)", marginTop: 4 }}>{t(lang, "untranslated")}</div>
         )}
         {item.brand && (
-          <div style={{ fontSize: 11, color: "var(--color-text-soft)", marginTop: 4, fontStyle: "italic" }}>
+          <div style={{ fontSize: 13, color: "var(--color-text-soft)", marginTop: 4, fontStyle: "italic" }}>
             {item.brand}
           </div>
         )}
@@ -414,7 +397,7 @@ export default function ItemDetail({
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {item.photo ? (
           <ZoomablePhoto src={item.photo} name={primary} lang={lang} className="max-w-[70%]">
-            <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[30vh] rounded-[16px] object-contain" />
+            <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[calc(30vh/var(--zoom,1))] rounded-[16px] object-contain" />
           </ZoomablePhoto>
         ) : (
           <span style={{ filter: sv.emojiFilter, opacity: sv.emojiOpacity }}>
@@ -458,12 +441,20 @@ export default function ItemDetail({
       {/* The staff phrases live in the Store tab. */}
       <div style={{ flexShrink: 0, padding: "8px 12px max(0.5rem, env(safe-area-inset-bottom))" }}>
         <ProductPhotos item={item} name={capitalize(primary)} shelfName={shelfName || displayName} lang={lang} className="w-full" />
+        <div className="flex flex-wrap gap-2 mt-2">
+          {([["edit", "✏️", "tabEdit"], ["more", "⋯", "more"]] as const).map(([key, icon, label]) => (
+            <button key={key} type="button" aria-label={t(lang, label)} onClick={() => setActiveTab(key)}
+              className="flex-1 min-h-[52px] px-3 rounded-xl text-[16px] font-bold cursor-pointer bg-card border border-border-light text-text active:brightness-90">
+              <span aria-hidden="true">{icon} </span>{t(lang, label)}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
 
   // ── EDIT PANE ───────────────────────────────────────────────────────────
-  const labLabel: React.CSSProperties = { fontSize: 9, fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 };
+  const labLabel: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 };
   const labInput: React.CSSProperties = { background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", borderRadius: 10, padding: "12px 14px", fontSize: 14, color: "var(--color-text)", width: "100%", fontFamily: "inherit", outline: "none" };
   const labBtn: React.CSSProperties = { padding: 14, borderRadius: 12, background: "var(--color-accent)", color: "var(--color-on-accent)", fontWeight: 700, fontSize: 15, border: "none", width: "100%", cursor: "pointer", fontFamily: "inherit" };
 
@@ -576,11 +567,11 @@ export default function ItemDetail({
           ...(showShelf || shelfWord.toLowerCase() !== myWord.toLowerCase() ? [{ flag: countryFlag || getLangFlag(shelfLang), word: shelfWord, label: t(lang, "shelfLabel"), bg: "color-mix(in srgb, var(--color-shelf) 8%, transparent)", border: "color-mix(in srgb, var(--color-shelf) 20%, transparent)", color: "var(--color-shelf)" }] : []),
         ].map((row, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 12, background: row.bg, border: `1.5px solid ${row.border}` }}>
-            <span style={{ fontSize: 20 }}>{row.flag}</span><span style={{ fontSize: 17, fontWeight: 800, flex: 1, minWidth: 0, overflowWrap: "anywhere", color: row.color }}>{row.word}</span><span style={{ fontSize: 9, color: "var(--color-text-muted)", fontWeight: 600 }}>{row.label}</span>
+            <span style={{ fontSize: 20 }}>{row.flag}</span><span style={{ fontSize: 17, fontWeight: 800, flex: 1, minWidth: 0, overflowWrap: "anywhere", color: row.color }}>{row.word}</span><span style={{ fontSize: 13, color: "var(--color-text-muted)", fontWeight: 600 }}>{row.label}</span>
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 8px" }}><div style={{ flex: 1, height: 1, background: "color-mix(in srgb, var(--color-text) 6%, transparent)" }} /><span style={{ fontSize: 9, color: "var(--color-text-muted)", fontWeight: 600 }}>{t(lang, "otherLanguages")}</span><div style={{ flex: 1, height: 1, background: "color-mix(in srgb, var(--color-text) 6%, transparent)" }} /></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 8px" }}><div style={{ flex: 1, height: 1, background: "color-mix(in srgb, var(--color-text) 6%, transparent)" }} /><span style={{ fontSize: 13, color: "var(--color-text-muted)", fontWeight: 600 }}>{t(lang, "otherLanguages")}</span><div style={{ flex: 1, height: 1, background: "color-mix(in srgb, var(--color-text) 6%, transparent)" }} /></div>
       {langRows.map(row => {
         const isOpen = openLangs.includes(row.code);
         return (
@@ -588,11 +579,11 @@ export default function ItemDetail({
             <button type="button" aria-expanded={isOpen} disabled={!row.countries.length}
               onClick={() => setOpenLangs(o => (o.includes(row.code) ? o.filter(c => c !== row.code) : [...o, row.code]))}
               style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", minHeight: 44, background: "transparent", border: "none", cursor: row.countries.length ? "pointer" : "default", fontFamily: "inherit", textAlign: "left" }}>
-              <span style={{ width: 12, fontSize: 10, color: "var(--color-text-muted)" }}>{row.countries.length ? (isOpen ? "▾" : "▸") : ""}</span>
+              <span style={{ width: 12, fontSize: 13, color: "var(--color-text-muted)" }}>{row.countries.length ? (isOpen ? "▾" : "▸") : ""}</span>
               <span style={{ fontSize: 21 }}>{row.flag}</span>
               <span style={{ fontSize: 13, color: "var(--color-text-soft)", flex: "1 0 auto", maxWidth: "50%" }}>{row.name}</span>
               {row.varies && (
-                <span style={{ fontSize: 10, fontWeight: 700, color: "var(--color-accent-ink)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{t(lang, "variesByCountry")}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "var(--color-accent-ink)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{t(lang, "variesByCountry")}</span>
               )}
               <span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-text)", textAlign: "right", minWidth: 0, overflowWrap: "anywhere" }}>{capitalize(row.word)}</span>
             </button>
@@ -617,7 +608,7 @@ export default function ItemDetail({
                       <div key={g.word} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", fontSize: 13, borderTop: i ? "1px dashed color-mix(in srgb, var(--color-text) 8%, transparent)" : "none" }}>
                         <span style={{ flex: 1, minWidth: 0, color: "var(--color-text-soft)", lineHeight: 1.35 }}>
                           <span style={{ fontSize: 19, letterSpacing: 2, marginRight: 6 }} title={g.countries.map(c => c.name).join(", ")}>{g.countries.map(c => c.flag).join(" ")}</span>
-                          {tags.map(tag => <span key={tag} style={{ marginLeft: 6, fontSize: 9, color: "var(--color-secondary-name)", border: "1px solid color-mix(in srgb, var(--color-secondary-name) 50%, transparent)", borderRadius: 6, padding: "0 5px" }}>{tag}</span>)}
+                          {tags.map(tag => <span key={tag} style={{ marginLeft: 6, fontSize: 13, color: "var(--color-secondary-name)", border: "1px solid color-mix(in srgb, var(--color-secondary-name) 50%, transparent)", borderRadius: 6, padding: "0 5px" }}>{tag}</span>)}
                         </span>
                         <span style={{ fontWeight: diff ? 700 : 500, color: diff ? "var(--color-shelf)" : "var(--color-text-muted)", textAlign: "right" }}>{capitalize(g.word)}</span>
                       </div>
@@ -633,17 +624,39 @@ export default function ItemDetail({
   );
 
 
+  // ── MORE OPTIONS ────────────────────────────────────────────────────────
+  const morePane = (
+    <div className="p-3">
+      <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden">
+        {MORE.map(m => (
+          <button key={m.key} type="button" onClick={() => setActiveTab(m.key)}
+            className="w-full min-h-[60px] flex items-center gap-3 px-4 text-left cursor-pointer active:bg-text/5">
+            <span className="text-[22px]" aria-hidden="true">{m.icon}</span>
+            <span className="flex-1 min-w-0 text-[17px] text-text">{t(lang, m.label)}</span>
+            {m.key === "comm" && comments.length > 0 && <span className="text-[15px] text-text-soft tabular-nums">{comments.length}</span>}
+            <IconChevronRight size={20} className="text-text-muted" />
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={() => setActiveTab("del")}
+        className="w-full min-h-[56px] mt-4 flex items-center gap-3 px-4 rounded-[14px] text-left text-[17px] font-semibold cursor-pointer"
+        style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
+        <span className="text-[22px]" aria-hidden="true">🗑</span>{t(lang, "tabDelete")}
+      </button>
+    </div>
+  );
+
   // ── DELETE PANE ────────────────────────────────────────────────────────
   const delPane = (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: 14, padding: "40px 24px" }}>
       <div style={{ width: 64, height: 64, borderRadius: "50%", background: "color-mix(in srgb, var(--color-danger) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--color-danger) 15%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>🗑</div>
       <div style={{ fontSize: 17, fontWeight: 800 }}>{t(lang, "deleteItemAsk").replace("{name}", displayName)}</div>
-      <div style={{ fontSize: 12, color: "var(--color-text-soft)", lineHeight: 1.4 }}>{t(lang, "deleteItemHint")}</div>
+      <div style={{ fontSize: 13, color: "var(--color-text-soft)", lineHeight: 1.4 }}>{t(lang, "deleteItemHint")}</div>
       <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 8 }}>
-        <button type="button" onClick={() => setActiveTab("show")}
+        <button type="button" onClick={up}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
-        <button type="button" onClick={() => { edited.current.clear(); onDelete(item.id); } /* the parent leaves the detail itself */}
-          style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-danger)", border: "none", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "deleteThis")}</button>
+        <button type="button" onClick={() => { edited.current.clear(); closeThenGo(() => setActiveTab("show"), () => onDelete(item.id)); } /* the parent leaves the detail itself */}
+          style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-danger-strong)", border: "none", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "deleteThis")}</button>
       </div>
     </div>
   );
@@ -654,7 +667,7 @@ export default function ItemDetail({
     return (
       <button type="button" aria-label={t(lang, asking ? "deleteSure" : "deleteThis")}
         onClick={() => { if (!asking) { setAskDelete(id); asked(); } else if (!tooSoon()) run(id); }} onBlur={() => setAskDelete(a => (a === id ? null : a))}
-        style={{ minWidth: 44, minHeight: 44, margin: "-8px -6px -8px 0", padding: "0 8px", borderRadius: 10, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: asking ? 12 : 15, fontWeight: 700, flexShrink: 0, background: asking ? "var(--color-danger-strong)" : "transparent", color: asking ? "#fff" : "var(--color-text-muted)" }}>
+        style={{ minWidth: 44, minHeight: 44, margin: "-8px -6px -8px 0", padding: "0 8px", borderRadius: 10, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: asking ? 13 : 15, fontWeight: 700, flexShrink: 0, background: asking ? "var(--color-danger-strong)" : "transparent", color: asking ? "#fff" : "var(--color-text-muted)" }}>
         {asking ? t(lang, "deleteSure") : "🗑"}
       </button>
     );
@@ -672,7 +685,7 @@ export default function ItemDetail({
     best: p.id === cheapestId,
   }));
   const emptyPriceMessage = (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
+    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>💰</span>
       <span>{t(lang, "noPrices")}</span>
     </div>
@@ -681,15 +694,15 @@ export default function ItemDetail({
   // Add price form (shown when user clicks "+ Añadir precio")
   const addPriceFormBlock = showAddPriceForm ? (
     <div style={{ padding: 10, background: "var(--color-card)", borderRadius: 10, border: "1px solid var(--color-accent)", display: "flex", flexDirection: "column", gap: 6 }}>
-      <input type="text" value={newPriceStore} onChange={e => setNewPriceStore(e.target.value)} placeholder={t(lang, "storeExample").replace("{store}", userPopularStore)} className="input" style={{ fontSize: 12, padding: "8px 10px" }} autoFocus />
+      <input type="text" value={newPriceStore} onChange={e => setNewPriceStore(e.target.value)} placeholder={t(lang, "storeExample").replace("{store}", userPopularStore)} className="input" style={{ fontSize: 13, padding: "8px 10px" }} autoFocus />
       <div style={{ display: "flex", gap: 6 }}>
-        <input type="number" inputMode="decimal" value={newPriceValue} onChange={e => setNewPriceValue(e.target.value)} aria-label={t(lang, "priceField")} placeholder="0.99" className="input" style={{ flex: 1, fontSize: 12, padding: "8px 10px", textAlign: "left" }} />
+        <input type="number" inputMode="decimal" value={newPriceValue} onChange={e => setNewPriceValue(e.target.value)} aria-label={t(lang, "priceField")} placeholder="0.99" className="input" style={{ flex: 1, fontSize: 13, padding: "8px 10px", textAlign: "left" }} />
         <select
           aria-label={t(lang, "currencyField")}
           value={newPriceCurrency}
           onChange={e => setNewPriceCurrency(e.target.value)}
           style={{
-            fontSize: 12,
+            fontSize: 13,
             padding: "8px 10px",
             width: 80,
             background: "var(--color-bg)",
@@ -715,14 +728,14 @@ export default function ItemDetail({
         </select>
       </div>
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" onClick={() => { setShowAddPriceForm(false); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
-        <button type="button" onClick={handleAddPrice} disabled={!newPriceStore.trim() || !newPriceValue.trim()} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "var(--color-accent)", border: "none", color: "var(--color-on-accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: (!newPriceStore.trim() || !newPriceValue.trim()) ? 0.5 : 1 }}>{t(lang, "save")}</button>
+        <button type="button" onClick={() => { setShowAddPriceForm(false); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
+        <button type="button" onClick={handleAddPrice} disabled={!newPriceStore.trim() || !newPriceValue.trim()} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "var(--color-accent)", border: "none", color: "var(--color-on-accent)", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: (!newPriceStore.trim() || !newPriceValue.trim()) ? 0.5 : 1 }}>{t(lang, "save")}</button>
       </div>
     </div>
   ) : null;
 
   const addPriceButton = !showAddPriceForm ? (
-    <button type="button" onClick={() => setShowAddPriceForm(true)} style={{ marginTop: "auto", width: "100%", minHeight: 44, padding: "10px 0", borderRadius: 10, background: "transparent", border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>+ {t(lang, "addPrice")}</button>
+    <button type="button" onClick={() => setShowAddPriceForm(true)} style={{ marginTop: "auto", width: "100%", minHeight: 44, padding: "10px 0", borderRadius: 10, background: "transparent", border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>+ {t(lang, "addPrice")}</button>
   ) : null;
 
   const pricePane = (
@@ -731,10 +744,10 @@ export default function ItemDetail({
       <div style={{ textAlign: "center", marginBottom: 8 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={28} /></span> <span style={{ fontSize: 15, fontWeight: 700 }}>{displayName}</span></div>
       {displayPrices.length === 0 ? emptyPriceMessage : displayPrices.map(p => (
         <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: p.best ? "color-mix(in srgb, var(--color-success) 4%, transparent)" : "var(--color-card)", borderRadius: 10, border: `1px solid ${p.best ? "color-mix(in srgb, var(--color-success) 15%, transparent)" : "var(--color-border)"}` }}>
-          <span style={{ fontSize: 14 }}>{p.best ? "🏷" : "🏪"}</span>
+          <span style={{ fontSize: 14, width: 20, textAlign: "center", flexShrink: 0 }}>{p.best ? "🏷" : "🏪"}</span>
           <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{p.store}</span>
           <span style={{ fontSize: 14, fontWeight: 800, color: p.best ? "var(--color-success)" : "var(--color-text)" }}>{p.price}</span>
-          <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{p.date}</span>
+          <span style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{p.date}</span>
           {deleteButton(p.id, handleDeletePrice)}
         </div>
       ))}
@@ -746,16 +759,26 @@ export default function ItemDetail({
 
   // ── STATS PANE — Computed from real prices ───────────────────────────
   const emptyStatsMessage = (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
+    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>📊</span>
       <span>{t(lang, "noStats")}</span>
     </div>
   );
 
+  // Said in words, and only what is known: no "0.00" when nobody wrote a price.
+  const times = (n: number) => `${n} ${t(lang, n === 1 ? "timesOne" : "timesMany")}`;
+  const days = stats.frequencyDays;
+  const statLines: [string, string][] = stats.totalPurchases === 0 ? [] : [
+    ["🛒", t(lang, "statBought").replace("{times}", times(stats.totalPurchases))],
+    ...(stats.lastPurchase ? [["🕒", t(lang, "statLast").replace("{when}", usedAgo(stats.lastPurchase, lang))] as [string, string]] : []),
+    ...(days !== null ? [["📅", days <= 1 ? t(lang, "statDaily") : t(lang, "statEveryDays").replace("{n}", String(days))] as [string, string]] : []),
+    ...(stats.pricedCount ? [["💰", (stats.pricedCount === 1 ? t(lang, "statOnePrice") : t(lang, "statMoney"))
+      .replace("{total}", formatPrice(stats.totalSpent, stats.currency)).replace("{average}", formatPrice(stats.averagePrice, stats.currency)).replace("{n}", String(stats.pricedCount))] as [string, string]] : []),
+    ...(stats.byUser.length > 1 ? [["👥", `${t(lang, "statWho")} ${stats.byUser.map(u => `${u.name === "Unknown" ? t(lang, "someone") : u.name} ${u.count}`).join(", ")}`] as [string, string]] : []),
+  ];
   const statsPane = (
     // v1: Dashboard Grid
     <div key="s0" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-      <div style={{ textAlign: "center", marginBottom: 4 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={23} /></span> <span style={{ fontSize: 14, fontWeight: 700 }}>{displayName}</span></div>
       <div style={{ display: "flex", gap: 6 }}>
         {(["list", "all"] as const).map(s => (
           <button key={s} type="button" onClick={() => setStatsScope(s)}
@@ -767,19 +790,13 @@ export default function ItemDetail({
         ))}
       </div>
       {stats.totalPurchases === 0 ? emptyStatsMessage : (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-          {[
-            { v: String(stats.totalPurchases), l: t(lang, "statPurchases"), c: "var(--color-accent)" },
-            { v: stats.frequencyDays !== null ? `~${stats.frequencyDays}` : "—", l: t(lang, "statEvery"), c: "var(--color-success)" },
-            { v: formatPrice(stats.totalSpent, stats.currency), l: t(lang, "statSpent"), c: "var(--color-shelf)" },
-            { v: formatPrice(stats.averagePrice, stats.currency), l: t(lang, "statAverage"), c: "var(--color-info)" },
-          ].map((s, i) => (
-            <div key={i} style={{ padding: 14, background: "var(--color-card)", borderRadius: 12, textAlign: "center", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)" }}>
-              <div style={{ fontSize: 26, fontWeight: 900, color: s.c }}>{s.v}</div>
-              <div style={{ fontSize: 9, color: "var(--color-text-muted)", marginTop: 2 }}>{s.l}</div>
-            </div>
+        <ul className="flex flex-col gap-2 list-none p-0 m-0">
+          {statLines.map(([icon, text]) => (
+            <li key={text} className="flex items-start gap-3 p-3.5 rounded-xl bg-card border border-border-light text-[17px] leading-snug text-text">
+              <span aria-hidden="true">{icon}</span><span className="min-w-0">{text}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
@@ -796,7 +813,7 @@ export default function ItemDetail({
     t: relativeTime(c.created_at, lang),
   }));
   const emptyCommMessage = (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
+    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>💬</span>
       <span>{t(lang, "noComments")}</span>
     </div>
@@ -811,7 +828,7 @@ export default function ItemDetail({
         value={newCommentText}
         onChange={e => setNewCommentText(e.target.value)}
         onKeyDown={e => { if (e.key === "Enter") handleAddComment(); }}
-        style={{ flex: 1, fontSize: 12, padding: "8px 12px" }}
+        style={{ flex: 1, fontSize: 13, padding: "8px 12px" }}
       />
       <button type="button" aria-label={t(lang, "sendComment")} onClick={handleAddComment} disabled={!newCommentText.trim()} style={{ minHeight: 44, minWidth: 44, padding: "8px 14px", borderRadius: 10, background: btnBg, border: "none", color: "var(--color-on-accent)", fontSize: 14, cursor: "pointer", opacity: newCommentText.trim() ? 1 : 0.5 }}>{btnIcon}</button>
     </div>
@@ -820,12 +837,12 @@ export default function ItemDetail({
   const commPane = (
     // v1: Chat Bubbles
     <div key="c0" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6, flex: 1, overflow: "auto" }}>
-      <div style={{ fontSize: 10, color: "var(--color-text-muted)", textAlign: "center", marginBottom: 4 }}>💬 {t(lang, "commentsAbout").replace("{name}", displayName)}</div>
+      <div style={{ fontSize: 13, color: "var(--color-text-muted)", textAlign: "center", marginBottom: 4 }}>💬 {t(lang, "commentsAbout").replace("{name}", displayName)}</div>
       {displayComments.length === 0 ? emptyCommMessage : displayComments.map(c => (
         <div key={c.id} style={{ maxWidth: "85%", alignSelf: c.isMe ? "flex-end" : "flex-start", padding: "8px 12px", borderRadius: c.isMe ? "12px 12px 4px 12px" : "12px 12px 12px 4px", background: c.isMe ? "color-mix(in srgb, var(--color-accent) 8%, transparent)" : "color-mix(in srgb, var(--color-info) 8%, transparent)", border: `1px solid ${c.isMe ? "color-mix(in srgb, var(--color-accent) 12%, transparent)" : "color-mix(in srgb, var(--color-info) 12%, transparent)"}` }}>
-          <div style={{ fontSize: 9, fontWeight: 700, color: c.isMe ? "var(--color-accent)" : "var(--color-info)" }}>{c.flag} {c.who}</div>
-          <div style={{ fontSize: 12, color: "var(--color-text-soft)", marginTop: 2 }}>{c.text}</div>
-          <div style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: 2, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>{c.t}{c.isMe && deleteButton(c.id, handleDeleteComment)}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: c.isMe ? "var(--color-accent)" : "var(--color-info)" }}>{c.flag} {c.who}</div>
+          <div style={{ fontSize: 13, color: "var(--color-text-soft)", marginTop: 2 }}>{c.text}</div>
+          <div style={{ fontSize: 13, color: "var(--color-text-muted)", marginTop: 2, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>{c.t}{c.isMe && deleteButton(c.id, handleDeleteComment)}</div>
         </div>
       ))}
       {commInputRow(t(lang, "writeComment"), "var(--color-accent)", "→")}
@@ -854,7 +871,7 @@ export default function ItemDetail({
     color: eventColor(h.event_type),
   }));
   const emptyHistMessage = (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 12, textAlign: "center", padding: 20 }}>
+    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
       <span style={{ fontSize: 32, opacity: 0.4 }}>📋</span>
       <span>{t(lang, "noHistory")}</span>
     </div>
@@ -869,8 +886,8 @@ export default function ItemDetail({
           {displayHistory.map(e => (
             <div key={e.id} style={{ position: "relative", padding: "6px 0 14px 16px" }}>
               <div style={{ position: "absolute", left: -6, top: 10, width: 10, height: 10, borderRadius: "50%", background: e.color, border: "2px solid var(--color-bg, #0d1017)" }} />
-              <div style={{ fontSize: 9, color: "var(--color-text-muted)" }}>{e.t}</div>
-              <div style={{ fontSize: 12, fontWeight: 600 }}>{e.icon} {e.text}</div>
+              <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{e.t}</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>{e.icon} {e.text}</div>
             </div>
           ))}
         </>
@@ -879,9 +896,11 @@ export default function ItemDetail({
   );
 
 
+  const title: TranslationKey = activeTab === "edit" ? "tabEdit" : activeTab === "del" ? "tabDelete" : MORE.find(m => m.key === activeTab)?.label ?? "more";
   const paneContent: Record<DetailTab, React.ReactNode> = {
     show: showPane,
     edit: editPane,
+    more: morePane,
     trans: transPane,
     del: delPane,
     price: pricePane,
@@ -892,67 +911,28 @@ export default function ItemDetail({
 
   // ── RENDER: a full screen (#/list/ID/item/ITEM) — header with ←, side
   //    tabs and the pane at full size, like every other screen. ──────────
-  return (
+  // Outside the list's own element, which is inert while this is open.
+  return createPortal(
     <div
       data-theme-view="details"
       className="fixed inset-0 z-50 bg-bg flex flex-col"
       style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <header className="shrink-0 h-14 flex items-center gap-1 px-1.5 border-b border-border">
-        <button type="button" onClick={onClose} aria-label={t(lang, "back")}
+        <button type="button" onClick={activeTab === "show" ? onClose : () => { if (activeTab === "edit") leave.current(); up(); }} aria-label={t(lang, "back")}
           className="w-11 h-11 flex items-center justify-center rounded-full text-text-soft active:bg-text/5 cursor-pointer">
           <IconBack />
         </button>
-        <h1 className="flex-1 min-w-0 truncate text-[18px] font-bold text-text">{listName ?? primary}</h1>
+        <h1 className="flex-1 min-w-0 truncate text-[18px] font-bold text-text">{activeTab === "show" ? listName ?? primary : `${capitalize(primary)} · ${t(lang, title)}`}</h1>
       </header>
 
       {readOnly && (
-        <div className="shrink-0 mx-3 my-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-center"
+        <div className="shrink-0 mx-3 my-1 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-center"
           style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
           🛡️ {t(lang, "adminReadOnlyBanner")}
         </div>
       )}
       <div className="flex-1 min-h-0 flex">
-        {/* Side tab bar */}
-        <div style={tabBarStyle}>
-          {TABS.map(tab => (
-            <button
-              key={tab.key}
-              type="button"
-              aria-label={t(lang, tab.label)}
-              aria-current={activeTab === tab.key ? "page" : undefined}
-              onClick={() => { setActiveTab(tab.key); setAskDelete(null); setFailed(false); }}
-              style={{
-                ...tabBtnBase,
-                background: activeTab === tab.key ? "var(--color-card)" : "transparent",
-                border: activeTab === tab.key ? "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)" : "none",
-              }}
-            >
-              <span aria-hidden="true">{tab.icon}</span>
-              <span style={{ fontSize: 10, fontWeight: 600, lineHeight: 1.1 }}>{t(lang, tab.label)}</span>
-              {activeTab === tab.key && (
-                <span style={{ position: "absolute", right: -2, top: "50%", transform: "translateY(-50%)", width: 3, height: 12, background: "var(--color-accent)", borderRadius: 2 }} />
-              )}
-            </button>
-          ))}
-          <div style={{ flex: 1 }} />
-          <button
-            type="button"
-            aria-label={t(lang, "tabDelete")}
-            aria-current={activeTab === "del" ? "page" : undefined}
-            onClick={() => setActiveTab("del")}
-            style={{
-              ...tabBtnBase,
-              color: "var(--color-danger)",
-              background: activeTab === "del" ? "var(--color-card)" : "transparent",
-              border: activeTab === "del" ? "1px solid color-mix(in srgb, var(--color-danger) 20%, transparent)" : "none",
-            }}
-          >
-            <span aria-hidden="true">🗑</span>
-            <span style={{ fontSize: 10, fontWeight: 600, lineHeight: 1.1 }}>{t(lang, "tabDelete")}</span>
-          </button>
-        </div>
-
         {/* Content area */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
           {failed && (
@@ -966,6 +946,7 @@ export default function ItemDetail({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

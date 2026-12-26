@@ -57,7 +57,7 @@ export default function NotificationsPage({
                     className="flex-1 min-w-0 text-left cursor-pointer disabled:cursor-default">
                     <span className={`block text-[15px] leading-snug ${n.read_at ? "text-text-soft" : "text-text font-semibold"}`}>{r.title}</span>
                     {r.body && <span className="block text-[13px] text-text-muted mt-0.5 whitespace-pre-line">{r.body}</span>}
-                    <span className="block text-[12px] text-text-muted mt-1">{usedAgo(n.updated_at || n.created_at, lang)}</span>
+                    <span className="block text-[13px] text-text-muted mt-1">{usedAgo(n.updated_at || n.created_at, lang)}</span>
                   </button>
                   {!n.read_at && <span className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style={{ background: "var(--color-accent)" }} aria-label={t(lang, "unread")} />}
                   <button type="button" onClick={() => onRemove(n.id)} aria-label={t(lang, "remove")}

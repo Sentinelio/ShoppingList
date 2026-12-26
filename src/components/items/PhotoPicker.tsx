@@ -89,7 +89,7 @@ export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
     else applyUrl(e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text"));
   };
 
-  const tile = "flex-1 min-w-0 h-[64px] flex flex-col items-center justify-center gap-1 rounded-[12px] border border-dashed text-[12px] font-semibold cursor-pointer disabled:opacity-50";
+  const tile = "flex-1 min-w-0 h-[64px] flex flex-col items-center justify-center gap-1 rounded-[12px] border border-dashed text-[13px] font-semibold cursor-pointer disabled:opacity-50";
   const tileStyle = (active: boolean) => ({
     borderColor: active ? "var(--color-accent)" : "color-mix(in srgb, var(--color-text) 18%, transparent)",
     color: active ? "var(--color-accent)" : "var(--color-text-soft)",
@@ -136,7 +136,7 @@ export default function PhotoPicker({ photo, name, lang, onChange }: Props) {
         <input autoFocus type="text" onPaste={onPasteEvent} placeholder={t(lang, "photoPasteHere")} className={`${field} w-full mt-2`} />
       )}
       {message && <div role="alert" className="mt-1.5 text-[13px] font-semibold" style={{ color: "var(--color-important)" }}>{message}</div>}
-      <div className="mt-1.5 text-[12px] text-text-soft">{t(lang, "photoRules")}</div>
+      <div className="mt-1.5 text-[13px] text-text-soft">{t(lang, "photoRules")}</div>
 
       {photo && (
         <div className="relative mt-2">

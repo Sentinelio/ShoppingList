@@ -2,7 +2,8 @@
 // All operations go straight to PocketBase. Collection rules ensure only
 // active list members can read/write data for items in their lists.
 
-import { pb, IS_DEMO, type ItemPrice, type ItemComment, type ItemHistoryEvent } from "./pocketbase";
+import { t } from "../data/i18n";
+import { pb, IS_DEMO, type Item, type ItemPrice, type ItemComment, type ItemHistoryEvent } from "./pocketbase";
 
 // ── PURCHASES / PRICES ─────────────────────────────────────────────────
 // item_prices stores purchase events. A row can represent:
@@ -45,13 +46,15 @@ export async function logAutoPurchase(params: {
   });
 }
 
-/** Remove the most recent auto-logged purchase by this user (last 60s). */
+/** Remove the auto-logged purchase by this user of the minute before
+ *  unticking it (which may be sent later). */
 export async function removeRecentAutoPurchase(params: {
   itemId: string;
   byUserId: string;
+  at: number;
 }): Promise<void> {
   if (IS_DEMO) return;
-  const cutoff = new Date(Date.now() - 60 * 1000).toISOString().replace("T", " ");
+  const cutoff = new Date(params.at - 60 * 1000).toISOString().replace("T", " ");
   const newest = await pb.collection("item_prices").getList<ItemPrice>(1, 1, {
     filter: pb.filter(
       "item_id = {:itemId} && added_by = {:userId} && price_value = 0 && store = '' && created_at >= {:cutoff}",
@@ -162,12 +165,44 @@ export async function getItemHistory(scope: string | ProductScope): Promise<Item
   }
 }
 
+/** The product's history (and the purchases of its page) after changes that
+ *  have been saved. `was`: how those fields were before. */
+export function logItemChanges(itemId: string, was: Partial<Item>, now: Partial<Item>, at = Date.now()): void {
+  const me = IS_DEMO ? null : pb.authStore.record;
+  if (!me) return;
+  const byUserId = me.id, byUserName = String(me.name ?? "");
+  const log = (eventType: string, icon: string, what: string) =>
+    logItemHistory({ itemId, eventType, icon, description: `${byUserName} ${what}`, byUserId, byUserName });
+  const changed = (k: keyof Item) => k in now && (now[k] || "") !== (was[k] || "");
+  const tasks: Promise<unknown>[] = [];
+  if (changed("checked")) {
+    // "No hay" takes it out of the cart: that is said below.
+    if (now.checked) tasks.push(log("purchased", "✅", "marcó como comprado"), logAutoPurchase({ itemId, byUserId, byUserName }));
+    else {
+      if (!now.unavailable) tasks.push(log("unpurchased", "🔄", "desmarcó"));
+      tasks.push(removeRecentAutoPurchase({ itemId, byUserId, at }));
+    }
+  }
+  if (changed("unavailable") && !now.checked) {
+    tasks.push(now.unavailable ? log("unavailable", "🚫", t("es", "markedUnavailable")) : log("available", "↩️", t("es", "unmarkedUnavailable")));
+  }
+  if (changed("qty")) tasks.push(log("qty_changed", "✏️", `cambió cantidad: ${was.qty || "—"} → ${now.qty || "—"}`));
+  if (changed("unit")) tasks.push(log("unit_changed", "📏", `cambió unidad a ${now.unit || "—"}`));
+  if (changed("note")) tasks.push(log("note_changed", "📝", now.note ? "actualizó la nota" : "eliminó la nota"));
+  if (changed("important")) tasks.push(log("important", "❗", now.important ? "marcó como importante" : "desmarcó importante"));
+  if (changed("photo")) tasks.push(log("photo", "📷", now.photo ? "añadió foto" : "quitó foto"));
+  if (changed("original")) tasks.push(log("name_changed", "📝", `renombró "${was.original}" → "${now.original}"`));
+  Promise.all(tasks).catch(err => console.error("[logItemChanges]", err));
+}
+
 // ── COMPUTED STATS ─────────────────────────────────────────────────────
 
 export interface ItemStats {
   totalPurchases: number;
   totalSpent: number;
   averagePrice: number;
+  /** Purchases whose price is known (in `currency`). */
+  pricedCount: number;
   bestPrice: number | null;
   bestStore: string | null;
   worstPrice: number | null;
@@ -181,12 +216,25 @@ export interface ItemStats {
   byStore: Array<{ store: string; count: number }>;
 }
 
+function mainCurrency(rows: ItemPrice[]): string {
+  const by = new Map<string, { n: number; last: string }>();
+  for (const r of rows) {
+    const c = r.currency || "EUR", e = by.get(c) ?? { n: 0, last: "" };
+    by.set(c, { n: e.n + 1, last: r.created_at > e.last ? r.created_at : e.last });
+  }
+  return [...by].sort(([, a], [, b]) => b.n - a.n || b.last.localeCompare(a.last))[0]?.[0] ?? "EUR";
+}
+
 export function computeItemStats(prices: ItemPrice[]): ItemStats {
   // Total purchases: ALL rows (manual prices + auto-logged from check)
   const totalPurchases = prices.length;
 
   // For money/store stats, only use rows with actual price + store
-  const pricedRows = prices.filter(p => p.price_value !== null);
+  // Euros and zlotys don't add up: only the currency used most (the latest
+  // one, if tied) counts for the money figures.
+  const allPriced = prices.filter(p => p.price_value !== null);
+  const currency = mainCurrency(allPriced);
+  const pricedRows = allPriced.filter(p => (p.currency || "EUR") === currency);
   const storedRows = prices.filter(p => p.store !== null && p.store !== "");
 
   if (totalPurchases === 0) {
@@ -194,6 +242,7 @@ export function computeItemStats(prices: ItemPrice[]): ItemStats {
       totalPurchases: 0,
       totalSpent: 0,
       averagePrice: 0,
+      pricedCount: 0,
       bestPrice: null,
       bestStore: null,
       worstPrice: null,
@@ -260,11 +309,12 @@ export function computeItemStats(prices: ItemPrice[]): ItemStats {
     totalPurchases,
     totalSpent: total,
     averagePrice: avg,
+    pricedCount: pricedRows.length,
     bestPrice,
     bestStore,
     worstPrice,
     worstStore,
-    currency: pricedRows[0]?.currency ?? "EUR",
+    currency,
     frequencyDays,
     lastPurchase: [...prices].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0].created_at,
     favoriteStore,

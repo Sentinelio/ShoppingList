@@ -70,7 +70,7 @@ export default function ShareSheet({ open, onClose, list, items, listLang, userL
   return (
     <Sheet open={open} onClose={onClose} title={t(lang, "share")} closeLabel={t(lang, "close")}>
       <div className="flex flex-col items-center text-center pt-1 pb-4">
-        <div className="text-[12px] text-text-muted uppercase tracking-wide">{t(lang, "inviteCode")}</div>
+        <div className="text-[13px] text-text-muted uppercase tracking-wide">{t(lang, "inviteCode")}</div>
         <div className="text-[40px] font-extrabold font-mono tracking-[0.2em] mt-1" style={{ color: "var(--color-accent-ink)" }}>
           {list.code}
         </div>
@@ -83,7 +83,7 @@ export default function ShareSheet({ open, onClose, list, items, listLang, userL
         <label className={`flex items-center gap-3 px-4 py-3 min-h-[60px] ${isOwner ? "cursor-pointer" : "opacity-60"}`}>
           <span className="flex-1 min-w-0">
             <span className="block text-[15px] text-text">{t(lang, "approveBeforeJoin")}</span>
-            <span className="block text-[12px] text-text-muted mt-0.5">
+            <span className="block text-[13px] text-text-muted mt-0.5">
               {t(lang, "approveHint")}{!isOwner && ` · ${t(lang, "onlyOwnerChanges")}`}
             </span>
           </span>
@@ -99,15 +99,15 @@ export default function ShareSheet({ open, onClose, list, items, listLang, userL
       <div className="rounded-[14px] bg-bg divide-y divide-border overflow-hidden">
         <button type="button" className={optionBtn} onClick={() => share(inviteText, "invite", true)}>
           <span aria-hidden="true">📨</span>
-          <span className="flex-1">{flash === "invite" ? `✓ ${t(lang, "copied")}` : t(lang, "sendInvite")}</span>
+          <span className="flex-1" aria-live="polite">{flash === "invite" ? `✓ ${t(lang, "copied")}` : t(lang, "sendInvite")}</span>
         </button>
         <button type="button" className={optionBtn} onClick={() => copyToClipboard(list.code).then(() => notify("code"))}>
           <span aria-hidden="true">📋</span>
-          <span className="flex-1">{flash === "code" ? `✓ ${t(lang, "copied")}` : t(lang, "copyCode")}</span>
+          <span className="flex-1" aria-live="polite">{flash === "code" ? `✓ ${t(lang, "copied")}` : t(lang, "copyCode")}</span>
         </button>
         <button type="button" className={optionBtn} onClick={() => share(bilingualText(list, items, listLang, userLang), "list", false)}>
           <span aria-hidden="true">🌍</span>
-          <span className="flex-1">{flash === "list" ? `✓ ${t(lang, "copied")}` : t(lang, "sendBilingual")}</span>
+          <span className="flex-1" aria-live="polite">{flash === "list" ? `✓ ${t(lang, "copied")}` : t(lang, "sendBilingual")}</span>
         </button>
       </div>
     </Sheet>

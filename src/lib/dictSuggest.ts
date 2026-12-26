@@ -18,8 +18,8 @@ export type DictSuggestion = RankedSuggestion;
 // hours, or when the admin changes it — realtime); the copy in use is only
 // swapped once the new one has arrived, so names never flicker.
 
-type RemoteRow = DictionaryRow;
-const DEVICE_KEY = "bc_dictionary_v1";
+type RemoteRow = DictionaryRow & { id: string };
+const DEVICE_KEY = "bc_dictionary_v2";
 const STALE_MS = 6 * 60 * 60 * 1000;
 
 let CACHE: SuggestEntry[] | null = null;
@@ -48,25 +48,63 @@ function readDevice(): { at: number; rows: RemoteRow[] } | null {
   }
 }
 
+// The server's rows in use, to change one without downloading the rest.
+let ROWS: RemoteRow[] | null = null;
+function writeDevice(at: number, rows: RemoteRow[]) {
+  try {
+    localStorage.removeItem("bc_dictionary_v1");
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ at, rows }));
+  } catch { /* full: memory only */ }
+}
+
 async function fetchRemoteDict(): Promise<RemoteRow[] | null> {
   if (IS_DEMO) return [];
   try {
     const rows = await pb.collection("dictionary").getFullList<RemoteRow>({
       batch: 1000,
-      fields: "key,translations,category,store_type,aliases",
+      fields: "id,key,translations,category,store_type,aliases",
       requestKey: "dictionary-full",
     });
-    try { localStorage.setItem(DEVICE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch { /* full: memory only */ }
+    ROWS = rows;
+    writeDevice(Date.now(), rows);
     return rows;
   } catch {
     return null; // offline: keep what we have, try again later
   }
 }
 
+// What changes while the whole catalog is on its way.
+let meanwhile: Map<string, RemoteRow | null> | null = null;
+function withChanges(rows: RemoteRow[], changes: Map<string, RemoteRow | null>): RemoteRow[] {
+  const left = new Map(changes);
+  const out: RemoteRow[] = [];
+  const pick = (r: RemoteRow) => ({ id: r.id, key: r.key, translations: r.translations, category: r.category, store_type: r.store_type, aliases: r.aliases });
+  for (const r of rows) {
+    if (!left.has(r.id)) { out.push(r); continue; }
+    const now = left.get(r.id);
+    left.delete(r.id);
+    if (now) out.push(pick(now));
+  }
+  for (const r of left.values()) if (r) out.push(pick(r));
+  return out;
+}
+
 /** Downloads the catalog again and swaps it in when it arrives. */
-async function refreshRemote(): Promise<void> {
-  const rows = await fetchRemoteDict();
-  if (rows) { remoteOk = true; loadedAt = Date.now(); setCache(rows); }
+function refreshRemote(): Promise<void> {
+  return refreshing ??= download().finally(() => { refreshing = null; });
+}
+let refreshing: Promise<void> | null = null;
+async function download(): Promise<void> {
+  meanwhile = new Map();
+  const got = await fetchRemoteDict();
+  const rows = got && withChanges(got, meanwhile);
+  meanwhile = null;
+  if (!rows) return;
+  ROWS = rows;
+  remoteOk = true;
+  loadedAt = Date.now();
+  writeDevice(loadedAt, rows);
+  setCache(rows);
 }
 
 async function ensureLoaded(): Promise<SuggestEntry[]> {
@@ -78,6 +116,7 @@ async function ensureLoaded(): Promise<SuggestEntry[]> {
     if (saved?.rows?.length) {
       remoteOk = true;
       loadedAt = saved.at;
+      ROWS = saved.rows;
       setCache(saved.rows);
       if (Date.now() - saved.at > STALE_MS) void refreshRemote();
       return CACHE!;
@@ -101,10 +140,15 @@ export function preloadDictionary(): void {
   void ensureLoaded();
 }
 
-/** The admin changed the catalog (realtime): download it again in the
- *  background; the current copy stays in use until then. */
-export function invalidateDictionaryCache(): void {
-  void refreshRemote();
+/** The catalog changed (realtime): puts those words in; a whole new catalog is
+ *  downloaded, and the current copy stays in use until it arrives. */
+export function dictionaryRowsChanged(changes: Map<string, RemoteRow | null>): void {
+  if (!ROWS || !remoteOk || changes.size > 300) { void refreshRemote(); return; }
+  for (const [id, r] of changes) meanwhile?.set(id, r);
+  const rows = withChanges(ROWS, changes);
+  ROWS = rows;
+  writeDevice(loadedAt, rows);
+  setCache(rows);
 }
 
 /** Back from standby: refresh only when the copy is old. */

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDialog } from "../../hooks/useDialog";
 import { useBackToClose } from "../../lib/router";
 import { asked, tooSoon } from "../../lib/doubleTap";
 import { t } from "../../data/i18n";
@@ -25,21 +26,18 @@ export default function ListMenu({ open, onClose, lang, sortByCategory, onToggle
   const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
-    if (!open) {
-      setConfirmClear(false);
-      return;
-    }
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, onClose]);
+    if (!open) setConfirmClear(false);
+  }, [open]);
+  const box = useDialog<HTMLDivElement>(open, onClose);
 
   if (!open) return null;
   const item = "w-full min-h-[48px] flex items-center gap-3 px-4 text-left text-[15px] cursor-pointer active:bg-text/5 disabled:opacity-40 disabled:cursor-default";
   return (
     <div className="fixed inset-0 z-50" onClick={onClose}>
       <div
+        ref={box}
         role="menu"
+        aria-label={t(lang, "more")}
         className="absolute right-2 w-64 rounded-[14px] bg-card border border-border-light shadow-2xl overflow-hidden divide-y divide-border"
         style={{ top: "calc(env(safe-area-inset-top) + 52px)" }}
         onClick={(e) => e.stopPropagation()}

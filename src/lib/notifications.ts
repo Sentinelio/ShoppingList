@@ -2,7 +2,7 @@
 // for each type in the user's language (the server stores type + params).
 
 import { useCallback, useEffect, useState } from "react";
-import { pb, IS_DEMO } from "./pocketbase";
+import { pb, IS_DEMO, onReconnect, subscribe } from "./pocketbase";
 import { t, type TranslationKey } from "../data/i18n";
 
 export interface AppNotification {
@@ -92,14 +92,11 @@ export function useNotifications(userId: string | undefined) {
   useEffect(() => {
     if (!userId || IS_DEMO) return;
     void load();
-    let unsub: (() => void) | undefined;
-    let alive = true;
-    pb.collection("notifications").subscribe("*", () => { void load(); })
-      .then(fn => { if (alive) unsub = fn; else void fn(); })
-      .catch(err => console.error("[notifications] realtime", err));
+    const unsub = subscribe("notifications", "", () => { void load(); });
+    const offReconnect = onReconnect(() => { void load(); });
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { alive = false; unsub?.(); document.removeEventListener("visibilitychange", onVisible); };
+    return () => { unsub(); offReconnect(); document.removeEventListener("visibilitychange", onVisible); };
   }, [userId, load]);
 
   const markRead = useCallback(async (ids: string[]) => {

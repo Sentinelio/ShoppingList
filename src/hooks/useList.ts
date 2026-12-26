@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { ClientResponseError } from "pocketbase";
 import { pb, IS_DEMO, callRoute, subscribe, toError, type List, type ListMember, type Item, type User } from "../lib/pocketbase";
-import { getAllLocallyImportant } from "../lib/importantStore";
+import { allWithKept, isDropped, sentCount, sessionWorks, withKept } from "../lib/outbox";
 import { useRefreshOnReturn } from "./useRefreshOnReturn";
 import { readCache, removeCache, writeCache } from "../lib/deviceCache";
 import {
@@ -196,15 +196,28 @@ export async function cancelJoinRequest(listId: string, userId: string): Promise
 
 type ListDetailCache = { list: List; members: ListMember[]; items: Item[] };
 
+/** A list's items. Something ticked here may be saved while they are being
+ *  read, and they'd come without it: then they are read again. */
+async function readItems(filter: string): Promise<{ rows: Item[]; at: number }> {
+  for (;;) {
+    const at = sentCount();
+    const rows = await pb.collection("items").getFullList<Item>({ filter, sort: "created_at" });
+    if (at === sentCount()) return { rows, at };
+  }
+}
+
 export function useListDetail(listId: string | undefined) {
   // Shown at once from this device's last copy; the server's answer replaces it.
   const [cached] = useState(() => (listId && !IS_DEMO ? readCache<ListDetailCache>(`list:${listId}`) : null));
   const [list, setList] = useState<List | null>(cached?.list ?? null);
   const [members, setMembers] = useState<ListMember[]>(cached?.members ?? []);
-  const [items, setItems] = useState<Item[]>(cached?.items ?? []);
+  const [items, setItems] = useState<Item[]>(() => allWithKept(cached?.items ?? [], listId ? [listId] : []));
   const [loading, setLoading] = useState(!cached);
   // The server says this list isn't there for me: deleted, or I was removed.
   const [gone, setGone] = useState(false);
+  // Everything has been read at least once (or came from this device's copy).
+  const [complete, setComplete] = useState(!!cached);
+  const turns = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!listId) {
@@ -228,30 +241,33 @@ export function useListDetail(listId: string | undefined) {
         return { ...m, user_name: u?.name, user_lang: u?.lang, user_country: u?.country };
       });
       setMembers(demoMembers);
-      const localImportant = getAllLocallyImportant();
-      setItems(demoGetItems(listId).map(i => ({
-        ...i,
-        important: i.important || localImportant.has(i.id),
-      })));
+      setItems(demoGetItems(listId));
       setLoading(false);
       return;
     }
 
+    // With an expired session the server answers as to a guest: an empty list,
+    // no error. Keep what is shown; this reloads once it is renewed.
+    if (!pb.authStore.isValid) return;
+
     const byList = pb.filter("list_id = {:listId}", { listId });
+    const turn = ++turns.current;
     const [listRes, membersRes, itemsRes] = await Promise.allSettled([
       pb.collection("lists").getOne<List>(listId),
       pb.collection("list_members").getFullList<ListMember & { expand?: { user_id?: User } }>({
         filter: byList,
         expand: "user_id",
       }),
-      pb.collection("items").getFullList<Item>({ filter: byList, sort: "created_at" }),
+      readItems(byList),
     ]);
 
+    if (turn !== turns.current) return; // a newer reading is on its way
     if (listRes.status === "fulfilled") {
       setList(listRes.value);
       setGone(false);
     } else if (listRes.reason instanceof ClientResponseError && listRes.reason.status === 404 && pb.authStore.isValid) {
-      // (Without a valid session everything is a 404: that says nothing.)
+      // (Without a session the server accepts, everything is a 404: that says nothing.)
+      if (!await sessionWorks() || turn !== turns.current) return;
       removeCache(`list:${listId}`);
       setGone(true);
     }
@@ -265,19 +281,12 @@ export function useListDetail(listId: string | undefined) {
       })));
     }
     if (itemsRes.status === "fulfilled") {
-      const localImportant = getAllLocallyImportant();
-      setItems(itemsRes.value.map(i => ({
-        ...i,
-        important: i.important || localImportant.has(i.id),
-      })));
+      // Something was sent while the rest was being read.
+      const now = itemsRes.value.at === sentCount() ? itemsRes.value : await readItems(byList).catch(() => null);
+      if (turn !== turns.current) return;
+      if (now) setItems(allWithKept(now.rows, [listId]));
     }
-    if (listRes.status === "fulfilled" && membersRes.status === "fulfilled" && itemsRes.status === "fulfilled") {
-      writeCache(`list:${listId}`, {
-        list: listRes.value,
-        members: membersRes.value.map(({ expand, ...m }) => ({ ...m, user_name: expand?.user_id?.name, user_lang: expand?.user_id?.lang, user_country: expand?.user_id?.country, user_last_seen_at: expand?.user_id?.last_seen_at ?? undefined })),
-        items: itemsRes.value,
-      } satisfies ListDetailCache);
-    }
+    if (listRes.status === "fulfilled" && membersRes.status === "fulfilled" && itemsRes.status === "fulfilled") setComplete(true);
 
     setLoading(false);
   }, [listId]);
@@ -285,6 +294,14 @@ export function useListDetail(listId: string | undefined) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // This device's copy follows what is on screen, also what changed since the
+  // list was read: without a connection, it is what opens.
+  useEffect(() => {
+    if (!complete || gone || !list || IS_DEMO) return;
+    const id = setTimeout(() => writeCache(`list:${list.id}`, { list, members, items } satisfies ListDetailCache), 300);
+    return () => clearTimeout(id);
+  }, [complete, gone, list, members, items]);
 
   // Listen for demo changes
   useEffect(() => {
@@ -300,18 +317,33 @@ export function useListDetail(listId: string | undefined) {
       "items",
       pb.filter("list_id = {:listId}", { listId }),
       (action, record) => {
-        const localImportant = getAllLocallyImportant();
-        const withImportant = { ...record, important: record.important || localImportant.has(record.id) };
+        const mine = action === "delete" ? record : withKept(record);
+        if (action !== "delete" && isDropped(record.id)) return;
         if (action === "create") {
-          setItems((prev) => (prev.some((i) => i.id === record.id) ? prev : [...prev, withImportant]));
+          setItems((prev) => (prev.some((i) => i.id === record.id) ? prev : [...prev, mine]));
         } else if (action === "update") {
-          setItems((prev) => prev.map((item) => (item.id === record.id ? withImportant : item)));
+          setItems((prev) => prev.map((item) => (item.id === record.id ? mine : item)));
         } else if (action === "delete") {
           setItems((prev) => prev.filter((item) => item.id !== record.id));
         }
       },
     );
   }, [listId]);
+
+  // Members come, go or are let in, the list is deleted, or I'm taken out of
+  // it: read it all again (that also finds out it's gone).
+  useEffect(() => {
+    if (!listId || IS_DEMO) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { void refresh(); }, 400); };
+    const offMembers = subscribe("list_members", pb.filter("list_id = {:listId}", { listId }), soon);
+    // Every tick touches the list (last used): its row is enough for that.
+    const offList = subscribe<List>("lists", pb.filter("id = {:listId}", { listId }), (action, record) => {
+      if (action === "delete") soon();
+      else setList(record);
+    });
+    return () => { if (timer) clearTimeout(timer); offMembers(); offList(); };
+  }, [listId, refresh]);
 
   useRefreshOnReturn(refresh);
 

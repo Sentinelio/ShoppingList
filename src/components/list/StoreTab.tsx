@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Item } from "../../lib/pocketbase";
 import { t, formatQtyUnit } from "../../data/i18n";
 import { primaryName, secondaryName, capitalize } from "../../lib/names";
@@ -16,6 +16,8 @@ interface StoreTabProps {
   startItemId: string | null;
   listLang: string;
   userLang: string;
+  onBought: (itemId: string) => void;
+  onUnavailable: (itemId: string) => void;
 }
 
 // What the staff needs to find the right product: how many and in what
@@ -37,7 +39,7 @@ function StoreDetails({ item, listLang, userLang }: { item: Item; listLang: stri
     <div className="mt-5 w-full max-w-[420px] rounded-[14px] bg-card divide-y divide-border text-left overflow-hidden">
       {rows.map(r => (
         <div key={r.key} className="px-4 py-2.5">
-          <div className="text-[12px] font-semibold uppercase tracking-wide text-text-muted">{r.label}</div>
+          <div className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">{r.label}</div>
           <div className={`${r.key === "note" ? "text-[18px] font-semibold" : "text-[24px] font-extrabold"} text-text leading-tight break-words`}>{r.value}</div>
           {r.sub && <div className="text-[13px] text-text-soft">{r.sub}</div>}
         </div>
@@ -49,7 +51,7 @@ function StoreDetails({ item, listLang, userLang }: { item: Item; listLang: stri
 // 3.7 — one pending product at a time, big, in the list country's language,
 // to show at the counter. Phrases for the staff fold at the bottom; the
 // chosen one shows full width on top until tapped.
-export default function StoreTab({ items, startItemId, listLang, userLang }: StoreTabProps) {
+export default function StoreTab({ items, startItemId, listLang, userLang, onBought, onUnavailable }: StoreTabProps) {
   const lang = userLang;
   const phrases = useStorePhrases();
   const [currentId, setCurrentId] = useState<string | null>(startItemId);
@@ -69,6 +71,16 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
   const go = (delta: number) => {
     if (!items.length) return;
     setCurrentId(items[(index + delta + items.length) % items.length].id);
+  };
+
+  // It leaves this screen: on to the next one.
+  const settledAt = useRef(0);
+  const settle = (act: (id: string) => void) => {
+    // The second tap of a double tap would land on the next product.
+    if (!item || Date.now() - settledAt.current < 600) return;
+    settledAt.current = Date.now();
+    if (items.length > 1) go(1);
+    act(item.id);
   };
 
   const phrase = phraseKey ? phrases.find(p => p.key === phraseKey) : null;
@@ -106,7 +118,7 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
             )}
             {item.photo && (
               <ZoomablePhoto src={item.photo} name={primaryName(item, listLang)} lang={lang} className="mt-4 max-w-full">
-                <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[36dvh] w-auto object-contain rounded-[16px]" />
+                <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[calc(36dvh/var(--zoom,1))] w-auto object-contain rounded-[16px]" />
               </ZoomablePhoto>
             )}
             <StoreDetails item={item} listLang={listLang} userLang={userLang} />
@@ -136,6 +148,19 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
         </div>
       )}
 
+      {item && (
+        <div className="shrink-0 flex gap-2 px-3 pb-2">
+          <button type="button" onClick={() => settle(onUnavailable)}
+            className="flex-1 min-h-[52px] px-2 rounded-xl text-[16px] font-bold cursor-pointer" style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
+            🚫 {t(lang, "notHere")}
+          </button>
+          <button type="button" onClick={() => settle(onBought)}
+            className="flex-1 min-h-[52px] px-2 rounded-xl text-[16px] font-bold cursor-pointer" style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
+            ✓ {t(lang, "gotIt")}
+          </button>
+        </div>
+      )}
+
       {/* Phrases for the staff (store_phrases), folded */}
       <div className="shrink-0 px-3 pb-2">
         {/* Not where I speak the country's language: I can just ask. */}
@@ -146,7 +171,7 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
             <IconChevronDown size={18} className={`text-text-muted transition-transform ${showPhrases ? "rotate-180" : ""}`} />
           </button>
           {showPhrases && (
-            <div className="max-h-[32dvh] overflow-y-auto divide-y divide-border border-t border-border">
+            <div className="max-h-[calc(32dvh/var(--zoom,1))] overflow-y-auto divide-y divide-border border-t border-border">
               {phrases.map(p => (
                 <button key={p.key} type="button"
                   onClick={() => { setPhraseKey(p.key); setShowPhrases(false); void incrementPhraseUsage(p.key); }}
@@ -158,7 +183,7 @@ export default function StoreTab({ items, startItemId, listLang, userLang }: Sto
                       {capitalize(p.translations[listLang] || p.translations.en || p.translations[userLang] || p.key)}
                     </span>
                     {listLang !== userLang && p.translations[userLang] && p.translations[userLang] !== p.translations[listLang] && (
-                      <span className="block text-[12px] truncate" style={{ color: "var(--color-secondary-name)" }}>{p.translations[userLang]}</span>
+                      <span className="block text-[13px] truncate" style={{ color: "var(--color-secondary-name)" }}>{p.translations[userLang]}</span>
                     )}
                   </span>
                 </button>

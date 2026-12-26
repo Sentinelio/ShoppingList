@@ -117,7 +117,7 @@ export const PALETTES: Palette[] = [
   {
     id: "daylight", name: "Día", mode: "light",
     colors: {
-      bg: "#eef2f8", card: "#ffffff", text: "#18202e", textSoft: "#556179", textMuted: "#646e7e",
+      bg: "#eef2f8", card: "#ffffff", text: "#18202e", textSoft: "#556179", textMuted: "#5a6475",
       accent: "#e8742a", onAccent: "#1d0f04", accentSoft: "#fde3d0", accentInk: "#a4470b",
       primaryName: "#946000", secondaryName: "#556179",
       success: "#117a38", danger: "#dc2626", dangerStrong: "#b91c1c", dangerSoft: "#fde2e2", dangerInk: "#b91c1c",

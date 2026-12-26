@@ -43,10 +43,10 @@ export default function TopProductsSheet({ open, onClose, listId, userId, listLa
               <span className="w-7 text-right text-[13px] font-bold tabular-nums text-text-muted shrink-0">{i + 1}</span>
               <div className="flex-1 min-w-0">
                 <div className="text-[15px] font-semibold truncate" style={{ color: "var(--color-primary-name)" }}>{primaryName(named, listLang)}</div>
-                <div className="text-[12px] truncate text-text-muted">{[mine, facts].filter(Boolean).join(" · ")}</div>
+                <div className="text-[13px] truncate text-text-muted">{[mine, facts].filter(Boolean).join(" · ")}</div>
               </div>
               {inList ? (
-                <span className="text-[12px] text-success font-semibold shrink-0">✓ {t(lang, "inList")}</span>
+                <span className="text-[13px] text-success font-semibold shrink-0">✓ {t(lang, "inList")}</span>
               ) : (
                 <button type="button" onClick={() => { setAdded(s => new Set(s).add(row.key)); onAdd(row.last); }}
                   aria-label={t(lang, "addAgain")} title={t(lang, "addAgain")}

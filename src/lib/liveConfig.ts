@@ -9,7 +9,8 @@
 import { IS_DEMO, subscribe } from "./pocketbase";
 import { applyConfigRow, loadRemoteConfig } from "./appConfigStore";
 import { reloadThemes } from "./themeStore";
-import { invalidateDictionaryCache, refreshDictionaryIfStale } from "./dictSuggest";
+import { dictionaryRowsChanged, refreshDictionaryIfStale } from "./dictSuggest";
+import type { DictionaryRow } from "./suggestRank";
 import { refreshStorePhrases } from "./storePhrasesStore";
 
 let version = 0;
@@ -31,11 +32,12 @@ function configChanged() {
 }
 
 let dictTimer: ReturnType<typeof setTimeout> | null = null;
-function dictionaryChanged() {
-  // A seed run sends dozens of events: reload once they calm down (the
-  // current copy stays in use meanwhile).
+let dictChanges: Parameters<typeof dictionaryRowsChanged>[0] = new Map();
+function dictionaryChanged(id: string, row: Parameters<typeof dictChanges.set>[1]) {
+  // A seed run sends dozens of events: all together once they calm down.
+  dictChanges.set(id, row);
   if (dictTimer) clearTimeout(dictTimer);
-  dictTimer = setTimeout(() => { dictTimer = null; invalidateDictionaryCache(); }, 3000);
+  dictTimer = setTimeout(() => { dictTimer = null; const all = dictChanges; dictChanges = new Map(); dictionaryRowsChanged(all); }, 3000);
 }
 
 let started = false;
@@ -48,7 +50,7 @@ export function startLiveConfig(): void {
   subscribe<{ key: string; value: unknown }>("app_config", "", (action, rec) => {
     if (action !== "delete" && applyConfigRow(rec.key, rec.value)) configChanged();
   });
-  subscribe("dictionary", "", () => dictionaryChanged());
+  subscribe<DictionaryRow & { id: string }>("dictionary", "", (action, rec) => dictionaryChanged(rec.id, action === "delete" ? null : rec));
   subscribe("store_phrases", "", () => { void refreshStorePhrases(); });
 
   // Realtime can miss events while the phone sleeps: re-read on return.

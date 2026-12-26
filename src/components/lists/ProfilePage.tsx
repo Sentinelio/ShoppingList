@@ -7,6 +7,9 @@ import { IS_DEMO, IS_SERVER_COPY, SERVER_APP_URL, type User } from "../../lib/po
 import { closeThenGo } from "../../lib/router";
 import { openOnServer } from "../../lib/sessionTransfer";
 import { setLook, useLook, type Look } from "../../lib/themeStore";
+import TextSizePicker from "../ui/TextSizePicker";
+import { flushKept } from "../../lib/outbox";
+import { tipsAgain } from "../../lib/tips";
 import { IconBack } from "../ui/icons";
 import Modal from "../ui/Modal";
 import AdminProfileSection from "./AdminProfileSection";
@@ -28,8 +31,9 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
   const [leaving, setLeaving] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
   const look = useLook();
+  const [tipsBack, setTipsBack] = useState(false);
   const prefs = user.notification_prefs ?? {};
-  const label = "text-[11px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block";
+  const label = "text-[13px] font-bold text-text-muted uppercase tracking-widest mb-1.5 block";
   const field = "w-full py-3 px-4 bg-card border border-border-light rounded-xl text-text text-[16px] outline-none focus:border-accent";
 
   const togglePref = (types: string[], on: boolean) => {
@@ -51,34 +55,34 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
         {user.tag && (
           <section className="p-3 rounded-xl bg-card flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <div className="text-[11px] font-bold text-text-muted uppercase tracking-widest">{t(lang, "yourId")}</div>
+              <div className="text-[13px] font-bold text-text-muted uppercase tracking-widest">{t(lang, "yourId")}</div>
               <div className="text-[22px] font-bold text-text tracking-wider font-mono">{user.tag}</div>
-              <div className="text-[12px] text-text-muted">{t(lang, "yourIdHint")}</div>
+              <div className="text-[13px] text-text-muted">{t(lang, "yourIdHint")}</div>
             </div>
             <button type="button"
               onClick={() => { void navigator.clipboard?.writeText(user.tag ?? "").then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}
               className="shrink-0 h-11 px-3 rounded-xl text-[13px] font-semibold cursor-pointer"
               style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
-              {copied ? t(lang, "copied") : t(lang, "copy")}
+              <span aria-live="polite">{copied ? t(lang, "copied") : t(lang, "copy")}</span>
             </button>
           </section>
         )}
 
         <section className="flex flex-col gap-3">
           <div>
-            <label className={label} htmlFor="profile-name">{t(lang, "name")}</label>
+            <label className={label} htmlFor="profile-name">{t(lang, "yourName")}</label>
             <input id="profile-name" value={name} onChange={e => setName(e.target.value)}
               onBlur={() => { if (name.trim() && name.trim() !== user.name) onUpdate({ name: name.trim() }); }}
               className={field} />
           </div>
-          <div className="flex gap-3">
-            <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap gap-3">
+            <div className="flex-1 min-w-[150px]">
               <label className={label} htmlFor="profile-lang">{t(lang, "language")}</label>
               <select id="profile-lang" value={user.lang ?? "en"} onChange={e => onUpdate({ lang: e.target.value })} className={`${field} cursor-pointer`}>
                 {LANGS.map(l => <option key={l.code} value={l.code}>{l.flag} {l.name}</option>)}
               </select>
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-[150px]">
               <label className={label} htmlFor="profile-country">{t(lang, "country")}</label>
               <select id="profile-country" value={user.country ?? "PL"} onChange={e => onUpdate({ country: e.target.value })} className={`${field} cursor-pointer`}>
                 {getCountries().map(c => <option key={c.code} value={c.code}>{c.flag} {c.name}</option>)}
@@ -92,12 +96,21 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
           <div role="radiogroup" aria-labelledby="profile-look" className="flex gap-1.5">
             {([["phone", "lookPhone", "📱"], ["light", "lookLight", "☀️"], ["dark", "lookDark", "🌙"]] as [Look, "lookPhone" | "lookLight" | "lookDark", string][]).map(([id, key, icon]) => (
               <button key={id} type="button" role="radio" aria-checked={look === id} onClick={() => setLook(id)}
-                className={`flex-1 min-h-[56px] rounded-xl text-[14px] font-semibold cursor-pointer ${look === id ? "" : "bg-card text-text"}`}
+                className={`flex-1 min-w-0 px-1 min-h-[56px] rounded-xl text-[14px] leading-tight font-semibold cursor-pointer ${look === id ? "" : "bg-card text-text"}`}
                 style={look === id ? { background: "var(--color-accent)", color: "var(--color-on-accent)" } : undefined}>
                 <span aria-hidden="true">{icon}</span> {t(lang, key)}
               </button>
             ))}
           </div>
+        </section>
+
+        <section>
+          <h2 className={label} id="profile-size">{t(lang, "textSize")}</h2>
+          <TextSizePicker lang={lang} labelledBy="profile-size" />
+          <button type="button" onClick={() => { tipsAgain(); setTipsBack(true); }}
+            className="w-full min-h-12 mt-3 rounded-xl bg-card text-text text-[15px] font-semibold cursor-pointer">
+            💡 {t(lang, tipsBack ? "tipsAgainDone" : "tipsAgain")}
+          </button>
         </section>
 
         <section>
@@ -117,7 +130,7 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
             {ALWAYS_ON_PREFS.map(k => (
               <div key={k} className="flex items-center gap-3 px-3 min-h-[52px]">
                 <span className="flex-1 text-[15px] text-text-soft">{t(lang, k)}</span>
-                <span className="text-[12px] text-text-muted">{t(lang, "alwaysOn")}</span>
+                <span className="text-[13px] text-text-muted">{t(lang, "alwaysOn")}</span>
               </div>
             ))}
           </div>
@@ -140,8 +153,8 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
               style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
               {moving === "busy" ? "…" : `↗ ${t(lang, "openOnServer")}`}
             </button>
-            {moving === "error" && <p className="text-[12px] mt-2" style={{ color: "var(--color-danger)" }}>{t(lang, "openOnServerError")}</p>}
-            <p className="text-[11px] text-text-muted mt-2 break-all">{SERVER_APP_URL}</p>
+            {moving === "error" && <p className="text-[13px] mt-2" style={{ color: "var(--color-danger)" }}>{t(lang, "openOnServerError")}</p>}
+            <p className="text-[13px] text-text-muted mt-2 break-all">{SERVER_APP_URL}</p>
           </section>
         )}
 
@@ -151,11 +164,11 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
             style={{ background: "color-mix(in srgb, var(--color-danger) 8%, transparent)", color: "var(--color-danger)", border: "1px solid color-mix(in srgb, var(--color-danger) 20%, transparent)" }}>
             🔄 {t(lang, "logout")}
           </button>
-          {logoutFailed && <p role="alert" className="text-[12px] mt-2" style={{ color: "var(--color-danger)" }}>{t(lang, "logoutFailed")}</p>}
+          {logoutFailed && <p role="alert" className="text-[13px] mt-2" style={{ color: "var(--color-danger)" }}>{t(lang, "logoutFailed")}</p>}
         </section>
       </main>
 
-      <Modal open={leaving} onClose={() => setLeaving(false)}>
+      <Modal label={t(lang, "logoutTitle")} open={leaving} onClose={() => setLeaving(false)}>
         <h2 className="text-text font-bold text-lg mb-2">{t(lang, "logoutTitle")}</h2>
         <p className="text-text-soft text-[15px] mb-5">{t(lang, "logoutHint").replace("{name}", user.name || user.tag || "")}</p>
         <button type="button" onClick={() => setLeaving(false)}
@@ -163,7 +176,7 @@ export default function ProfilePage({ lang, user, onBack, onUpdate, onLogout }: 
           style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
           {t(lang, "logoutStay")}
         </button>
-        <button type="button" onClick={() => closeThenGo(() => setLeaving(false), () => { try { onLogout(); } catch (err) { console.error("[logout]", err); setLogoutFailed(true); } })}
+        <button type="button" onClick={() => closeThenGo(() => setLeaving(false), async () => { try { await Promise.race([flushKept(), new Promise(done => setTimeout(done, 5000))]); onLogout(); } catch (err) { console.error("[logout]", err); setLogoutFailed(true); } })}
           className="w-full min-h-12 mt-3 rounded-xl font-semibold text-base cursor-pointer"
           style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
           {t(lang, "logout")}

@@ -1,3 +1,5 @@
+import { APP_VERSION } from "./version";
+
 export type ChangeType = "feat" | "fix" | "refactor" | "style" | "chore" | "ci" | "docs";
 
 export interface ChangelogEntry {
@@ -14,8 +16,22 @@ export interface ChangelogEntry {
 // When bumping: assign the next v0.N to the new HEAD entry.
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "v1.04",
+    version: APP_VERSION,
     hash: "HEAD",
+    date: "2026-12-26",
+    type: "feat",
+    title: "Works without a connection; easier to use",
+    details: [
+      "Opens without a connection; ticks, quantities, notes and new products wait on the phone and are sent when it is back",
+      "Bought or Out of stock from the Store tab; invite from People",
+      "Product page: big buttons and More options; purchases told in sentences; letter size; three short tips",
+      "What the list usually buys is suggested when it is due",
+      "Dialogs keep the focus; more contrast; plainer wording",
+    ],
+  },
+  {
+    version: "v1.04",
+    hash: "",
     date: "2026-10-30",
     time: "21:30",
     type: "feat",

@@ -52,7 +52,7 @@ export default function IosInstallHint({ lang }: { lang: string }) {
         <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="w-10 h-10 rounded-xl shrink-0" />
         <div className="flex-1 min-w-0">
           <div className="text-[15px] font-bold text-text leading-snug">{t(lang, "installTitle")}</div>
-          <div className="text-[12px] text-text-muted mt-0.5">{t(lang, "installWhy")}</div>
+          <div className="text-[13px] text-text-muted mt-0.5">{t(lang, "installWhy")}</div>
         </div>
         <button type="button" onClick={() => setOpen(false)} aria-label={t(lang, "close")}
           className="shrink-0 -mr-2 -mt-1 w-10 h-10 rounded-full flex items-center justify-center text-text-soft cursor-pointer active:bg-white/5">
@@ -61,16 +61,16 @@ export default function IosInstallHint({ lang }: { lang: string }) {
       </div>
       <ol className="mt-2.5 flex flex-col gap-1.5 text-[13px] text-text">
         <li className="flex items-center gap-2">
-          <span className="w-5 h-5 rounded-full bg-bg text-[11px] font-bold flex items-center justify-center shrink-0">1</span>
+          <span className="w-5 h-5 rounded-full bg-bg text-[13px] font-bold flex items-center justify-center shrink-0">1</span>
           <span className="flex-1">{t(lang, "installStep1")}</span>
           <SafariShareIcon />
         </li>
         <li className="flex items-center gap-2">
-          <span className="w-5 h-5 rounded-full bg-bg text-[11px] font-bold flex items-center justify-center shrink-0">2</span>
+          <span className="w-5 h-5 rounded-full bg-bg text-[13px] font-bold flex items-center justify-center shrink-0">2</span>
           <span className="flex-1">{t(lang, "installStep2")}</span>
         </li>
         <li className="flex items-center gap-2">
-          <span className="w-5 h-5 rounded-full bg-bg text-[11px] font-bold flex items-center justify-center shrink-0">3</span>
+          <span className="w-5 h-5 rounded-full bg-bg text-[13px] font-bold flex items-center justify-center shrink-0">3</span>
           <span className="flex-1">{t(lang, "installStep3")}</span>
         </li>
       </ol>

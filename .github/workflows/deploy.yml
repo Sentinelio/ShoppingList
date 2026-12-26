@@ -24,13 +24,30 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Install
         run: npm ci
 
       - name: Lint
         run: npm run lint
+
+      # The server's own tests, against an empty server with this code: nothing
+      # is published if they fail. It never touches the real one.
+      - name: Server tests
+        env:
+          PB_VERSION: 0.40.5
+        run: |
+          mkdir -p "$RUNNER_TEMP/pb" && cd "$RUNNER_TEMP/pb"
+          curl -fsSL -o pb.zip "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip"
+          unzip -q pb.zip pocketbase
+          cp -r "$GITHUB_WORKSPACE/pocketbase/pb_hooks" "$GITHUB_WORKSPACE/pocketbase/pb_migrations" .
+          export PB_ADMIN_PASS="$(openssl rand -hex 16)"
+          ./pocketbase superuser upsert ci@example.com "$PB_ADMIN_PASS" > /dev/null
+          BABELCART_DRY_RUN=1 ./pocketbase serve --http=127.0.0.1:8092 > pb.log 2>&1 &
+          for i in $(seq 30); do curl -fs http://127.0.0.1:8092/api/health > /dev/null && break; sleep 1; done
+          cd "$GITHUB_WORKSPACE"
+          npm run -s test:pb -- --dry-run --admin-email ci@example.com || { tail -50 "$RUNNER_TEMP/pb/pb.log"; exit 1; }
 
       - name: Build
         run: npm run build

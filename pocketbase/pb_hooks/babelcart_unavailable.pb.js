@@ -41,7 +41,8 @@ onRecordUpdate((e) => {
       const last = parsePbDate(list.getString("last_checked_at"))
       const newTrip = !last || now.getTime() - last.getTime() > TRIP_GAP_MS
       if (newTrip && list.getString("unavailable_policy") === "next_trip") {
-        releaseList(e.app, list.id)
+        // Not what was marked a moment ago, walking in: that is this trip.
+        releaseList(e.app, list.id, new Date(now.getTime() - TRIP_GAP_MS))
       }
       list.set("last_checked_at", pbDate(now))
       e.app.save(list)

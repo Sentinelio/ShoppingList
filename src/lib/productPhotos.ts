@@ -25,7 +25,9 @@ interface Page {
 
 async function wiki(host: string, params: Record<string, string>): Promise<Page[]> {
   const query = new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", ...params });
-  const res = await fetch(`https://${host}/w/api.php?${query}`, { signal: AbortSignal.timeout(10_000), referrerPolicy: "no-referrer" });
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 10_000);
+  const res = await fetch(`https://${host}/w/api.php?${query}`, { signal: stop.signal, referrerPolicy: "no-referrer" });
   if (!res.ok) throw new Error(`${host}: ${res.status}`);
   const body = await res.json() as { error?: { info: string }; query?: { pages?: Page[] } };
   if (body.error) throw new Error(`${host}: ${body.error.info}`);

@@ -9,6 +9,7 @@ interface MembersTabProps {
   members: ListMember[];
   userId: string;
   lang: string;
+  onInvite: () => void;
   onApprove: (userId: string) => void;
   onReject: (userId: string) => void;
   onRemove: (userId: string) => void;
@@ -16,7 +17,7 @@ interface MembersTabProps {
 
 // 3.4 — "Quieren unirse" (approve / reject) and "En la lista" (avatar,
 // name, role). The invite code lives only in the share sheet (3.8).
-export default function MembersTab({ list, members, userId, lang, onApprove, onReject, onRemove }: MembersTabProps) {
+export default function MembersTab({ list, members, userId, lang, onInvite, onApprove, onReject, onRemove }: MembersTabProps) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const active = members.filter(m => m.status === "active");
   const pending = members.filter(m => m.status === "pending");
@@ -42,6 +43,10 @@ export default function MembersTab({ list, members, userId, lang, onApprove, onR
 
   return (
     <div className="flex-1 overflow-y-auto px-3 pb-4">
+      <button type="button" onClick={onInvite}
+        className="w-full min-h-[52px] mt-1 mb-4 rounded-xl text-[16px] font-bold cursor-pointer" style={{ background: "var(--color-accent-soft)", color: "var(--color-accent-ink)" }}>
+        ➕ {t(lang, "inviteSomeone")}
+      </button>
       {pending.length > 0 && (
         <>
           <h2 className={section} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "wantToJoin")} · {pending.length}</h2>

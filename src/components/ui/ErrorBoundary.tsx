@@ -29,11 +29,11 @@ export default class ErrorBoundary extends Component<Props, State> {
     if (this.state.error) {
       if (this.props.fallback) return this.props.fallback(this.state.error, this.reset);
       return (
-        <div className="min-h-screen flex items-center justify-center bg-bg text-text p-6">
+        <div className="min-h-[calc(100dvh/var(--zoom,1))] flex items-center justify-center bg-bg text-text p-6">
           <div className="max-w-md w-full bg-card rounded-2xl p-5 border border-danger/40">
             <div className="text-3xl mb-2">⚠️</div>
             <div className="text-lg font-bold mb-1">Something broke</div>
-            <div className="text-text-muted text-xs mb-3 font-mono break-all">
+            <div className="text-text-muted text-[13px] mb-3 font-mono break-all">
               {this.state.error.message}
             </div>
             <button

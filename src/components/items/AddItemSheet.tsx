@@ -1,7 +1,9 @@
+import { canKeep, dropNew, isNew, isWaiting, keepAndSend } from "../../lib/outbox";
+import { isNetworkError } from "../../lib/netError";
 import { useState, useRef, useEffect, type FormEvent, type KeyboardEvent, type ChangeEvent, type MouseEvent } from "react";
 import { parseQty, type ParsedQty } from "../../lib/qtyParser";
 import { translateProduct } from "../../lib/translate";
-import { addItem, deleteItem, updateItem } from "../../hooks/useItems";
+import { addItemKept, deleteItem, updateItem } from "../../hooks/useItems";
 import { t } from "../../data/i18n";
 import { getEnabledLangs } from "../../lib/langConfig";
 import { lookupProduct, preloadDictionary, suggest, type DictSuggestion } from "../../lib/dictSuggest";
@@ -10,7 +12,7 @@ import { uploadItemPhoto, photoThumb, photoErrorText } from "../../lib/photoUplo
 import { capitalize, primaryName, secondaryName } from "../../lib/names";
 import { useKeyboardInset } from "../../hooks/useKeyboardInset";
 import { useBackToClose } from "../../lib/router";
-import type { Item } from "../../lib/pocketbase";
+import { IS_DEMO, type Item } from "../../lib/pocketbase";
 import { productKeyOf } from "../../hooks/usePurchases";
 import ItemIcon from "./ItemIcon";
 import QuantityField from "./QuantityField";
@@ -27,7 +29,9 @@ interface AddItemSheetProps {
   shelfLang: string;
   userId: string;
   userName: string;
-  onItemAdded: (item: Item | null) => void;
+  onItemAdded: (item: Item) => void;
+  onItemChanged: (itemId: string, updates: Partial<Item>) => void;
+  onItemRemoved: (itemId: string) => void;
   /** Takes a product out of "No hay", back to the ones to buy, with the
    *  quantity typed now (or none). */
   onPutBack: (item: Item, amount: { qty: string; unit: string }) => void;
@@ -52,6 +56,8 @@ export default function AddItemSheet({
   userId,
   userName,
   onItemAdded,
+  onItemChanged,
+  onItemRemoved,
   onPutBack,
   onSaveFailed,
 }: AddItemSheetProps) {
@@ -129,13 +135,28 @@ export default function AddItemSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- patchLast reads `last` itself
   }, [qty, note, brand, last]);
 
+  // Without a connection it waits on this device, like the product itself.
+  const save = async (item: Item, updates: Partial<Item>): Promise<Item | null> => {
+    const keep = async () => {
+      const result = await keepAndSend(item, updates);
+      if (result === "failed" || result === "gone") throw new Error(result);
+      return null;
+    };
+    if (!IS_DEMO && canKeep(updates, item.id) && (isNew(item.id) || isWaiting())) return keep();
+    try { return await updateItem(item.id, updates); } catch (err) {
+      if (isNetworkError(err) && canKeep(updates, item.id)) return keep();
+      throw err;
+    }
+  };
+
   const patchLast = async (updates: Partial<Pick<Item, "qty" | "unit" | "note" | "brand" | "photo" | "important">>) => {
     if (!last) return;
     const before = last;
     setLast(prev => (prev ? { ...prev, ...updates } : prev));
     try {
-      const saved = await updateItem(last.id, updates);
-      setLast(prev => (prev && prev.id === saved.id ? saved : prev));
+      const saved = await save(last, updates);
+      onItemChanged(last.id, updates);
+      if (saved) setLast(prev => (prev && prev.id === saved.id ? saved : prev));
     } catch (err) {
       console.error("[AddItem] update failed", err);
       // Shown as it still is on the server.
@@ -181,6 +202,11 @@ export default function AddItemSheet({
   // Back closes the sheet instead of leaving the app.
   useBackToClose(open, close);
 
+  const translateInTime = (text: string) => Promise.race([
+    translateProduct(text, targetLangs, userLang, shelfLang),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Translation timeout")), isWaiting() ? 3000 : 15000)),
+  ]);
+
   // What was typed, without its quantity, unless all of it is a product.
   const readTyped = async (text: string): Promise<ParsedQty> => {
     const parsed = parseQty(text);
@@ -210,10 +236,7 @@ export default function AddItemSheet({
       category = picked.category || "other";
     } else {
       try {
-        const result = await Promise.race([
-          translateProduct(parsed.text, targetLangs, userLang, shelfLang),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Translation timeout")), 15000)),
-        ]);
+        const result = await translateInTime(parsed.text);
         translations = result.translations;
         category = result.category;
       } catch (err) {
@@ -234,7 +257,7 @@ export default function AddItemSheet({
     setRepeat(null);
 
     try {
-      const created = await addItem({
+      const created = await addItemKept({
         listId,
         original: parsed.text,
         translations,
@@ -263,9 +286,8 @@ export default function AddItemSheet({
       inputRef.current?.blur();
       onItemAdded(created);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setSubmitError(`${t(lang, "addFailed")}: ${msg}`);
-      console.error("[AddItem] Insert failed:", msg, err);
+      setSubmitError(t(lang, "addFailed"));
+      console.error("[AddItem] Insert failed:", err);
       setTimeout(() => setSubmitError(null), 5000);
     } finally {
       setAdding(false);
@@ -278,9 +300,12 @@ export default function AddItemSheet({
     setLast(null);
     clearOptions();
     inputRef.current?.focus();
+    onItemRemoved(undone.id);
+    if (!IS_DEMO && dropNew(undone.id)) return;
     try { await deleteItem(undone.id); } catch (err) {
       if ((err as { status?: number }).status === 404) return; // gone already
       console.error("[AddItem] undo failed", err);
+      onItemAdded(undone);
       onSaveFailed();
     }
   };
@@ -336,13 +361,13 @@ export default function AddItemSheet({
   // Several lines pasted: each one becomes a product.
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData("text");
-    if (!text.includes("\n")) return;
+    if (!/[\r\n]/.test(text)) return;
     e.preventDefault();
-    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+    const lines = text.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean).slice(0, 50);
     for (const line of lines) void readTyped(line).then(parsed => {
-      void translateProduct(parsed.text, targetLangs, userLang, shelfLang)
+      void translateInTime(parsed.text)
         .catch(() => ({ translations: { [userLang]: parsed.text, en: parsed.text }, category: "other" }))
-        .then(r => addItem({
+        .then(r => addItemKept({
           listId, original: parsed.text, translations: r.translations, category: r.category,
           qty: parsed.qty || "", unit: parsed.unit || "", note: "", addedBy: userId, addedByName: userName,
         }))
@@ -366,11 +391,11 @@ export default function AddItemSheet({
       <div className="absolute inset-0 bg-black/55" onClick={close} />
       <form
         onSubmit={handleSubmit}
-        className="absolute left-0 right-0 bg-card rounded-t-[20px] border-t border-border-light px-3 pt-3 flex flex-col gap-2"
+        className="absolute left-0 right-0 bg-card rounded-t-[20px] border-t border-border-light px-3 pt-3 flex flex-col gap-2 overflow-y-auto"
         style={{
           bottom: keyboardInset,
           paddingBottom: keyboardInset ? 8 : "max(8px, env(safe-area-inset-bottom))",
-          maxHeight: `calc(100dvh - ${keyboardInset}px - 24px)`,
+          maxHeight: `calc(100dvh / var(--zoom, 1) - ${keyboardInset + 24}px)`,
         }}
       >
         {/* While typing: results fill the space above the field, best match
@@ -391,7 +416,7 @@ export default function AddItemSheet({
                 <span className="w-8 h-8 rounded-lg flex items-center justify-center text-base shrink-0 bg-card" aria-hidden="true">✍️</span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-[15px] font-semibold text-text truncate">«{input.trim()}»</span>
-                  <span className="block text-[12px] truncate" style={{ color: "var(--color-secondary-name)" }}>{t(lang, "asTyped")}</span>
+                  <span className="block text-[13px] truncate" style={{ color: "var(--color-secondary-name)" }}>{t(lang, "asTyped")}</span>
                 </span>
               </button>
             )}
@@ -414,10 +439,10 @@ export default function AddItemSheet({
                 >
                   <ItemIcon name={s.translations.en || s.key} category={s.category} size={32} />
                   <span className="flex-1 min-w-0">
-                    {s.fuzzy && <span className="block text-[12px] text-text-soft">{t(lang, "didYouMean")}</span>}
+                    {s.fuzzy && <span className="block text-[13px] text-text-soft">{t(lang, "didYouMean")}</span>}
                     <span className="block text-[15px] font-semibold text-text truncate">{shown}</span>
                     {others.length > 0 && (
-                      <span className="block text-[12px] truncate" style={{ color: "var(--color-primary-name)" }}>{others.join(" · ")}</span>
+                      <span className="block text-[13px] truncate" style={{ color: "var(--color-primary-name)" }}>{others.join(" · ")}</span>
                     )}
                   </span>
                 </button>
@@ -467,7 +492,7 @@ export default function AddItemSheet({
         )}
 
         {submitError && (
-          <div className="px-3 py-2 rounded-xl text-[12px] font-semibold shrink-0" style={{ background: "color-mix(in srgb, var(--color-danger) 10%, transparent)", color: "var(--color-important)" }}>
+          <div className="px-3 py-2 rounded-xl text-[13px] font-semibold shrink-0" style={{ background: "color-mix(in srgb, var(--color-danger) 10%, transparent)", color: "var(--color-important)" }}>
             {submitError}
           </div>
         )}
@@ -487,7 +512,7 @@ export default function AddItemSheet({
                 <span className="block text-[15px] font-bold truncate" style={{ color: "var(--color-primary-name)" }}>
                   <span style={{ color: "var(--color-success)" }}>✓ </span>{primaryName(lastNamed, shelfLang)}
                 </span>
-                <span className="block text-[12px] truncate" style={{ color: "var(--color-secondary-name)" }}>
+                <span className="block text-[13px] truncate" style={{ color: "var(--color-secondary-name)" }}>
                   {[secondaryName(lastNamed, shelfLang, userLang), t(lang, "added")].filter(Boolean).join(" · ")}
                 </span>
               </span>
@@ -511,7 +536,7 @@ export default function AddItemSheet({
             )}
 
             {/* Important · Brand & note · Photo · Done */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <button type="button" onClick={() => patchLast({ important: !last.important })} aria-pressed={last.important}
                 className="h-11 px-3 rounded-xl flex items-center gap-1.5 text-[13px] font-semibold cursor-pointer"
                 style={toggleStyle(last.important, "var(--color-important)")}>
@@ -520,7 +545,7 @@ export default function AddItemSheet({
               <button type="button" onClick={() => setShowExtra(v => !v)} aria-pressed={showExtra || !!brand || !!note}
                 className="h-11 px-3 rounded-xl flex items-center gap-1.5 text-[13px] font-semibold cursor-pointer min-w-0"
                 style={toggleStyle(showExtra || !!brand || !!note, "var(--color-accent-ink)")}>
-                <IconNote size={18} /> <span className="truncate">{t(lang, "brandAndNote")}</span>
+                <IconNote size={18} /> {t(lang, "brandAndNote")}
               </button>
               <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
               <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
@@ -529,11 +554,10 @@ export default function AddItemSheet({
                 style={toggleStyle(!!last.photo, "var(--color-accent-ink)")}>
                 {last.photo ? <img key={last.photo} src={photoThumb(last.photo)} onError={e => { e.currentTarget.style.visibility = "hidden"; }} alt="" className="w-full h-full object-cover" /> : uploading ? "…" : <IconCamera size={20} />}
               </button>
-              <span className="flex-1" />
-              <button type="button" onClick={close} aria-label={t(lang, "close")}
-                className="w-11 h-11 rounded-full flex items-center justify-center text-on-accent cursor-pointer shrink-0"
+              <button type="button" onClick={close}
+                className="flex-1 min-w-[110px] h-11 px-3 rounded-xl flex items-center justify-center gap-1.5 text-[15px] font-bold text-on-accent cursor-pointer"
                 style={{ background: "var(--color-accent)" }}>
-                <IconCheck size={22} strokeWidth={2.6} />
+                <IconCheck size={20} strokeWidth={2.6} /> {t(lang, "sheetDone")}
               </button>
             </div>
           </div>

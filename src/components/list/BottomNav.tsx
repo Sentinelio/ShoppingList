@@ -17,7 +17,7 @@ interface BottomNavProps {
   onLanded?: () => void;
 }
 
-// 60px bottom bar, icons only (labels in aria-label). The active tab gets a
+// Bottom bar. The active tab gets a
 // soft orange pill; the + on the far right opens the add sheet (3.3).
 export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, plus = "still", onLanded }: BottomNavProps) {
   const tabs: Array<{ id: ListTab; label: string; Icon: typeof IconList }> = [
@@ -31,7 +31,7 @@ export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, p
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label={t(lang, "tabList")}
     >
-      <div className="h-[60px] flex items-center gap-1 px-3">
+      <div className="h-[68px] flex items-center px-1.5">
         {tabs.map(({ id, label, Icon }) => {
           const active = tab === id;
           return (
@@ -41,7 +41,7 @@ export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, p
               onClick={() => onTab(id)}
               aria-label={label}
               aria-current={active ? "page" : undefined}
-              className="relative flex-1 h-11 flex items-center justify-center cursor-pointer"
+              className="relative flex-1 min-w-0 h-[60px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
             >
               <span
                 className="w-16 h-8 rounded-full flex items-center justify-center transition-colors"
@@ -52,8 +52,9 @@ export default function BottomNav({ tab, onTab, onAdd, lang, pendingCount = 0, p
               >
                 <Icon size={22} />
               </span>
+              <span className="whitespace-nowrap text-[13px] leading-tight" style={{ color: active ? "var(--color-accent-ink)" : "var(--color-text-soft)", fontWeight: active ? 700 : 500 }}>{label}</span>
               {id === "members" && pendingCount > 0 && (
-                <span className="absolute top-0.5 left-1/2 ml-3 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute top-0.5 left-1/2 ml-3 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--color-danger-strong)] text-white text-[13px] font-bold flex items-center justify-center">
                   {pendingCount}
                 </span>
               )}

@@ -1,15 +1,16 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import { useThemeView } from "../lib/themeStore";
 import { useAuth } from "../hooks/useAuth";
 import { useListDetail, exitList, approveMember, rejectMember, removeMember, updateList, archiveList } from "../hooks/useList";
 import { useSavedChanges } from "../hooks/useSavedChanges";
-import { isGone } from "../lib/pocketbase";
-import { toggleItem, updateItem, deleteItem, addItem } from "../hooks/useItems";
+import { IS_DEMO, isGone } from "../lib/pocketbase";
+import { canKeep, dropNew, forgetKept, isWaiting, keepAndSend, onlyInMemory, onSentLater, settled, watchWaiting } from "../lib/outbox";
+import { updateItem, deleteItem, addItemKept } from "../hooks/useItems";
 import { usePurchases, productKeyOf, type Purchase } from "../hooks/usePurchases";
 import BoughtHistory from "../components/list/BoughtHistory";
+import UsualProducts from "../components/list/UsualProducts";
 import TopProductsSheet from "../components/list/TopProductsSheet";
-import { logItemHistory, logAutoPurchase, removeRecentAutoPurchase } from "../lib/itemData";
-import { setLocallyImportant } from "../lib/importantStore";
+import { logItemChanges } from "../lib/itemData";
 import { t } from "../data/i18n";
 import { CATEGORY_ORDER } from "../data/categories";
 import { getCountryFlag } from "../data/countries";
@@ -26,7 +27,9 @@ import AddItemSheet from "../components/items/AddItemSheet";
 import ItemDetail from "../components/items/ItemDetail";
 import BottomNav, { type ListTab } from "../components/list/BottomNav";
 import { go, goBack, goBackOut, closeThenGo, backSteps, useBackToClose } from "../lib/router";
+import { startTips } from "../lib/tips";
 import { removeCache } from "../lib/deviceCache";
+import Tip from "../components/list/Tip";
 import StoreTab from "../components/list/StoreTab";
 import MembersTab from "../components/list/MembersTab";
 import ShareSheet from "../components/list/ShareSheet";
@@ -117,18 +120,19 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const addAgain = async (p: Purchase) => {
     if (!user) return;
     try {
-      const created = await addItem({
+      const created = await addItemKept({
         listId, original: p.original, translations: p.translations, category: p.category || "other",
         qty: p.qty || "", unit: p.unit || "", note: "", addedBy: user.id, addedByName: user.name,
       });
       setItems(prev => (prev.some(i => i.id === created.id) ? prev : [...prev, created]));
-      logItemHistory({ itemId: created.id, eventType: "created", icon: "➕", description: `${user.name} añadió ${created.original} a la lista`, byUserId: user.id, byUserName: user.name })
-        .catch(err => console.error("[logItemHistory:created]", err));
     } catch (err) {
       console.error("[addAgain]", err);
       setSaveFailed(true);
     }
   };
+
+  const created = user?.created_at;
+  useEffect(() => { if (created) startTips(created); }, [created]);
 
   const editingItem = itemId ? items.find(i => i.id === itemId) ?? null : null;
   const listRoute = { page: "list" as const, listId, tab: "list" as const };
@@ -217,7 +221,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // goes to "Bought" (vanishing at once looked like it had been deleted), and
   // a notice says where it went and can undo it.
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
-  const [justBought, setJustBought] = useState<{ id: string; name: string } | null>(null);
+  const [justBought, setJustBought] = useState<{ id: string; name: string; unavailable?: boolean } | null>(null);
   // The crossed-out rows go all together, after a moment without touching the
   // list: moving it under a finger ticked the wrong product.
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -229,7 +233,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const lastTick = useRef({ id: "", at: 0 });
   useEffect(() => {
     if (!justBought) return;
-    const id = setTimeout(() => setJustBought(null), 7000);
+    const id = setTimeout(() => setJustBought(null), 15_000);
     return () => clearTimeout(id);
   }, [justBought]);
   // The first product was added from the big + in the middle: the small one
@@ -279,46 +283,44 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
 
   // A change the server didn't take: put back what was there and say so (it
   // used to look saved until the next reload).
-  // When, so that a second one stays its own six seconds.
+  // When, so that a second one stays its own ten seconds.
   const [saveFailed, setFailedAt] = useState(0);
   const setSaveFailed = useCallback((failed: boolean) => setFailedAt(failed ? Date.now() : 0), []);
   useEffect(() => {
     if (!saveFailed) return;
-    const id = setTimeout(() => setSaveFailed(false), 6000);
+    const id = setTimeout(() => setSaveFailed(false), 10_000);
     return () => clearTimeout(id);
   }, [saveFailed, setSaveFailed]);
   const { change, send } = useSavedChanges(items, setItems, refresh, useCallback(() => setSaveFailed(true), [setSaveFailed]));
 
+  const waiting = useSyncExternalStore(watchWaiting, isWaiting);
+  // Ticks, quantities and notes are kept on this device until they are sent
+  // (lib/outbox.ts). null: not one of those, it has to be saved now.
+  const keep = useCallback(async (itemId: string, changes: Partial<Item>) => {
+    const item = items.find(i => i.id === itemId);
+    if (IS_DEMO || !item || !canKeep(changes, itemId)) return null;
+    setItems(prev => prev.map(i => (i.id === itemId ? { ...i, ...changes } : i)));
+    const result = await keepAndSend(item, changes);
+    if (result === "failed") setSaveFailed(true);
+    if (result === "failed" || result === "gone") void refresh();
+    return result;
+  }, [items, setItems, refresh, setSaveFailed]);
+  useEffect(() => onSentLater((id, refused) => { if (id === listId) { if (refused) setSaveFailed(true); void refresh(); void reloadPurchases(); } }), [listId, refresh, reloadPurchases, setSaveFailed]);
+
   const handleToggle = useCallback(async (itemId: string, checked: boolean) => {
+    navigator.vibrate?.(10);
     // Buying a "No hay" item takes it out of "No hay" (the server does the same).
-    const saved = await change(itemId, {
+    const changes = {
       checked, checked_at: checked ? new Date().toISOString() : null,
       ...(checked ? { unavailable: false, unavailable_at: null } : {}),
-    }, () => toggleItem(itemId, checked));
-    if (!saved) return;
+    };
+    const result = await keep(itemId, changes) ?? (await change(itemId, changes, () => updateItem(itemId, changes)) ? "saved" : "failed");
+    if (result !== "saved") return;
     // The server has logged (or undone) the purchase: read the log again,
     // once for a burst of ticks.
     if (purchaseTimer.current) clearTimeout(purchaseTimer.current);
     purchaseTimer.current = setTimeout(() => { void reloadPurchases(); }, 2000);
-    if (user) {
-      // Log history event
-      logItemHistory({
-        itemId,
-        eventType: checked ? "purchased" : "unpurchased",
-        icon: checked ? "✅" : "🔄",
-        description: checked ? `${user.name} marcó como comprado` : `${user.name} desmarcó`,
-        byUserId: user.id,
-        byUserName: user.name,
-      }).catch(err => console.error("[logItemHistory:purchased]", err));
-      // Auto-log purchase for stats (only when checking, not unchecking)
-      if (checked) {
-        logAutoPurchase({ itemId, byUserId: user.id, byUserName: user.name }).catch(err => console.error("[logAutoPurchase]", err));
-      } else {
-        // If user immediately unchecks, remove the recent auto-purchase
-        removeRecentAutoPurchase({ itemId, byUserId: user.id }).catch(err => console.error("[removeRecentAutoPurchase]", err));
-      }
-    }
-  }, [change, user, reloadPurchases]);
+  }, [keep, change, reloadPurchases]);
 
   // Ticking by hand, with its notice.
   const tick = useCallback((id: string, checked: boolean) => {
@@ -336,57 +338,31 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     return handleToggle(id, checked);
   }, [handleToggle, items, userLang, waitToLeave]);
   // Not when it couldn't be saved, or someone has unticked or deleted it.
-  const stillBought = justBought && items.some(i => i.id === justBought.id && i.checked) ? justBought : null;
+  const stillBought = justBought && items.some(i => i.id === justBought.id && (justBought.unavailable ? i.unavailable : i.checked)) ? justBought : null;
 
   const handleUpdate = useCallback(async (
     itemId: string,
     updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at">>,
   ) => {
-    // Capture previous state for diff
+    const kept = await keep(itemId, updates);
+    if (kept) return kept !== "failed" && kept !== "gone";
     const prevItem = items.find(i => i.id === itemId);
-    if (typeof updates.important === "boolean") setLocallyImportant(itemId, updates.important);
-    if (!await change(itemId, updates, () => updateItem(itemId, updates))) {
-      if (prevItem && "important" in updates) setLocallyImportant(itemId, !!prevItem.important);
-      return false;
-    }
-
-    // Log history events for changes
-    if (prevItem && user) {
-      const byUserId = user.id;
-      const byUserName = user.name;
-      const tasks: Promise<unknown>[] = [];
-      if ("qty" in updates && updates.qty !== prevItem.qty) {
-        tasks.push(logItemHistory({ itemId, eventType: "qty_changed", icon: "✏️", description: `${byUserName} cambió cantidad: ${prevItem.qty || "—"} → ${updates.qty || "—"}`, byUserId, byUserName }));
-      }
-      if ("unit" in updates && updates.unit !== prevItem.unit) {
-        tasks.push(logItemHistory({ itemId, eventType: "unit_changed", icon: "📏", description: `${byUserName} cambió unidad a ${updates.unit || "—"}`, byUserId, byUserName }));
-      }
-      if ("note" in updates && updates.note !== prevItem.note) {
-        tasks.push(logItemHistory({ itemId, eventType: "note_changed", icon: "📝", description: updates.note ? `${byUserName} actualizó la nota` : `${byUserName} eliminó la nota`, byUserId, byUserName }));
-      }
-      if ("important" in updates && updates.important !== prevItem.important) {
-        tasks.push(logItemHistory({ itemId, eventType: "important", icon: "❗", description: updates.important ? `${byUserName} marcó como importante` : `${byUserName} desmarcó importante`, byUserId, byUserName }));
-      }
-      if ("photo" in updates && updates.photo !== prevItem.photo) {
-        tasks.push(logItemHistory({ itemId, eventType: "photo", icon: "📷", description: updates.photo ? `${byUserName} añadió foto` : `${byUserName} quitó foto`, byUserId, byUserName }));
-      }
-      if ("original" in updates && updates.original !== prevItem.original) {
-        tasks.push(logItemHistory({ itemId, eventType: "name_changed", icon: "📝", description: `${byUserName} renombró "${prevItem.original}" → "${updates.original}"`, byUserId, byUserName }));
-      }
-      Promise.all(tasks).catch(err => console.error("[logItemHistory:update]", err));
-    }
+    if (!await change(itemId, updates, () => updateItem(itemId, updates))) return false;
+    if (prevItem) logItemChanges(itemId, prevItem, updates);
     return true;
-  }, [change, items, user]);
+  }, [keep, change, items]);
 
   const handleDelete = useCallback(async (deletedId: string) => {
     const before = items.find(i => i.id === deletedId);
     setItems(prev => prev.filter(i => i.id !== deletedId));
     if (itemId === deletedId) goBack(listRoute);
+    if (dropNew(deletedId)) return;
     const deleted = await send(async () => {
-      try { await deleteItem(deletedId); } catch (err) {
+      try { await settled(deletedId); await deleteItem(deletedId); } catch (err) {
         if (!isGone(err)) throw err; // gone: someone else deleted it first
       }
     });
+    if (deleted) forgetKept(deletedId);
     if (!deleted && before) setItems(prev => (prev.some(i => i.id === deletedId) ? prev : [...prev, before]));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- listRoute is derived from listId
   }, [items, setItems, itemId, listId, send]);
@@ -395,25 +371,20 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   // "No hay": out of stock. Marking it takes the item out of the cart; the
   // server stamps unavailable_at and applies the list's policy later.
   const handleSetUnavailable = useCallback(async (itemId: string, unavailable: boolean) => {
-    const prevItem = items.find(i => i.id === itemId);
-    const cartUpdates = unavailable ? { checked: false, checked_at: null } : {};
-    const saved = await change(itemId, { unavailable, unavailable_at: unavailable ? new Date().toISOString() : null, ...cartUpdates },
-      () => updateItem(itemId, { unavailable, ...cartUpdates }));
-    if (!saved) return;
-    if (user) {
-      logItemHistory({
-        itemId,
-        eventType: unavailable ? "unavailable" : "available",
-        icon: unavailable ? "🚫" : "↩️",
-        description: `${user.name} ${t(lang, unavailable ? "markedUnavailable" : "unmarkedUnavailable")}`,
-        byUserId: user.id,
-        byUserName: user.name,
-      }).catch(err => console.error("[logItemHistory:unavailable]", err));
-      if (unavailable && prevItem?.checked) {
-        removeRecentAutoPurchase({ itemId, byUserId: user.id }).catch(err => console.error("[removeRecentAutoPurchase]", err));
-      }
-    }
-  }, [change, items, user, lang]);
+    const changes = {
+      unavailable, unavailable_at: unavailable ? new Date().toISOString() : null,
+      ...(unavailable ? { checked: false, checked_at: null } : {}),
+    };
+    if (await keep(itemId, changes) === null) await change(itemId, changes, () => updateItem(itemId, changes));
+  }, [keep, change]);
+
+  // By hand, with its notice: it leaves the list it was in.
+  const markUnavailable = useCallback((id: string, unavailable: boolean) => {
+    const item = items.find(i => i.id === id);
+    if (unavailable && item) setJustBought({ id, unavailable, name: item.translations?.[userLang] || item.original });
+    else setJustBought(prev => (prev?.id === id ? null : prev));
+    return handleSetUnavailable(id, unavailable);
+  }, [handleSetUnavailable, items, userLang]);
 
   // "Borrar comprados". With the "next_trip" policy it also closes the
   // shopping trip: "No hay" items go back to "to buy".
@@ -502,9 +473,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   ];
 
   return (
-    <div className="fixed inset-0 bg-bg flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <div inert={editingItem !== null} className="fixed inset-0 bg-bg flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       {/* Top bar — becomes a search field in search mode (3.1.1) */}
-      <header className="shrink-0 h-14 flex items-center gap-0.5 px-1.5">
+      <header className="shrink-0 min-h-14 flex items-center gap-0.5 px-1.5">
         {searching ? (
           <>
             <button onClick={closeSearch} className={iconBtn} aria-label={t(lang, "back")}><IconBack /></button>
@@ -519,7 +490,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                 onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }}
                 placeholder={t(lang, "searchInList")}
                 aria-label={t(lang, "search")}
-                className="w-full h-10 pl-3.5 pr-11 rounded-full bg-card border border-border-light text-text text-[16px] placeholder:text-text-muted outline-none focus:border-accent"
+                className="w-full h-11 pl-3.5 pr-11 rounded-full bg-card border border-border-light text-text text-[16px] placeholder:text-text-muted outline-none focus:border-accent"
               />
               {searchQuery && (
                 <button
@@ -535,27 +506,36 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         ) : (
           <>
             <button onClick={() => (tab === "list" ? goBack({ page: "lists", view: "home" }) : openTab("list"))} className={iconBtn} aria-label={t(lang, "back")}><IconBack /></button>
-            <h1 className="flex-1 min-w-0 truncate text-[20px] font-bold text-text px-1">{list?.name ?? "…"}</h1>
+            <h1 className={`flex-1 min-w-0 line-clamp-2 break-words leading-[1.15] ${(list?.name.length ?? 0) > 9 ? "text-[16px]" : "text-[20px]"} font-bold text-text px-1`}>{list?.name ?? "…"}</h1>
+            {/* With bigger letters these stay the same size: the name needs the room. */}
+            <div className="shrink-0 flex items-center gap-0.5" style={{ zoom: "calc(1 / var(--zoom, 1))" }}>
             <button onClick={() => setSearching(true)} className={iconBtn} aria-label={t(lang, "search")}><IconSearch size={22} /></button>
             <button onClick={ro(() => setShowImportReceipt(true))} className={iconBtn} aria-label={t(lang, "importReceipt")}><IconCamera size={22} /></button>
             <button onClick={() => setShowShare(true)} className={iconBtn} aria-label={t(lang, "share")}><IconShare size={22} /></button>
             <button onClick={() => setShowMenu(true)} className={iconBtn} aria-label={t(lang, "more")} aria-haspopup="menu"><IconMore size={22} /></button>
+            </div>
           </>
         )}
       </header>
       {/* Admin mode: an admin working in a list they are not a member of. */}
       {adminMode && (
-        <div className="shrink-0 mx-3 mb-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold text-center"
+        <div className="shrink-0 mx-3 mb-1 px-3 py-1.5 rounded-lg text-[13px] font-semibold text-center"
           style={{ background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", color: "var(--color-accent-ink)" }}>
           🛡️ {t(lang, readOnly ? "adminReadOnlyBanner" : "adminModeBanner")}
           {roNudge && <div className="font-normal mt-0.5">{t(lang, "adminReadOnlyHint")}</div>}
         </div>
       )}
 
+      {waiting && (
+        <p role="status" className="shrink-0 mx-3 mb-1 px-3 py-2 rounded-lg text-[14px] font-semibold bg-card border border-border-light text-text">
+          📡 {t(lang, onlyInMemory() ? "offlineNoRoom" : "offlineKept")}
+        </p>
+      )}
+
       {searching ? (
         <div className="flex-1 overflow-y-auto px-3 pb-4">
           {searchQuery.trim() && (
-            <div className="text-[12px] text-text-muted px-1 pt-1 pb-2">
+            <div className="text-[13px] text-text-muted px-1 pt-1 pb-2">
               {searchResults.length === 0
                 ? t(lang, "noSearchResults")
                 : `${searchResults.length} ${searchResults.length === 1 ? t(lang, "result") : t(lang, "results")}`}
@@ -570,13 +550,15 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           )}
         </div>
       ) : tab === "store" ? (
-        <StoreTab items={storeItems} startItemId={storeStartId} listLang={shelfLang} userLang={userLang} />
+        <StoreTab items={storeItems} startItemId={storeStartId} listLang={shelfLang} userLang={userLang}
+          onBought={ro((id: string) => void tick(id, true))} onUnavailable={ro((id: string) => void markUnavailable(id, true))} />
       ) : tab === "members" ? (
         <MembersTab
           list={list}
           members={members}
           userId={user?.id ?? ""}
           lang={lang}
+          onInvite={() => setShowShare(true)}
           onApprove={async (uid) => {
             setMembers(prev => prev.map(x => x.user_id === uid ? { ...x, status: "active" as const } : x));
             try { await approveMember(listId, uid); } catch (err) { console.error("[approveMember]", err); setSaveFailed(true); }
@@ -602,20 +584,20 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
               </span>
               <span className="font-semibold tabular-nums" style={{ color: "var(--color-accent-ink)" }}>{progressPct}%</span>
             </div>
-            <div className="mt-1.5 h-[5px] rounded-full overflow-hidden" style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}>
+            <div role="progressbar" aria-valuenow={progressPct} aria-label={t(lang, "tabList")} className="mt-1.5 h-[5px] rounded-full overflow-hidden" style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}>
               <div className="h-full rounded-full transition-all duration-300" style={{ width: `${progressPct}%`, background: "var(--color-accent)" }} />
             </div>
           </div>
-          <div className="shrink-0 flex gap-1.5 px-3 pb-2" role="tablist">
+          <div className="shrink-0 flex gap-1.5 px-3 pb-2" role="radiogroup" aria-label={t(lang, "tabList")}>
             {filters.map(f => {
               const active = filter === f.id;
               return (
                 <button
                   key={f.id}
-                  role="tab"
-                  aria-selected={active}
+                  role="radio"
+                  aria-checked={active}
                   onClick={() => setFilter(f.id)}
-                  className="flex-1 min-w-0 min-h-[44px] rounded-full text-[12.5px] leading-tight font-semibold px-1.5 cursor-pointer transition-colors"
+                  className="flex-auto min-w-0 min-h-[44px] rounded-full text-[13px] leading-tight font-semibold px-1.5 cursor-pointer transition-colors"
                   style={{
                     background: active ? "var(--color-accent-soft)" : "var(--color-card)",
                     color: active ? "var(--color-accent-ink)" : "var(--color-text-soft)",
@@ -630,7 +612,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           <main className="flex-1 overflow-y-auto px-3 pb-4" onPointerDown={waitToLeave} onScroll={waitToLeave}>
             {loading ? (
               <div className="flex items-center justify-center py-20">
-                <p className="text-text-muted animate-pulse">{t(lang, "translating")}</p>
+                <p role="status" className="text-text-muted animate-pulse">{t(lang, "loading")}</p>
               </div>
             ) : items.length === 0 && filter === "pending" ? (
               <div className="flex flex-col items-center justify-center min-h-full pb-10 text-center px-6 gap-5">
@@ -661,10 +643,10 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                     >
                       <span className="text-[14px] font-bold truncate" style={{ color: "var(--color-accent-ink)" }}>{group.name}</span>
                       {group.nameMine && (
-                        <span className="text-[12px] truncate" style={{ color: "var(--color-secondary-name)" }}>{group.nameMine}</span>
+                        <span className="text-[13px] truncate" style={{ color: "var(--color-secondary-name)" }}>{group.nameMine}</span>
                       )}
                       <span className="flex-1" />
-                      <span className="text-[12px] text-text-muted tabular-nums">{group.items.length}</span>
+                      <span className="text-[13px] text-text-muted tabular-nums">{group.items.length}</span>
                       <IconChevronDown size={18} className={`text-text-muted transition-transform ${collapsed ? "-rotate-90" : ""}`} />
                     </button>}
                     {(!collapsed || group.key === "all") && (
@@ -677,6 +659,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
                   </section>
                 );
               })
+            )}
+            {filter === "pending" && !loading && !readOnly && (
+              <UsualProducts key={listId} listId={listId} purchases={listPurchases} items={items} listLang={shelfLang} userLang={userLang} onAdd={p => void addAgain(p)} />
             )}
             {filter === "bought" && !loading && (
               <BoughtHistory purchases={listPurchases} listLang={shelfLang} userLang={userLang} lang={lang}
@@ -695,14 +680,19 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
 
       {stillBought && !showAdd && !itemId && (
         <div role="status" className="shrink-0 mx-3 mb-2 pl-4 pr-1 min-h-[52px] rounded-xl flex items-center gap-2 bg-card border border-border-light">
-          <span className="flex-1 min-w-0 truncate text-[15px] font-semibold text-text">
-            <span style={{ color: "var(--color-success)" }}>✓ </span>{t(lang, "boughtToast").replace("{name}", capitalize(stillBought.name))}
+          <span className="flex-1 min-w-0 line-clamp-2 break-words py-1.5 text-[15px] leading-tight font-semibold text-text">
+            {stillBought.unavailable ? "🚫 " : <span style={{ color: "var(--color-success)" }}>✓ </span>}{t(lang, stillBought.unavailable ? "unavailableToast" : "boughtToast").replace("{name}", capitalize(stillBought.name))}
           </span>
-          <button type="button" onClick={() => void tick(stillBought.id, false)}
+          <button type="button" onClick={() => void (stillBought.unavailable ? markUnavailable(stillBought.id, false) : tick(stillBought.id, false))}
             className="shrink-0 min-h-[44px] px-4 rounded-lg text-[15px] font-bold cursor-pointer" style={{ color: "var(--color-accent-ink)" }}>
             {t(lang, "undo")}
           </button>
         </div>
+      )}
+
+      {tab === "list" && !showAdd && !itemId && !searching && !stillBought && filter === "pending" && !readOnly && (
+        <Tip lang={lang} onShare={() => setShowShare(true)}
+          ready={{ tick: counts.pending > 0, open: counts.pending > 0, share: items.length >= 3 && members.length === 1 }} />
       )}
 
       <BottomNav tab={tab} onLanded={() => setWasEmpty(false)}
@@ -723,18 +713,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             if (amount.qty) void handleUpdate(item.id, amount);
           }}
           onSaveFailed={() => setSaveFailed(true)}
-          onItemAdded={(newItem) => {
-            if (newItem && user) {
-              logItemHistory({
-                itemId: newItem.id,
-                eventType: "created",
-                icon: "➕",
-                description: `${user.name} añadió ${newItem.original} a la lista`,
-                byUserId: user.id,
-                byUserName: user.name,
-              }).catch(err => console.error("[logItemHistory:created]", err));
-            }
-          }}
+          onItemAdded={(added) => setItems(prev => (prev.some(i => i.id === added.id) ? prev : [...prev, added]))}
+          onItemChanged={(id, updates) => setItems(prev => prev.map(i => (i.id === id ? { ...i, ...updates } : i)))}
+          onItemRemoved={(id) => setItems(prev => prev.filter(i => i.id !== id))}
         />
       )}
 
@@ -751,7 +732,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         onUpdate={ro(handleUpdate)}
         onDelete={ro(handleDelete)}
         onShowStore={showInStore}
-        onSetUnavailable={ro(handleSetUnavailable)}
+        onSetUnavailable={ro(markUnavailable)}
         readOnly={readOnly}
         onReadOnly={nudge}
       />

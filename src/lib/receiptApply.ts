@@ -10,7 +10,7 @@
 
 import { shrinkPhoto } from "./photoUpload";
 import { pb, IS_DEMO, type ParsedReceipt, type Receipt } from "./pocketbase";
-import { addItem, toggleItem, updateItem, deleteItem } from "../hooks/useItems";
+import { addItem, updateItem, deleteItem } from "../hooks/useItems";
 import { addItemPrice, deleteItemPrice } from "./itemData";
 
 export interface ReviewedLine {
@@ -184,8 +184,8 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
 
       outcome.itemId = itemId;
 
-      await toggleItem(itemId, true);
-      try { await updateItem(itemId, { checked_at: checkedAt }); } catch { /* non-fatal */ }
+      // With the receipt's date from the start: the purchase log takes it.
+      await updateItem(itemId, { checked: true, checked_at: checkedAt });
 
       if (line.unit_price != null || line.total_price != null) {
         const price = line.total_price ?? line.unit_price ?? 0;
@@ -248,7 +248,7 @@ export async function rollbackReceipt(
     try { await deleteItemPrice(o.priceId); } catch (err) { console.warn("[rollback] deleteItemPrice", err); }
   }
   for (const id of newItemIds) {
-    try { await toggleItem(id, false); } catch (err) { console.warn("[rollback] untick", err); }
+    try { await updateItem(id, { checked: false, checked_at: null }); } catch (err) { console.warn("[rollback] untick", err); }
     try { await deleteItem(id); } catch (err) { console.warn("[rollback] deleteItem", err); }
   }
 

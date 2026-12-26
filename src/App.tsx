@@ -1,3 +1,4 @@
+import { t } from './data/i18n'
 import { useCallback, useEffect, lazy, Suspense, Fragment, useSyncExternalStore } from 'react'
 import { useAuth } from './hooks/useAuth'
 import { IS_DEMO } from './lib/pocketbase'
@@ -46,7 +47,7 @@ function App() {
     if (!IS_DEMO && loading) {
       return (
         <div className="flex items-center justify-center h-full bg-bg">
-          <div className="text-text-soft animate-pulse">Loading...</div>
+          <div role="status" className="text-text-soft animate-pulse">{t(navigator.language.slice(0, 2), "loading")}</div>
         </div>
       )
     }
@@ -70,7 +71,7 @@ function App() {
       <div className="flex items-center justify-center h-full bg-bg">
         <div className="text-center">
           <div className="text-4xl mb-4">🛒🌍</div>
-          <div className="text-text-soft animate-pulse">Loading...</div>
+          <div role="status" className="text-text-soft animate-pulse">{t(navigator.language.slice(0, 2), "loading")}</div>
         </div>
       </div>
     )

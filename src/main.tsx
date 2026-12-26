@@ -1,11 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/dm-sans/wght.css'
 import './index.css'
 import App from './App'
 import { AuthProvider } from './hooks/useAuth'
 import { initThemes } from './lib/themeStore'
 import { loadRemoteConfig } from './lib/appConfigStore'
 import { startLiveConfig } from './lib/liveConfig'
+import { startOutbox } from './lib/outbox'
+import { IS_DEMO, onReconnect } from './lib/pocketbase'
 import { redeemTransferFromUrl } from './lib/sessionTransfer'
 import TransferFailed from './components/setup/TransferFailed'
 import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill'
@@ -15,10 +18,11 @@ import flagFontUrl from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.wo
 // just the flags (Twemoji, CC-BY 4.0), bundled with the app instead of a CDN.
 polyfillCountryFlagEmojis('Twemoji Country Flags', flagFontUrl)
 
-// Unregister any stale service workers
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => {
-    regs.forEach((r) => r.unregister())
+// Opens the app without a connection (scripts/sw.template.js). Only this
+// app's: the address is shared with others.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((err) => console.warn('[sw]', err))
   })
 }
 
@@ -51,4 +55,5 @@ Promise.all([remoteConfig.catch(() => false), transfer]).then(([, transferResult
   else startApp()
   // From here on, admin changes arrive by realtime / when the tab returns.
   startLiveConfig()
+  if (!IS_DEMO) startOutbox(onReconnect)
 })

@@ -64,7 +64,7 @@ export default function BoughtHistory({ purchases, listLang, userLang, lang, pen
               <button type="button" onClick={() => setOpen(isOpen ? "" : k)} aria-expanded={isOpen}
                 className="w-full min-h-[48px] flex items-center gap-2 px-4 cursor-pointer">
                 <span className="flex-1 text-left text-[14px] font-semibold text-text first-letter:uppercase">{title(k)}</span>
-                <span className="text-[12px] text-text-muted tabular-nums">{rows.length}</span>
+                <span className="text-[13px] text-text-muted tabular-nums">{rows.length}</span>
                 <IconChevronDown size={18} className={`text-text-muted transition-transform ${isOpen ? "" : "-rotate-90"}`} />
               </button>
               {isOpen && (
@@ -78,12 +78,12 @@ export default function BoughtHistory({ purchases, listLang, userLang, lang, pen
                       <div key={p.id} className="flex items-center gap-3 px-4 py-2 min-h-[52px]">
                         <div className="flex-1 min-w-0">
                           <div className="text-[15px] font-semibold truncate" style={{ color: "var(--color-primary-name)" }}>{primaryName(named, listLang)}</div>
-                          <div className="text-[12px] truncate text-text-muted">
+                          <div className="text-[13px] truncate text-text-muted">
                             {[mine, qty, p.expand?.user_id?.name].filter(Boolean).join(" · ")}
                           </div>
                         </div>
                         {inList ? (
-                          <span className="text-[12px] text-success font-semibold shrink-0">✓ {t(lang, "inList")}</span>
+                          <span className="text-[13px] text-success font-semibold shrink-0">✓ {t(lang, "inList")}</span>
                         ) : (
                           <button type="button" onClick={() => { setAdded(s => new Set(s).add(p.product_key)); onAddAgain(p); }}
                             aria-label={t(lang, "addAgain")} title={t(lang, "addAgain")}

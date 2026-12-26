@@ -4,6 +4,7 @@ import { t, formatQtyUnit } from "../../data/i18n";
 import { primaryName, secondaryName } from "../../lib/names";
 import { isUntranslated } from "../../lib/suggestRank";
 import { highlight } from "../../lib/highlight";
+import { TEXT_SIZES, useTextSize } from "../../lib/textSize";
 import ItemIcon from "./ItemIcon";
 import ZoomablePhoto from "./ZoomablePhoto";
 import { IconCheck } from "../ui/icons";
@@ -28,10 +29,18 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
   const untranslated = isUntranslated(item.translations, listLang) || isUntranslated(item.translations, userLang);
   const qty = formatQtyUnit(item.qty, item.unit, userLang);
   const mark = (s: string): ReactNode => (query ? highlight(s, query) : s);
+  // With big letters (or a tiny phone) the name needs the whole width.
+  const narrow = window.innerWidth / TEXT_SIZES[useTextSize()] < 330;
+  const amount = qty && (
+    <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold tabular-nums"
+      style={{ background: "color-mix(in srgb, var(--color-text) 7%, transparent)", color: "var(--color-text)" }}>
+      {qty}
+    </span>
+  );
   const done = item.checked && !item.unavailable;
 
   return (
-    <div className="flex items-center gap-3 pl-3 min-h-[56px]" style={{ opacity: done ? 0.55 : 1 }}>
+    <div className="flex items-center gap-3 pl-3 min-h-[56px]" style={{ opacity: done ? 0.75 : 1 }}>
       {item.photo && (
         <ZoomablePhoto src={item.photo} name={primary} lang={userLang} className="shrink-0 min-h-[44px] flex items-center">
           <ItemIcon name={item.original} en={item.translations?.en} category={item.category} photo={item.photo} size={40} />
@@ -46,7 +55,8 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
         <span className="flex-1 min-w-0">
           <span className="flex items-center gap-1.5 min-w-0">
             <span
-              className="truncate text-[15px] font-semibold leading-tight"
+              lang={item.translations?.[listLang] ? listLang : undefined}
+              className="line-clamp-3 break-words hyphens-auto text-[15px] font-semibold leading-tight"
               style={{
                 color: item.important ? "var(--color-important)" : "var(--color-primary-name)",
                 textDecoration: done ? "line-through" : undefined,
@@ -57,26 +67,21 @@ function ItemRow({ item, listLang, userLang, query, onToggle, onOpen }: ItemRowP
             {item.important && (
               <span
                 className="shrink-0 rounded-full"
-                style={{ width: 7, height: 7, background: "var(--color-important)" }}
+                style={{ width: 9, height: 9, background: "var(--color-important)" }}
+                role="img"
                 aria-label={t(userLang, "important")}
               />
             )}
           </span>
           {mine && (
-            <span className="block truncate text-[12px] leading-tight mt-0.5" style={{ color: "var(--color-secondary-name)" }}>
+            <span className="line-clamp-3 break-words hyphens-auto text-[13px] leading-tight mt-0.5" style={{ color: "var(--color-secondary-name)" }}>
               {mark(mine)}
             </span>
           )}
-          {untranslated && <span className="block truncate text-[12px] leading-tight mt-0.5 text-text-soft">{t(userLang, "untranslated")}</span>}
+          {narrow && amount && <span className="block mt-1">{amount}</span>}
+          {untranslated && <span className="block truncate text-[13px] leading-tight mt-0.5 text-text-soft">{t(userLang, "untranslated")}</span>}
         </span>
-        {qty && (
-          <span
-            className="shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums"
-            style={{ background: "color-mix(in srgb, var(--color-text) 7%, transparent)", color: "var(--color-text)" }}
-          >
-            {qty}
-          </span>
-        )}
+        {!narrow && amount}
       </button>
       <button
         type="button"

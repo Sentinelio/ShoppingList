@@ -42,6 +42,13 @@ function logPurchase(app, item, userId, again) {
   row.set("photo", item.getString("photo"))
   row.set("brand", item.getString("brand"))
   row.set("bought_at", item.getString("checked_at") || pbDate(new Date()))
+  // Its price, written today before ticking it.
+  const priced = app.findRecordsByFilter("item_prices", "item_id = {:id} && price_value > 0 && created_at >= {:since}", "-created_at", 1, 0,
+    { id: item.id, since: pbDate(new Date(Date.now() - 864e5)) })
+  if (priced.length) {
+    row.set("price", priced[0].getFloat("price_value"))
+    row.set("currency", priced[0].getString("currency") || "EUR")
+  }
   app.save(row)
 }
 
@@ -55,9 +62,38 @@ function refreshPurchase(app, item) {
   app.save(rows[0])
 }
 
+const time = (s) => (s ? new Date(String(s).replace(" ", "T")).getTime() : 0)
+
+// The app says when it was touched and when it is sent, both by the phone's
+// clock (touched_at, sent_at, in ms): the difference with the server's clock
+// corrects its dates. Returns when it was done, in ms.
+function whenDone(item, before, body) {
+  const now = Date.now()
+  const sent = Number(body.sent_at) || 0, touched = Number(body.touched_at) || 0
+  let done = now
+  if (sent > 0 && touched > 0 && touched <= sent) {
+    const skew = now - sent
+    done = touched + skew
+    if (now - done > 30 * 864e5) {
+      // The phone's clock was put right meanwhile: nobody knows when it was.
+      done = now
+      for (const f of ["checked_at", "unavailable_at"]) if (f in body && item.getString(f)) item.set(f, pbDate(new Date(now)))
+    } else if (Math.abs(skew) > 60000) for (const f of ["checked_at", "unavailable_at"]) {
+      if (f in body && item.getString(f)) item.set(f, pbDate(new Date(time(item.getString(f)) + skew)))
+    }
+    // Unticked long ago, without a connection, and bought by someone since:
+    // it is bought. (A minute of margin: requests take their time.)
+    if ("checked" in body && !item.getBool("checked") && before.getBool("checked") && time(before.getString("checked_at")) > done + 60000) {
+      for (const f of ["checked", "checked_at", "unavailable", "unavailable_at"]) item.set(f, before.get(f))
+    }
+  }
+  if (time(item.getString("checked_at")) > now) item.set("checked_at", pbDate(new Date(now)))
+  return done
+}
+
 // Unticked right after ticking: it wasn't bought.
-function undoPurchase(app, itemId) {
-  const since = pbDate(new Date(Date.now() - UNDO_MS))
+function undoPurchase(app, itemId, done) {
+  const since = pbDate(new Date((done || Date.now()) - UNDO_MS))
   const rows = app.findRecordsByFilter("purchases", "item_id = {:id} && created_at >= {:since}", "-created_at", 1, 0, { id: itemId, since: since })
   for (const r of rows) app.delete(r)
 }
@@ -81,4 +117,4 @@ function clearBought(app, now) {
   return n
 }
 
-module.exports = { logPurchase, refreshPurchase, undoPurchase, clearBought, productKey }
+module.exports = { logPurchase, refreshPurchase, undoPurchase, whenDone, clearBought, productKey }

@@ -150,7 +150,7 @@ export default function ImportReceiptModal({
   const currency = parsed?.currency ?? "EUR";
 
   return (
-    <Modal open={open} onClose={onClose}>
+    <Modal label={t(userLang, "importReceipt")} open={open} onClose={onClose}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
@@ -197,7 +197,7 @@ export default function ImportReceiptModal({
               <div style={{
                 padding: 8, borderRadius: 6,
                 background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                fontSize: 12, color: "color-mix(in srgb, var(--color-text) 75%, transparent)",
+                fontSize: 13, color: "color-mix(in srgb, var(--color-text) 75%, transparent)",
                 maxHeight: 180, overflowY: "auto",
               }}>
                 <div style={{ marginBottom: 4, fontWeight: 600 }}>
@@ -264,7 +264,7 @@ export default function ImportReceiptModal({
               </div>
             </div>
 
-            <div style={{ fontSize: 12, color: "color-mix(in srgb, var(--color-text) 70%, transparent)" }}>
+            <div style={{ fontSize: 13, color: "color-mix(in srgb, var(--color-text) 70%, transparent)" }}>
               {includedCount} / {reviewed.length} {t(userLang, "receiptItemsFound")}
             </div>
 
@@ -339,9 +339,9 @@ function LineRow({
             value={line.brand ?? ""}
             onChange={(e) => onChange({ brand: e.target.value || null })}
             placeholder={t(userLang, "brand")}
-            style={{ ...nameInput, marginTop: 4, fontSize: 12 }}
+            style={{ ...nameInput, marginTop: 4, fontSize: 13 }}
           />
-          <div style={{ display: "flex", gap: 6, fontSize: 11, color: "color-mix(in srgb, var(--color-text) 70%, transparent)", marginTop: 2 }}>
+          <div style={{ display: "flex", gap: 6, fontSize: 13, color: "color-mix(in srgb, var(--color-text) 70%, transparent)", marginTop: 2 }}>
             <span>{line.raw_name}</span>
             {confLow && <span style={{ color: "var(--color-accent-ink)" }}>· ⚠️ {t(userLang, "lowConfidence")}</span>}
           </div>
@@ -379,10 +379,10 @@ function LineRow({
                 style={{ ...smallInput, width: 76 }}
                 placeholder="total"
               />
-              <span style={{ fontSize: 11, color: "color-mix(in srgb, var(--color-text) 70%, transparent)" }}>{currency}</span>
+              <span style={{ fontSize: 13, color: "color-mix(in srgb, var(--color-text) 70%, transparent)" }}>{currency}</span>
             </div>
             {line.discount > 0 && (
-              <span style={{ fontSize: 11, color: "var(--color-success)" }}>−{formatPrice(line.discount, currency)}</span>
+              <span style={{ fontSize: 13, color: "var(--color-success)" }}>−{formatPrice(line.discount, currency)}</span>
             )}
           </div>
 
@@ -399,7 +399,7 @@ function LineRow({
             </select>
           </div>
           {matched && (
-            <div style={{ fontSize: 11, color: "var(--color-success)", marginTop: 4 }}>
+            <div style={{ fontSize: 13, color: "var(--color-success)", marginTop: 4 }}>
               ↔ {matched.translations?.[userLang] || matched.original}
             </div>
           )}
@@ -411,6 +411,7 @@ function LineRow({
 
 // ── styles ─────────────────────────────────────────────
 const primaryBtn: React.CSSProperties = {
+  minHeight: 48,
   padding: "10px 14px",
   background: "var(--color-accent)",
   color: "var(--color-on-accent)",
@@ -434,7 +435,7 @@ const headerGrid: React.CSSProperties = {
   borderRadius: 8,
 };
 const label: React.CSSProperties = {
-  display: "block", fontSize: 10, color: "color-mix(in srgb, var(--color-text) 70%, transparent)",
+  display: "block", fontSize: 13, color: "color-mix(in srgb, var(--color-text) 70%, transparent)",
   textTransform: "uppercase", letterSpacing: 0.5,
 };
 const headerValue: React.CSSProperties = {
@@ -455,7 +456,7 @@ const select: React.CSSProperties = {
   border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)",
   borderRadius: 6,
   color: "var(--color-text)",
-  fontSize: 12,
+  fontSize: 13,
   minWidth: 120,
 };
 const smallInput: React.CSSProperties = {
@@ -464,7 +465,7 @@ const smallInput: React.CSSProperties = {
   border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)",
   borderRadius: 6,
   color: "var(--color-text)",
-  fontSize: 12,
+  fontSize: 13,
 };
 // Native <option> elements ignore the parent select's color/background in
 // most browsers when the dropdown expands; setting them explicitly fixes

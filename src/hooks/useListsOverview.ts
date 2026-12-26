@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { pb, IS_DEMO, type List } from "../lib/pocketbase";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { pb, IS_DEMO, type Item, type List } from "../lib/pocketbase";
+import { allWithKept } from "../lib/outbox";
 import { demoGetItems, demoGetMembers } from "../lib/demoStore";
 import { readCache, writeCache } from "../lib/deviceCache";
 
@@ -23,6 +24,7 @@ interface MemberRow {
   expand?: { user_id?: { name?: string } };
 }
 interface ItemRow {
+  id: string;
   list_id: string;
   checked: boolean;
   unavailable?: boolean;
@@ -44,9 +46,12 @@ export function useListsOverview(lists: List[], userId: string | undefined) {
   // lists, "Mis listas" keeps showing "loading" (it used to flash "you
   // have no lists" while members and items were still loading).
   const [builtFor, setBuiltFor] = useState<string | null>(cached?.key ?? null);
+  const [failed, setFailed] = useState(false);
   const listsKey = lists.map(l => l.id).join(",");
 
+  const turns = useRef(0);
   const load = useCallback(async () => {
+    const turn = ++turns.current;
     if (!userId) { setOverview([]); setBuiltFor(listsKey); return; }
     if (IS_DEMO) {
       setOverview(lists.map(list => {
@@ -65,20 +70,38 @@ export function useListsOverview(lists: List[], userId: string | undefined) {
     }
     if (lists.length === 0) { setOverview([]); setBuiltFor(listsKey); return; }
 
+    // An administrator could read everybody's.
+    const mine = pb.filter("list_id.active_members.id ?= {:me}", { me: userId });
     const [membersRes, itemsRes] = await Promise.allSettled([
       pb.collection("list_members").getFullList<MemberRow>({
-        filter: 'status = "active"',
+        filter: `status = "active" && ${mine}`,
         expand: "user_id",
         fields: "list_id,user_id,archived,expand.user_id.name",
       }),
       pb.collection("items").getFullList<ItemRow>({
-        fields: "list_id,checked,unavailable,created_at,checked_at",
+        filter: mine,
+        fields: "id,list_id,checked,unavailable,created_at,checked_at",
       }),
     ]);
+    if (turn !== turns.current) return; // a newer reading is on its way
     if (membersRes.status === "rejected") console.error("[useListsOverview] members", membersRes.reason);
     if (itemsRes.status === "rejected") console.error("[useListsOverview] items", itemsRes.reason);
-    const members = membersRes.status === "fulfilled" ? membersRes.value : [];
-    const items = itemsRes.status === "fulfilled" ? itemsRes.value : [];
+    // Half the answer (or a guest's, with an expired session) would show lists
+    // with nothing to buy: keep what there was.
+    if (membersRes.status === "rejected" || itemsRes.status === "rejected" || !pb.authStore.isValid) {
+      setFailed(true);
+      // What was ticked without a connection counts, from the lists' own copies.
+      setOverview(prev => prev.map(o => {
+        const its = readCache<{ items?: Item[] }>(`list:${o.list.id}`)?.items;
+        if (!its) return o;
+        const all = allWithKept(its, [o.list.id]);
+        return { ...o, toBuy: all.filter(i => !i.checked && !i.unavailable).length, total: all.length };
+      }));
+      return;
+    }
+    setFailed(false);
+    const members = membersRes.value;
+    const items = allWithKept(itemsRes.value as unknown as Item[], lists.map(l => l.id)) as unknown as ItemRow[];
 
     const built = lists.map(list => {
       const rows = members.filter(m => m.list_id === list.id);
@@ -95,13 +118,13 @@ export function useListsOverview(lists: List[], userId: string | undefined) {
       };
     });
     setOverview(built);
-    if (membersRes.status === "fulfilled" && itemsRes.status === "fulfilled") writeCache(cacheKey, { key: listsKey, overview: built });
+    writeCache(cacheKey, { key: listsKey, overview: built });
     setBuiltFor(listsKey);
   }, [lists, userId, listsKey, cacheKey]);
 
   useEffect(() => { void load(); }, [load]);
 
-  return { overview, ready: builtFor === listsKey, reload: load, setOverview };
+  return { overview, ready: builtFor === listsKey, failed, reload: load, setOverview };
 }
 
 /** "hace 2 h" / "2 hours ago" / "2 godziny temu", in the person's language. */

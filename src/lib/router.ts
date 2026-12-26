@@ -60,12 +60,22 @@ const depth = () => (history.state && typeof history.state.bcDepth === "number" 
 // until their popstate arrives; pushes wait for them, otherwise the late
 // popstate would undo the new entry.
 let pendingBacks = 0;
+// Where those backs lead (its depth), while they are on their way.
+let target: number | null = null;
+// Entries of sheets already closed that still have others above: they are
+// skipped as soon as they come up, or Back would seem to do nothing.
+const dead = new Set<number>();
 const afterBacks: (() => void)[] = [];
 const listeners = new Set<() => void>();
 
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
-    if (pendingBacks > 0 && --pendingBacks === 0) afterBacks.splice(0).forEach(fn => fn());
+    if (pendingBacks > 0 && --pendingBacks === 0) target = null;
+    for (const d of [...dead]) if (d > depth()) dead.delete(d);
+    if (pendingBacks === 0) {
+      if (dead.delete(depth())) programmaticBack();
+      else afterBacks.splice(0).forEach(fn => fn());
+    }
     listeners.forEach(fn => fn());
   });
   window.addEventListener("hashchange", () => listeners.forEach(fn => fn()));
@@ -88,15 +98,33 @@ export function restartApp(route?: AppRoute) {
 
 function programmaticBack() {
   pendingBacks++;
+  target = (target ?? depth()) - 1;
   history.back();
+}
+
+/** A new entry on top: whatever was at that depth or above is gone. */
+function push(state: Record<string, unknown>, hash?: string) {
+  const at = depth() + 1;
+  for (const d of [...dead]) if (d >= at) dead.delete(d);
+  history.pushState({ ...state, bcDepth: at }, "", hash);
+  return at;
+}
+
+// Loaded again with sheets open: they are closed now, so back to the screen
+// they were on.
+if (typeof window !== "undefined" && history.state?.bcOver > 0) {
+  pendingBacks = 1;
+  history.go(-history.state.bcOver);
+  // Some browsers ignore it this early: don't wait for ever.
+  setTimeout(() => { if (pendingBacks > 0) { pendingBacks = 0; target = null; afterBacks.splice(0).forEach(fn => fn()); } }, 1500);
 }
 
 /** Opens a screen (a new history entry). replace: swap the current one. */
 export function go(route: AppRoute, opts: { replace?: boolean } = {}) {
   whenSettled(() => {
     const hash = routeToHash(route);
-    if (opts.replace) history.replaceState({ ...history.state, bcDepth: depth() }, "", hash);
-    else history.pushState({ bcDepth: depth() + 1 }, "", hash);
+    if (opts.replace) history.replaceState({ ...history.state, bcOver: undefined, bcDepth: depth() }, "", hash);
+    else push({}, hash);
     listeners.forEach(fn => fn());
   });
 }
@@ -116,6 +144,7 @@ export function closeThenGo(close: () => void, navigate: () => void) {
 export function backSteps(steps: number) {
   if (steps <= 0) return;
   pendingBacks++;
+  target = (target ?? depth()) - steps;
   history.go(-steps);
 }
 
@@ -172,8 +201,7 @@ export function useBackToClose(open: boolean, onClose: () => void) {
     let cancelled = false;
     whenSettled(() => {
       if (cancelled) return;
-      mine = depth() + 1;
-      history.pushState({ ...history.state, bcDepth: mine, bcOverlay: true }, "");
+      mine = push({ ...history.state, bcOver: (history.state?.bcOver ?? 0) + 1 });
     });
     const onPop = () => {
       if (mine && depth() < mine && !poppedByBack) {
@@ -185,7 +213,10 @@ export function useBackToClose(open: boolean, onClose: () => void) {
     return () => {
       cancelled = true;
       window.removeEventListener("popstate", onPop);
-      if (mine && !poppedByBack && depth() === mine) programmaticBack();
+      if (!mine || poppedByBack) return;
+      const at = target ?? depth();
+      if (at === mine) programmaticBack();
+      else if (at > mine) dead.add(mine);
     };
   }, [open]);
 }

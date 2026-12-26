@@ -12,6 +12,10 @@
 onRecordUpdateRequest((e) => {
   const before = e.record.original()
   const wasChecked = before.getBool("checked")
+  // What was done without a connection arrives later: when it was done, and by
+  // the server's clock.
+  const { logPurchase, refreshPurchase, undoPurchase, whenDone } = require(`${__hooks}/lib/purchases.js`)
+  const done = whenDone(e.record, before, e.requestInfo().body)
   e.next()
 
   const nowChecked = e.record.getBool("checked")
@@ -20,7 +24,6 @@ onRecordUpdateRequest((e) => {
   // the reading above and the saving.
   const sent = "checked" in e.requestInfo().body
   if (!sent && nowChecked === wasChecked && !(nowChecked && remembered)) return
-  const { logPurchase, refreshPurchase, undoPurchase } = require(`${__hooks}/lib/purchases.js`)
   try {
     if (nowChecked && wasChecked && remembered) refreshPurchase(e.app, e.record)
     if (sent || nowChecked !== wasChecked) e.app.runInTransaction((tx) => {
@@ -28,7 +31,7 @@ onRecordUpdateRequest((e) => {
       let item
       try { item = tx.findRecordById("items", e.record.id) } catch (_) { return } // deleted
       if (item.getBool("checked")) logPurchase(tx, item, e.auth ? e.auth.id : "", wasChecked)
-      else undoPurchase(tx, item.id)
+      else undoPurchase(tx, item.id, done)
     })
   } catch (err) {
     console.error(`[babelcart/purchases] could not log item ${e.record.id}:`, err)
@@ -39,7 +42,11 @@ onRecordAfterCreateSuccess((e) => {
   const price = e.record.getFloat("price_value")
   if (price) {
     try {
-      const rows = e.app.findRecordsByFilter("purchases", "item_id = {:id}", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
+      // Written before ticking it: logPurchase takes it then. (Without the
+      // item, it has left the list already bought.)
+      let item = null
+      try { item = e.app.findRecordById("items", e.record.getString("item_id")) } catch (_) { /* gone */ }
+      const rows = item && !item.getBool("checked") ? [] : e.app.findRecordsByFilter("purchases", "item_id = {:id}", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
       if (rows.length) {
         rows[0].set("price", price)
         rows[0].set("currency", e.record.getString("currency") || "EUR")

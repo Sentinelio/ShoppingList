@@ -60,7 +60,7 @@ function PhotoViewer({ src, name, lang, onClose }: { src: string; name: string; 
         <IconClose size={22} />
       </button>
       {/* Fills the pop-up, also when the original is small. */}
-      <img src={src} alt={name} className="w-full max-w-[1100px] h-[80dvh] object-contain" />
+      <img src={src} alt={name} className="w-full max-w-[1100px] h-[calc(80dvh/var(--zoom,1))] object-contain" />
       <div className="max-w-full px-2 text-center text-[17px] font-bold text-white break-words">{name}</div>
     </div>
   );

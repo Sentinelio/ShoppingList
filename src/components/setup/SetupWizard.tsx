@@ -1,3 +1,4 @@
+import TextSizePicker from "../ui/TextSizePicker";
 import { useEffect, useState, useMemo } from "react";
 import { useAuth, NoStorageError } from "../../hooks/useAuth";
 import { t, type Lang, strings } from "../../data/i18n";
@@ -88,7 +89,7 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
   };
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col items-center px-4 py-10">
+    <div className="min-h-[calc(100dvh/var(--zoom,1))] bg-bg flex flex-col items-center px-4 py-10">
       <form
         className="w-full max-w-md mx-auto flex-1 flex flex-col gap-7"
         onSubmit={(e) => {
@@ -160,7 +161,7 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
               </select>
               <Chevron />
             </div>
-            <p className="text-xs text-text-muted px-1">{t(ui, "setupLangHint")}</p>
+            <p className="text-[13px] text-text-muted px-1">{t(ui, "setupLangHint")}</p>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -185,7 +186,12 @@ export default function SetupWizard({ onComplete }: SetupWizardProps) {
               </select>
               <Chevron />
             </div>
-            <p className="text-xs text-text-muted px-1">{t(ui, "setupCountryHint")}</p>
+            <p className="text-[13px] text-text-muted px-1">{t(ui, "setupCountryHint")}</p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span id="setup-size" className="text-sm font-semibold text-text-soft px-1">{t(ui, "textSize")}</span>
+            <TextSizePicker lang={ui} labelledBy="setup-size" />
           </div>
         </div>
 

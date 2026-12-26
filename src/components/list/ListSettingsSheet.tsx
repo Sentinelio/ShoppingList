@@ -65,7 +65,7 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
 
   return (
     <Sheet open={open} onClose={onClose} title={t(lang, "listSettings")} closeLabel={t(lang, "close")}>
-      <label className={label} style={{ color: "var(--color-accent-ink)", marginTop: 0 }} htmlFor="list-name">{t(lang, "name")}</label>
+      <label className={label} style={{ color: "var(--color-accent-ink)", marginTop: 0 }} htmlFor="list-name">{t(lang, "nameOfList")}</label>
       <input id="list-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={saveName}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
         className="w-full h-12 px-4 rounded-[14px] bg-bg border border-border-light text-text text-[16px] outline-none focus:border-accent" />
@@ -76,7 +76,7 @@ export default function ListSettingsSheet({ open, onClose, list, lang, userCount
         className="w-full h-12 px-3 rounded-[14px] bg-bg border border-border-light text-text text-[16px] outline-none focus:border-accent">
         {countries.map(c => <option key={c.code} value={c.code}>{c.flag} {c.name}</option>)}
       </select>
-      <p className="text-[12px] text-text-muted px-1 mt-1.5">{t(lang, "listCountryHint")}</p>
+      <p className="text-[13px] text-text-muted px-1 mt-1.5">{t(lang, "listCountryHint")}</p>
 
       <h3 className={label} style={{ color: "var(--color-accent-ink)" }}>{t(lang, "unavailableSection")}</h3>
       <div className={block} role="radiogroup" aria-label={t(lang, "unavailableSection")}>

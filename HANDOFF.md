@@ -1,6 +1,6 @@
 # HANDOFF — BabelCart (ShoppingList)
 
-Updated 2026-12-25. Branch `claude/polyglot-shopping-cart-doquB` (also the main branch).
+Updated 2026-12-26. Branch `claude/polyglot-shopping-cart-doquB` (also the main branch).
 Deadline for the mobile redesign: 2026-11-08.
 
 **Todo lo pendiente está en `MEJORAS.md`** (raíz del proyecto, no versionado; copia nocturna en J:). Léelo al empezar y
@@ -17,13 +17,13 @@ aquí los detalles de seguridad). Orden acordado pendiente de Manu.
   cuando un cambio no se guarda + migraciones 1792540014, 15 y 16 (sin tocar registros, probadas en copia). Pruebas en
   `Pruebas\ui\` (`account-test.mjs`, `audit1-test.mjs`, `audit2-test.mjs`, `detail-test.mjs`, `pb-test.mjs` = test:pb 102/102) y
   `Pruebas\fotos-peso\review-test.mjs`. Auditoría 2 hecha y arreglada (`Pruebas\audit5\INFORME.md`).
-- SIN PUBLICAR (2026-12-25, probado en una copia): productos sin IA de pago. `src/lib/translate.ts` busca en el diccionario del móvil
+- PUBLICADO 2026-12-26 (commit b36837e, copia previa `Copias\pb_data-20261226-010924`, recuentos iguales, paquetes importados): productos sin IA de pago. `src/lib/translate.ts` busca en el diccionario del móvil
   (`suggestRank.ts`: plurales, otros nombres, erratas); lo que falta se añade tal cual y va a `pending_products`
   (`pb_hooks/lib/pending.js`, `babelcart_pending.pb.js`, migración aditiva 1792540017, Admin → Untranslated). `/translate` queda
   solo para el admin. Paquetes de productos en `Paquetes/` (`hacer.mjs` pasa el .txt a .json). Pruebas: test:pb 107/107,
-  `Pruebas\ui\pending-test.mjs`, check:suggest `--every 25`. Al publicar: servidor, app y después importar,
-  EN ESTE ORDEN: 1) `Paquetes/2026-12-25-correcciones.json` con Overwrite, 2) `Paquetes/2026-12-25-basicos.json` con Merge.
-- SIN PUBLICAR (2026-12-25): marcar con «Comprado · Deshacer», aviso de producto repetido, cantidad con − + (`QuantityField.tsx`);
+  `Pruebas\ui\pending-test.mjs`, check:suggest `--every 25`. Paquetes importados con `scripts/import-pack.mjs`,
+  en este orden: 1) `Paquetes/2026-12-25-correcciones.json` con Overwrite, 2) `Paquetes/2026-12-25-basicos.json` con Merge.
+- PUBLICADO 2026-12-26: marcar con «Comprado · Deshacer», aviso de producto repetido, cantidad con − + (`QuantityField.tsx`);
   inicio con dos botones, lista vacía con + grande, claro/oscuro/como el móvil por persona (`themeStore.ts`, en el dispositivo);
   «Ver fotos» dentro de la app (`productPhotos.ts`, `ProductPhotos.tsx`: Wikipedia y Commons, sin clave). Pruebas:
   `Pruebas\ui\todas.sh` (resultado en `todas.log`); usan un navegador sin ventanas, nunca el Chrome de Manu.
@@ -34,6 +34,13 @@ aquí los detalles de seguridad). Orden acordado pendiente de Manu.
   La ficha del producto se guarda sola (`ItemDetail.tsx`: pausa de 0,7 s y al salir; el nombre, al salir o con Guardar);
   borrar una lista pregunta siempre con `RemoveListAsk.tsx`; dobles toques: `src/lib/doubleTap.ts`.
   Después: registro con Google o correo (diseño en MEJORAS.md, falta la respuesta de Manu) y tickets (faltan tickets reales).
+- PUBLICADO 2026-12-26 (copia previa `Copias/pb_data-20261226-031729`, recuentos iguales, sin migraciones): mejoras 11, 12 y 13.
+  Sin conexión: `src/lib/outbox.ts` (marcar, cantidades, notas y productos nuevos esperan en el móvil; el producto nuevo lleva ya su id
+  definitivo, así que reenviarlo no lo duplica), `scripts/sw.template.js` + `vite.config.ts` (service worker), `useList.ts`. El servidor
+  calcula cuándo se hizo con `touched_at`/`sent_at` (`pb_hooks/lib/purchases.js`). Atrás: `src/lib/router.ts`.
+  Más fácil: `ItemDetail.tsx` (Editar / Más opciones), `textSize.ts` (usa `zoom`), `tips.ts`, `usual.ts`, `useDialog.ts`, Tienda con «Lo tengo / No hay».
+  Pruebas del servidor en GitHub antes de publicar (`.github/workflows/deploy.yml`) y tarea «BabelCart - revisión nocturna»
+  (`scripts/check-nightly.mjs`, 5:00, registro en `Copias/revision.log`). Pruebas: `Pruebas/ui/todas.sh` (16 grupos) y servidor 109/109.
 - Decisiones: los enlaces de fotos no se guardan (el servidor trae la imagen y se sube como propia); el bloqueo de fotos
   vive en `photo_blocks`, no en users; al cambiar de cuenta la app se recarga (el tiempo real rechaza cambiar de persona).
 - Fotos: revisión con IA de cada foto antes de servirla

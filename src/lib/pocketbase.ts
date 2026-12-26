@@ -25,6 +25,16 @@ if (!IS_DEMO) {
   // The SDK cancels duplicated in-flight requests by default; the app fires
   // several identical reads in parallel (lists, members, items…).
   pb.autoCancellation(false);
+  // A network that never answers (a shop's wifi asking to log in) would leave
+  // the app waiting for ever. (Receipts and photos may take minutes.)
+  pb.beforeSend = (url, options) => {
+    if (!options.signal) {
+      const stop = new AbortController();
+      setTimeout(() => stop.abort(), url.includes('/auth-') ? 20_000 : url.includes('/api/babelcart/') || options.body instanceof FormData ? 240_000 : 45_000);
+      options.signal = stop.signal;
+    }
+    return { url, options };
+  };
   // Normalize every record that comes back (see fromPb).
   pb.afterSend = (_response, data) => normalizeDeep(data);
 }
@@ -128,6 +138,49 @@ export async function upsertByKey<T>(collection: string, key: string, data: Reco
   return pb.collection(collection).create<T & RecordModel>({ ...data, key });
 }
 
+let connecting: Promise<void> | null = null;
+let connects = 0;
+let asGuest = false;
+const reconnectWatchers = new Set<() => void>();
+
+/** Realtime is back after a cut: what changed meanwhile has to be read. */
+export function onReconnect(fn: () => void): () => void {
+  reconnectWatchers.add(fn);
+  return () => { reconnectWatchers.delete(fn); };
+}
+
+/** The realtime connection, retried until there is one. */
+function connected(): Promise<void> {
+  connecting ??= (async () => {
+    const onConnect = () => {
+      asGuest = !pb.authStore.isValid;
+      if (connects++) reconnectWatchers.forEach(fn => fn());
+    };
+    for (let wait = 1000; ; wait = Math.min(wait * 2, 30_000)) {
+      try {
+        await pb.realtime.subscribe('PB_CONNECT', onConnect);
+        break;
+      } catch {
+        await pb.realtime.unsubscribe('PB_CONNECT').catch(() => {});
+        connects = 1; // whatever was read before this may be old
+        await new Promise<void>(resolve => {
+          const done = () => { clearTimeout(id); window.removeEventListener('online', done); resolve(); };
+          const id = setTimeout(done, wait);
+          window.addEventListener('online', done);
+        });
+      }
+    }
+    // Connected with an expired session, the server sends nothing private:
+    // connect again once it has been renewed.
+    pb.authStore.onChange(() => {
+      if (!asGuest || !pb.authStore.isValid) return;
+      asGuest = false;
+      (pb.realtime as unknown as { initConnect: () => void }).initConnect();
+    });
+  })();
+  return connecting;
+}
+
 /** Realtime subscription with normalized records. Returns a synchronous
  *  cleanup for useEffect; it also works if called before subscribe resolves. */
 export function subscribe<T>(
@@ -137,11 +190,14 @@ export function subscribe<T>(
 ): () => void {
   let unsub: (() => Promise<void>) | null = null;
   let closed = false;
-  pb.collection(collection)
+  // Only once connected: the SDK gives up on a subscription whose first
+  // connection fails, and keeps the rest across later cuts.
+  void connected().then(() => closed ? undefined : pb.collection(collection)
     .subscribe('*', (e: RecordSubscription<RecordModel>) => {
       if (!closed) cb(e.action as 'create' | 'update' | 'delete', fromPb<T>(e.record));
-    }, { filter })
+    }, { filter }))
     .then(fn => {
+      if (!fn) return;
       if (closed) fn().catch(() => {});
       else unsub = fn;
     })
@@ -150,6 +206,11 @@ export function subscribe<T>(
     closed = true;
     if (unsub) unsub().catch(() => {});
   };
+}
+
+/** Updates a product, giving up when `signal` says so. */
+export function updateItemRecord(id: string, changes: Partial<Item> & { touched_at: number; sent_at: number }, signal: AbortSignal): Promise<Item> {
+  return pb.collection('items').update<Item & RecordModel>(id, changes, { signal });
 }
 
 /** POST to a custom route under /api/babelcart/. Errors become plain Error
