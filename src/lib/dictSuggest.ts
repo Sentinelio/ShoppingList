@@ -240,13 +240,3 @@ export async function lookupProduct(text: string, userLang: string, shelfLang?: 
   return findProduct(await ensureLoaded(), text, userLang, shelfLang);
 }
 
-/** Synchronous variant for when the dictionary is already preloaded.
- *  Returns an empty list if the cache isn't ready yet. */
-export function suggestSync(
-  query: string,
-  userLang: string,
-  limit = 8,
-): DictSuggestion[] {
-  if (!CACHE) return [];
-  return rankSuggestions(CACHE, query, userLang, limit);
-}

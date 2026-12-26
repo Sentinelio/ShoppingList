@@ -156,8 +156,3 @@ export function demoDeleteItem(id: string) {
   notify();
 }
 
-export function demoCheckDuplicate(listId: string, translations: Record<string, string>): Item | null {
-  const en = translations.en?.toLowerCase();
-  if (!en) return null;
-  return load().items.find(i => i.list_id === listId && i.translations.en?.toLowerCase() === en) ?? null;
-}

@@ -381,16 +381,6 @@ export async function joinList(code: string, userId: string): Promise<{ list: Li
   return { list: res.list, active: res.status === "active" };
 }
 
-export async function renameList(listId: string, name: string): Promise<void> {
-  if (IS_DEMO) {
-    const db = JSON.parse(localStorage.getItem('polyglot_demo_db') ?? '{"lists":[]}');
-    const idx = (db.lists ?? []).findIndex((l: { id: string }) => l.id === listId);
-    if (idx >= 0) { db.lists[idx].name = name; localStorage.setItem('polyglot_demo_db', JSON.stringify(db)); }
-    return;
-  }
-  await pb.collection("lists").update(listId, { name });
-}
-
 /** Archive / unarchive a list for me only (the server sets it on my own
  *  membership row; the other members keep seeing the list). */
 export async function archiveList(listId: string, archived: boolean): Promise<void> {
@@ -408,7 +398,7 @@ export async function updateList(
   await pb.collection("lists").update(listId, updates);
 }
 
-export async function deleteList(listId: string): Promise<void> {
+async function deleteList(listId: string): Promise<void> {
   if (IS_DEMO) {
     demoDeleteList(listId);
     return;
@@ -428,7 +418,7 @@ export async function exitList(listId: string, userId: string): Promise<void> {
   else await leaveList(listId, userId);
 }
 
-export async function leaveList(listId: string, userId: string): Promise<void> {
+async function leaveList(listId: string, userId: string): Promise<void> {
   if (IS_DEMO) {
     demoLeaveList(listId, userId);
     return;

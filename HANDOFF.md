@@ -41,6 +41,9 @@ aquí los detalles de seguridad). Orden acordado pendiente de Manu.
   Más fácil: `ItemDetail.tsx` (Editar / Más opciones), `textSize.ts` (usa `zoom`), `tips.ts`, `usual.ts`, `useDialog.ts`, Tienda con «Lo tengo / No hay».
   Pruebas del servidor en GitHub antes de publicar (`.github/workflows/deploy.yml`) y tarea «BabelCart - revisión nocturna»
   (`scripts/check-nightly.mjs`, 5:00, registro en `Copias/revision.log`). Pruebas: `Pruebas/ui/todas.sh` (16 grupos) y servidor 109/109.
+- PUBLICADO 2026-12-26 (solo app): nº 14, errores que se callaban (crear, archivar y borrar lista), confirmación en «Access for all lists»,
+  categorías propias a salvo de «Clean orphans», código y 45 textos sin uso fuera. Prueba `Pruebas/ui/errores-test.mjs`.
+  Siguiente: respuestas de Manu (ver MEJORAS.md: seguridad, registro, tickets reales).
 - Decisiones: los enlaces de fotos no se guardan (el servidor trae la imagen y se sube como propia); el bloqueo de fotos
   vive en `photo_blocks`, no en users; al cambiar de cuenta la app se recarga (el tiempo real rechaza cambiar de persona).
 - Fotos: revisión con IA de cada foto antes de servirla

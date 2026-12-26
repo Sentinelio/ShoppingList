@@ -647,6 +647,9 @@ async function deleteDictionaryWhere(filter: string): Promise<string | null> {
   }
 }
 
+/** "Access for all lists" replaces what each list's creator chose. */
+const confirmAllLists = (n: number) => window.confirm(`This changes all ${n} lists, also the ones whose creator chose something else. Continue?`);
+
 export default function AdminPage() {
   const { user } = useAuth();
   const lang = user?.lang ?? "en";
@@ -885,7 +888,7 @@ export default function AdminPage() {
   // Delete dictionary entries whose `category` is no longer in CATEGORY_ORDER
   const cleanOrphanEntries = async () => {
     if (IS_DEMO) { showToast("Demo mode — nothing to clean"); return; }
-    const valid = new Set(CATEGORY_ORDER);
+    const valid = new Set([...CATEGORY_ORDER, ...getCustomCategories().map(x => x.id)]);
     const orphans = dictRows.filter(d => !valid.has(d.category));
     if (orphans.length === 0) { showToast("No orphan entries found"); return; }
     const error = await deleteDictionaryRows(orphans.map(o => o.id).filter((id): id is string => !!id));
@@ -1292,7 +1295,7 @@ export default function AdminPage() {
         {isDesktop && tab === "lists" && (
           <ListsDesktop data={people} openId={openListId} onOpen={setOpenListId}
             onDelete={async id => { await deleteListFromAdmin(id); refreshPeople(); }}
-            onBulkUpdate={bulkUpdateLists} />
+            onBulkUpdate={async (field, value) => { if (confirmAllLists(people.lists.length)) await bulkUpdateLists(field, value); }} />
         )}
 
         {/* ── Stats ── */}
@@ -1380,7 +1383,7 @@ export default function AdminPage() {
 
               {/* Maintenance: orphan entries */}
               {(() => {
-                const valid = new Set(CATEGORY_ORDER);
+                const valid = new Set([...CATEGORY_ORDER, ...getCustomCategories().map(x => x.id)]);
                 const orphans = dictRows.filter(d => !valid.has(d.category));
                 if (orphans.length === 0) return null;
                 const confirming = confirmClearAll; // reuse same confirm state for simple 2-step
@@ -2293,6 +2296,7 @@ export default function AdminPage() {
                           <button
                             onClick={async () => {
                               const next = !globalApproval;
+                              if (!confirmAllLists(lists.length)) return;
                               setLists(prev => prev.map(x => ({ ...x, require_approval: next })));
                               if (!IS_DEMO) {
                                 const ids = lists.map(l => l.id);
@@ -2324,6 +2328,7 @@ export default function AdminPage() {
                             value={globalWho}
                             onChange={async (e) => {
                               const next = e.target.value;
+                              if (!confirmAllLists(lists.length)) return;
                               setLists(prev => prev.map(x => ({ ...x, who_can_approve: next })));
                               if (!IS_DEMO) {
                                 const ids = lists.map(l => l.id);
@@ -2348,6 +2353,7 @@ export default function AdminPage() {
                             value={lists.length > 0 ? lists[0].who_can_remove : "owner"}
                             onChange={async (e) => {
                               const next = e.target.value;
+                              if (!confirmAllLists(lists.length)) return;
                               setLists(prev => prev.map(x => ({ ...x, who_can_remove: next })));
                               if (!IS_DEMO) {
                                 const ids = lists.map(l => l.id);

@@ -16,7 +16,7 @@ export function getEnabledLangs(): string[] {
   return DEFAULT_ENABLED;
 }
 
-export function setEnabledLangs(codes: string[]) {
+function setEnabledLangs(codes: string[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(codes));
   void saveConfig("enabled_langs", codes);
 }

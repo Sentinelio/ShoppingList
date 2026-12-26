@@ -30,8 +30,3 @@ export const STORE_TYPES = [
 
 export type StoreTypeId = (typeof STORE_TYPES)[number]["id"];
 
-export function getStoreTypeName(id: string, lang: string): string {
-  const st = STORE_TYPES.find(s => s.id === id);
-  if (!st) return id;
-  return (st as Record<string, string>)[lang] ?? st.en;
-}

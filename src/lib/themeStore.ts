@@ -84,7 +84,7 @@ phoneIsLight?.addEventListener?.("change", () => applyCss(current));
 let current: Selection = readSelection();
 const listeners = new Set<() => void>();
 
-export function themeCss(view: ThemeView, paletteId: string): string {
+function themeCss(view: ThemeView, paletteId: string): string {
   const vars = Object.entries(paletteVars(getPalette(paletteId)))
     .map(([k, v]) => `${k}:${v}`)
     .join(";");
@@ -124,7 +124,7 @@ export function reloadThemes() {
   listeners.forEach(fn => fn());
 }
 
-export function getSelection(): Selection {
+function getSelection(): Selection {
   return current;
 }
 

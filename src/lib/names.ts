@@ -5,9 +5,6 @@
 import { getCountryLang } from "../data/countries";
 import { getCategoryName } from "../data/categories";
 
-export const PRIMARY_COLOR = "var(--color-primary-name)";
-export const SECONDARY_COLOR = "var(--color-secondary-name)";
-
 export function capitalize(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }

@@ -30,7 +30,7 @@ export async function addItemPrice(params: {
 }
 
 /** Auto-log a purchase when user marks an item as done (no price/store). */
-export async function logAutoPurchase(params: {
+async function logAutoPurchase(params: {
   itemId: string;
   byUserId: string;
   byUserName: string;
@@ -48,7 +48,7 @@ export async function logAutoPurchase(params: {
 
 /** Remove the auto-logged purchase by this user of the minute before
  *  unticking it (which may be sent later). */
-export async function removeRecentAutoPurchase(params: {
+async function removeRecentAutoPurchase(params: {
   itemId: string;
   byUserId: string;
   at: number;
@@ -343,58 +343,6 @@ export function relativeTime(iso: string, lang: string): string {
 // ── SHARED PRODUCT PRICES ──────────────────────────────────────────────
 // Cross-user/global price book keyed by a normalized product identity.
 // Mirrored from item_prices by a PocketBase hook (pocketbase/pb_hooks/babelcart_data.pb.js).
-
-// Must stay in sync with computeProductKey() in pocketbase/pb_hooks/lib/products.js.
-export function productKey(name: string, brand?: string | null): string {
-  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
-  const base = norm(name ?? "");
-  const b = brand ? norm(brand) : "";
-  return b ? `${base}|${b}` : base;
-}
-
-export interface ProductAvg {
-  avg: number;
-  currency: string;
-  count: number;
-}
-
-export async function getProductAvgsByKeys(
-  keys: string[],
-): Promise<Record<string, ProductAvg>> {
-  if (IS_DEMO || keys.length === 0) return {};
-  const unique = Array.from(new Set(keys.filter(Boolean)));
-  if (unique.length === 0) return {};
-  const data: Array<{ product_key: string; price_value: number; currency: string }> = [];
-  try {
-    // Chunk the OR filter so the query string stays reasonably short.
-    for (let i = 0; i < unique.length; i += 40) {
-      const chunk = unique.slice(i, i + 40);
-      const filter = chunk.map((_, j) => `product_key = {:k${j}}`).join(" || ");
-      const params = Object.fromEntries(chunk.map((k, j) => [`k${j}`, k]));
-      const rows = await pb.collection("product_prices").getFullList<{ product_key: string; price_value: number; currency: string }>({
-        filter: pb.filter(filter, params),
-        fields: "product_key,price_value,currency",
-      });
-      data.push(...rows);
-    }
-  } catch {
-    return {};
-  }
-  const groups: Record<string, { sum: number; count: number; currency: string }> = {};
-  for (const row of data) {
-    const g = groups[row.product_key] || { sum: 0, count: 0, currency: row.currency };
-    g.sum += Number(row.price_value);
-    g.count += 1;
-    // Prefer the most common currency seen — first wins is fine for now.
-    if (!g.currency) g.currency = row.currency;
-    groups[row.product_key] = g;
-  }
-  const out: Record<string, ProductAvg> = {};
-  for (const [key, g] of Object.entries(groups)) {
-    out[key] = { avg: g.sum / g.count, currency: g.currency, count: g.count };
-  }
-  return out;
-}
 
 // Helper to format currency
 export function formatPrice(value: number, currency: string): string {

@@ -79,11 +79,14 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
   };
 
   const handleDelete = async (listId: string) => {
+    setRefused(false);
     try {
       if (user) await exitList(listId, user.id);
       refresh();
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error("[exitList]", err);
+      if ((err as { status?: number }).status === 404) void refresh(); // gone already
+      else setRefused(true);
     }
   };
 
@@ -94,8 +97,9 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
 
   // Archive is personal: optimistic toggle, then the server.
   const setArchived = async (listId: string, value: boolean) => {
+    setRefused(false);
     setOverview(prev => prev.map(o => (o.list.id === listId ? { ...o, archived: value } : o)));
-    try { await archiveList(listId, value); } catch (err) { console.error("[archiveList]", err); }
+    try { await archiveList(listId, value); } catch (err) { console.error("[archiveList]", err); setRefused(true); }
     reload();
   };
 

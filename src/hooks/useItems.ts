@@ -1,6 +1,6 @@
 import { pb, IS_DEMO, type Item } from "../lib/pocketbase";
 import { keepNew } from "../lib/outbox";
-import { demoAddItem, demoUpdateItem, demoDeleteItem, demoCheckDuplicate } from "../lib/demoStore";
+import { demoAddItem, demoUpdateItem, demoDeleteItem } from "../lib/demoStore";
 
 export interface AddItemParams {
   listId: string;
@@ -72,29 +72,3 @@ export async function deleteItem(itemId: string): Promise<void> {
   await pb.collection("items").delete(itemId);
 }
 
-export async function checkDuplicate(
-  listId: string,
-  translations: Record<string, string>,
-): Promise<Item | null> {
-  if (IS_DEMO) {
-    return demoCheckDuplicate(listId, translations);
-  }
-
-  const enName = translations.en?.toLowerCase();
-  if (!enName) return null;
-
-  let data: Item[];
-  try {
-    data = await pb.collection("items").getFullList<Item>({
-      filter: pb.filter("list_id = {:listId}", { listId }),
-    });
-  } catch {
-    return null;
-  }
-
-  const match = data.find(
-    (item) => item.translations?.en?.toLowerCase() === enName,
-  );
-
-  return match ?? null;
-}

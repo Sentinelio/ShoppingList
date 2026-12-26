@@ -113,30 +113,18 @@ function toRow(p: StorePhrase): Omit<PhraseRow, "key"> {
   return { emoji: p.emoji, sort_order: p.sort_order, translations: p.translations };
 }
 
-// Track whether the server is reachable at all. Distinguishes "offline"
-// from "simply no phrases yet" so the admin can detect real failures.
-let remoteOk = false;
-
 async function fetchFromRemote(): Promise<StorePhrase[]> {
   if (IS_DEMO) return FALLBACK;
   try {
     const data = await pb.collection("store_phrases").getFullList<PhraseRow>({ sort: "sort_order" });
-    remoteOk = true;
     if (data.length === 0) return FALLBACK;
     return data
       .map((r, i) => fromRow(r, i))
       .sort((a, b) => a.sort_order - b.sort_order);
   } catch (err) {
     console.error("[storePhrases] could not load store_phrases, using the built-in ones", err);
-    remoteOk = false;
     return FALLBACK;
   }
-}
-
-// Legacy flag kept for UI compatibility — the new design never requires a
-// migration, so this always returns false once the dictionary is reachable.
-export function isMigrationMissing(): boolean {
-  return false;
 }
 
 // ── Public API ────────────────────────────────────────────────────────────
@@ -314,14 +302,3 @@ export async function fillPhrasesForLang(
   return { filled };
 }
 
-// Legacy helper kept for back-compat with the admin — now a no-op that
-// resolves immediately because no migration is needed anymore.
-export async function applyMigration005(): Promise<{ applied: number; failed: number; error?: string }> {
-  await refreshStorePhrases();
-  return { applied: 0, failed: 0 };
-}
-
-// Back-compat export for old import sites.
-export function isRemoteReachable(): boolean {
-  return remoteOk;
-}

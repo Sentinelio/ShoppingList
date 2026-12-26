@@ -246,10 +246,6 @@ export function getCategoryName(cat: string, lang: string): string {
   return (c as Record<string, string>)[lang] ?? c.en;
 }
 
-export function getCategoryEmoji(cat: string): string {
-  return categoryDef(cat)?.emoji ?? "🛒";
-}
-
 export function getCategoryColor(cat: string): string {
   return categoryDef(cat)?.color ?? "#8b949e";
 }

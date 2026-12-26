@@ -747,7 +747,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         onClearBought={ro(clearBought)}
         onArchive={async () => {
           // Personal: hides the list from my home only.
-          try { await archiveList(listId, true); } catch (err) { console.error("[archiveList]", err); }
+          try { await archiveList(listId, true); } catch (err) { console.error("[archiveList]", err); setSaveFailed(true); return; }
           go({ page: "lists", view: "home" }, { replace: true });
         }}
         onSettings={() => setShowSettings(true)}

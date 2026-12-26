@@ -174,4 +174,3 @@ export const SEED_CATEGORIES: SeedCategory[] = [
   { id: "fab_notions",    name: "Buttons & notions", count: 20, storeType: "fabric", category: "notions", prompt: "buttons, zippers, snaps, hook and eye, elastic, ribbon, bias tape, interfacing, velcro, thread spool, needles, safety pins, embroidery floss" },
 ];
 
-export const TOTAL_SEED_PRODUCTS = SEED_CATEGORIES.reduce((a, c) => a + c.count, 0);

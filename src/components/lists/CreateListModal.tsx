@@ -21,8 +21,10 @@ export default function CreateListModal({
 
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const reset = () => {
+    setFailed(false);
     setName("");
     setLoading(false);
   };
@@ -37,13 +39,16 @@ export default function CreateListModal({
     if (!name.trim() || !user) return;
 
     setLoading(true);
+    setFailed(false);
 
     try {
       const list = await createList(name.trim(), user.id, user.country);
       reset();
       onClose();
       onCreated(list.id);
-    } catch {
+    } catch (err) {
+      console.error("[createList]", err);
+      setFailed(true);
       setLoading(false);
     }
   };
@@ -61,6 +66,8 @@ export default function CreateListModal({
           autoFocus
           className="w-full rounded-xl bg-bg border border-border px-4 py-3.5 text-text text-lg placeholder:text-text-muted outline-none focus:border-accent transition-colors"
         />
+
+        {failed && <p role="alert" className="text-[15px] font-semibold" style={{ color: "var(--color-important)" }}>{t(lang, "saveFailed")}</p>}
 
         <button
           type="submit"
