@@ -71,9 +71,8 @@ export default function ItemDetail({
   const [substitute, setSubstitute] = useState("");
   const [editName, setEditName] = useState("");
   const [brand, setBrand] = useState("");
-  const [saving, setSaving] = useState(false);
-  // "Saved ✓" on the disabled button, for the changes just saved; any new
-  // edit (or another product) clears it.
+  // "Saved ✓", for the changes just saved; any new edit (or another product)
+  // clears it.
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [_deleteStep, setDeleteStep] = useState<0 | 1>(0);
   void _deleteStep; // used only for reset in useEffect
@@ -251,8 +250,6 @@ export default function ItemDetail({
   const qtyChanged = !!item && qty !== (item.qty || "");
   const noteChanged = !!item && note !== (item.note || "");
   const substituteChanged = !!item && substitute.trim() !== (item.substitute || "");
-  // Save is only enabled with unsaved changes; once saved (also by itself)
-  // it shows "Saved ✓" disabled until something changes again.
   const dirty = nameChanged || brandChanged || qtyChanged || noteChanged || substituteChanged;
   const snapshot = [item?.id, editName.trim(), brand.trim(), qty, unit, note, substitute.trim()].join("\u0001");
   const justSaved = savedSnapshot === snapshot;
@@ -271,8 +268,8 @@ export default function ItemDetail({
     return ok;
   };
 
-  // Quantity, note and brand save themselves after a pause; the name waits
-  // for "Save" or for leaving: half a name would be looked up as a product.
+  // Quantity, note and brand save themselves after a pause; the name, on
+  // leaving its field: half a name would be looked up as a product.
   const saveFields = async (): Promise<boolean> => {
     if (!item || readOnly) return true;
     const updates: Partial<Record<"qty" | "note" | "brand", string>> = {};
@@ -307,14 +304,8 @@ export default function ItemDetail({
     return await fields && renamed;
   };
 
-  const handleSave = async () => {
-    if (!dirty || saving || readOnly) return;
-    setSaving(true);
-    try {
-      if (await saveChanges()) setSavedSnapshot(snapshot);
-    } finally {
-      setSaving(false);
-    }
+  const saveName = async () => {
+    if (nameChanged && !readOnly && await saveChanges()) setSavedSnapshot(snapshot);
   };
 
   useEffect(() => {
@@ -365,7 +356,6 @@ export default function ItemDetail({
   // ── EDIT PANE ───────────────────────────────────────────────────────────
   const labLabel: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 };
   const labInput: React.CSSProperties = { background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", borderRadius: 10, padding: "12px 14px", fontSize: 14, color: "var(--color-text)", width: "100%", fontFamily: "inherit", outline: "none" };
-  const labBtn: React.CSSProperties = { padding: 14, borderRadius: 12, background: "var(--color-accent)", color: "var(--color-on-accent)", fontWeight: 700, fontSize: 15, border: "none", width: "100%", cursor: "pointer", fontFamily: "inherit" };
 
   // Shared edit header: name input + photo button (matches lab editHeader)
   const editHeader = (
@@ -376,7 +366,7 @@ export default function ItemDetail({
             if (!edited.current.has("name")) oldPhoto.current = item.photo ?? null;
             edit("name", setEditName)(e.target.value);
           }}
-          onKeyDown={e => { if (e.key === "Enter") handleSave(); }}
+          onBlur={() => void saveName()} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
           style={{ ...labInput, flex: 1, fontSize: 16, fontWeight: 700, padding: "6px 10px" }} />
       </div>
       {/* Photo: file / camera, link, or paste */}
@@ -444,13 +434,8 @@ export default function ItemDetail({
         </button>
       </div>
       <div style={{ marginTop: "auto" }}>
-        <button type="button" onClick={handleSave} disabled={!dirty || saving}
-          style={dirty || saving ? labBtn : {
-            ...labBtn, background: "transparent", color: "var(--color-text-muted)", cursor: "default",
-            border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)",
-          }}>
-          {saving ? `⏳ ${t(lang, "save")}…` : dirty ? `💾 ${t(lang, "save")}` : justSaved ? `✓ ${t(lang, "saved")}` : `💾 ${t(lang, "save")}`}
-        </button>
+        {/* Everything saves itself; this only says so. */}
+        <p role="status" className="min-h-[24px] text-center text-[15px] font-semibold" style={{ color: "var(--color-success)" }}>{justSaved && !dirty ? `✓ ${t(lang, "saved")}` : ""}</p>
       </div>
     </div>
   );

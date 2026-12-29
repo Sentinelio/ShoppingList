@@ -19,6 +19,17 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: APP_VERSION,
     hash: "HEAD",
     date: "2026-12-29",
+    type: "fix",
+    title: "Shown without a question, with its picture; editing saves itself",
+    details: [
+      "Showing a product without a question also shows its picture and the translation",
+      "No Save button when editing a product: everything saves itself, the name on leaving its field",
+    ],
+  },
+  {
+    version: "v1.15",
+    hash: "631e1d5",
+    date: "2026-12-29",
     type: "feat",
     title: "One screen for a product",
     details: [

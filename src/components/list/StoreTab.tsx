@@ -139,6 +139,7 @@ export default function StoreTab({ items, item: opened, loading, listLang, userL
 
   // What the staff reads: the chosen phrase right on top of the product's name,
   // its photo if it has one, then its details. `full`: nothing else on screen.
+  // With no phrase, also my translation and the picture.
   const staffView = (item: Item, full: boolean) => (
           <>
             <div className="w-full max-w-[420px] flex items-center justify-center">
@@ -159,7 +160,7 @@ export default function StoreTab({ items, item: opened, loading, listLang, userL
               style={{ color: item.important ? "var(--color-important)" : "var(--color-primary-name)" }}>
               {primaryName(item, listLang)}
             </div>
-            {!full && secondaryName(item, listLang, userLang) && (
+            {!(full && phrase) && secondaryName(item, listLang, userLang) && (
               <div className="mt-2 text-[17px]" style={{ color: "var(--color-secondary-name)" }}>
                 {secondaryName(item, listLang, userLang)}
               </div>
@@ -169,7 +170,7 @@ export default function StoreTab({ items, item: opened, loading, listLang, userL
                 <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[calc(36dvh/var(--zoom,1))] w-auto object-contain rounded-[16px]" />
               </ZoomablePhoto>
             )}
-            {!full && !item.photo && <div className="mt-5"><ItemIcon name={item.original} en={item.translations?.en} category={item.category} size={120} /></div>}
+            {!(full && phrase) && !item.photo && <div className="mt-5"><ItemIcon name={item.original} en={item.translations?.en} category={item.category} size={120} /></div>}
             <StoreDetails item={item} listLang={listLang} userLang={userLang} />
           </>
   );
