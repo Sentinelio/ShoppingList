@@ -47,10 +47,15 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
+## v1.18 (hecha y probada en copia; SIN publicar: falta el OK de Manu)
+- **Orden:** primero `pocketbase\deploy-server.ps1` (migración 0024 y los enlaces de recetas), después `git push` y `deploy-app.ps1`.
+- `purchases` gana `receipt`, `store` y `lines`: una compra por producto y ticket, con cada línea y su nombre («queso»: gouda, camembert…). Las escribe el servidor al guardarse cada `receipt_items` (`addReceiptLine` en `lib/purchases.js`). La migración 0024 completa los tickets ya guardados y corrige su hora.
+- Todo lo que guarda una compra va en transacción: si no, dos líneas a la vez se pisan.
+- Calendario: `#/calendar[/mes o día[/ticket]]`, `CalendarPage.tsx` y `src/lib/calendar.ts`. Pruebas: `Pruebas/ui/calendario-test.mjs` y `Pruebas/lineas-copia.mjs` (la migración sobre una copia fresca).
+
 ## Estado 2026-12-29 (v1.17, solo app)
 - En los precios de un producto comprado va primero lo pagado; debajo, el peso y el precio por kilo. Los precios de estantería siguen con el kilo primero.
 - La hora del ticket se guarda como hora local del móvil (`receiptApply.ts`); antes salía una hora tarde en Polonia.
-- **Fallo pendiente:** varias líneas de un ticket puestas en el mismo producto dejan una sola compra en `purchases` (la última); en `item_prices` y `receipt_items` están todas. Va con la propuesta de los tipos y el calendario.
 
 ## Estado 2026-12-29 (v1.16, solo app)
 - «Mostrar sin pregunta» enseña también el dibujo o la foto y la traducción.

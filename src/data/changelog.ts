@@ -19,6 +19,17 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: APP_VERSION,
     hash: "HEAD",
     date: "2026-12-29",
+    type: "feat",
+    title: "Shopping calendar, and each kind with its name",
+    details: [
+      "My lists → Shopping calendar: what was spent each day, each receipt and its products",
+      "Several lines of a receipt for one product (four cheeses): one purchase with all of them, each with its name and price",
+    ],
+  },
+  {
+    version: "v1.17",
+    hash: "8140c32",
+    date: "2026-12-29",
     type: "fix",
     title: "What you paid, first",
     details: ["In a product's prices, what was paid on a receipt goes first; the weight and the price per kilo, below", "The time of a receipt is the one printed on it"],

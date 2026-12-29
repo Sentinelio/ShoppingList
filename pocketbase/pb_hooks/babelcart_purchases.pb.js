@@ -26,7 +26,9 @@ onRecordUpdateRequest((e) => {
   const sent = "checked" in e.requestInfo().body
   if (!sent && nowChecked === wasChecked && !(nowChecked && remembered)) return
   try {
-    if (nowChecked && wasChecked && remembered) refreshPurchase(e.app, e.record)
+    // In a transaction, as all that writes a purchase: the lines of a receipt
+    // arrive at the same time, and saving an old copy would drop some.
+    if (nowChecked && wasChecked && remembered) e.app.runInTransaction((tx) => refreshPurchase(tx, e.record))
     if (sent || nowChecked !== wasChecked) e.app.runInTransaction((tx) => {
       // Someone else may have ticked or unticked it meanwhile: as it is now.
       let item
@@ -43,17 +45,20 @@ onRecordAfterCreateSuccess((e) => {
   const price = e.record.getFloat("price_value")
   if (price) {
     try {
-      // Written before ticking it: logPurchase takes it then. (Without the
-      // item, it has left the list already bought.)
-      let item = null
-      try { item = e.app.findRecordById("items", e.record.getString("item_id")) } catch (_) { /* gone */ }
-      const rows = item && !item.getBool("checked") ? [] : e.app.findRecordsByFilter("purchases", "item_id = {:id}", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
-      // What a receipt says was paid isn't changed by the price of another store.
-      const paid = !e.record.getString("bought_at") && e.app.countRecords("item_prices", $dbx.exp("item_id = {:id} AND bought_at != ''", { id: e.record.getString("item_id") })) > 0
-      if (rows.length && !paid) {
-        require(`${__hooks}/lib/purchases.js`).setPrice(rows[0], e.record)
-        e.app.save(rows[0])
-      }
+      e.app.runInTransaction((app) => {
+        // Written before ticking it: logPurchase takes it then. (Without the
+        // item, it has left the list already bought.)
+        let item = null
+        try { item = app.findRecordById("items", e.record.getString("item_id")) } catch (_) { /* gone */ }
+        const rows = item && !item.getBool("checked") ? [] : app.findRecordsByFilter("purchases", "item_id = {:id}", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
+        // What a receipt says was paid isn't changed by the price of another store.
+        const paid = !e.record.getString("bought_at") && app.countRecords("item_prices", $dbx.exp("item_id = {:id} AND bought_at != ''", { id: e.record.getString("item_id") })) > 0
+        // With a receipt, its lines say it (below).
+        if (rows.length && !paid && !(rows[0].getString("receipt") && e.record.getString("bought_at"))) {
+          require(`${__hooks}/lib/purchases.js`).setPrice(rows[0], e.record)
+          app.save(rows[0])
+        }
+      })
     } catch (err) {
       console.error(`[babelcart/purchases] could not set the price for item ${e.record.getString("item_id")}:`, err)
     }
@@ -61,19 +66,44 @@ onRecordAfterCreateSuccess((e) => {
   e.next()
 }, "item_prices")
 
+// The lines of a receipt: what each purchase was, and how much in all.
+onRecordAfterCreateSuccess((e) => {
+  try {
+    e.app.runInTransaction((tx) => require(`${__hooks}/lib/purchases.js`).addReceiptLine(tx, e.record))
+  } catch (err) {
+    console.error(`[babelcart/purchases] could not add the receipt line ${e.record.id}:`, err)
+  }
+  e.next()
+}, "receipt_items")
+
+// Taken back right after adding it (later, what was bought stays in the log).
+onRecordDeleteRequest((e) => {
+  const recent = Date.now() - new Date(e.record.getString("created_at").replace(" ", "T")).getTime() < 36e5
+  e.next()
+  if (!recent) return
+  try {
+    e.app.runInTransaction((tx) => require(`${__hooks}/lib/purchases.js`).dropReceipt(tx, e.record))
+  } catch (err) {
+    console.error(`[babelcart/purchases] could not take back the receipt ${e.record.id}:`, err)
+  }
+}, "receipts")
+
 // A price corrected afterwards: the purchase that took it follows.
 onRecordUpdate((e) => {
   const before = e.record.original()
   e.next()
   try {
-    const rows = e.app.findRecordsByFilter("purchases", "item_id = {:id} && price > 0", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
-    if (!rows.length) return
-    const { setPrice } = require(`${__hooks}/lib/purchases.js`)
-    const was = [rows[0].getFloat("price"), rows[0].getString("currency")]
-    setPrice(rows[0], before)
-    if (rows[0].getFloat("price") !== was[0] || rows[0].getString("currency") !== was[1]) return // it has another one
-    setPrice(rows[0], e.record)
-    e.app.save(rows[0])
+    e.app.runInTransaction((app) => {
+      if (before.getString("bought_at") && require(`${__hooks}/lib/purchases.js`).correctLine(app, before, e.record)) return
+      const rows = app.findRecordsByFilter("purchases", "item_id = {:id} && price > 0", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
+      if (!rows.length) return
+      const { setPrice } = require(`${__hooks}/lib/purchases.js`)
+      const was = [rows[0].getFloat("price"), rows[0].getString("currency")]
+      setPrice(rows[0], before)
+      if (rows[0].getFloat("price") !== was[0] || rows[0].getString("currency") !== was[1]) return // it has another one
+      setPrice(rows[0], e.record)
+      app.save(rows[0])
+    })
   } catch (err) {
     console.error(`[babelcart/purchases] could not correct the price for item ${e.record.getString("item_id")}:`, err)
   }

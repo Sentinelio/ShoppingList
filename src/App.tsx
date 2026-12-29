@@ -94,7 +94,7 @@ function App() {
     <ListDetailPage key={route.listId} listId={route.listId} tab={route.tab} itemId={route.itemId ?? null} pane={route.pane ?? null} />
   ) : (
     <>
-      <ListsPage view={route.page === 'lists' ? route.view : 'home'} onNavigate={navigate} />
+      <ListsPage view={route.page === 'lists' ? route.view : 'home'} at={route.page === 'lists' ? route.at : undefined} trip={route.page === 'lists' ? route.trip : undefined} onNavigate={navigate} />
       {IS_DEMO && (
         <button
           onClick={handleResetDebug}

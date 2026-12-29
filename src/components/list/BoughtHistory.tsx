@@ -50,7 +50,9 @@ export default function BoughtHistory({ purchases, listLang, userLang, lang, pen
                   {rows.map(p => {
                     const named = { original: p.original, translations: p.translations };
                     const mine = secondaryName(named, listLang, userLang);
-                    const qty = formatQtyUnit(p.qty, p.unit, lang);
+                    // Several kinds in one receipt: which ones.
+                    const kinds = (p.lines?.length ?? 0) > 1 ? p.lines!.map(l => l.tr?.[userLang] || l.n).join(", ") : "";
+                    const qty = kinds || formatQtyUnit(p.qty, p.unit, lang);
                     const inList = pendingKeys.has(productKeyOf(p)) || added.has(p.product_key);
                     return (
                       <div key={p.id} className="flex items-center gap-3 px-4 py-2 min-h-[52px]">

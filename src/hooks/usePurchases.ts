@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pb, IS_DEMO } from "../lib/pocketbase";
 import { useRefreshOnReturn } from "./useRefreshOnReturn";
 
@@ -22,8 +22,15 @@ export interface Purchase {
   bought_at: string;
   /** The recipes it was bought for. */
   recipes?: { n: string; q: number; u: string; url: string }[] | null;
+  /** The receipt it comes from, its shop, and its lines ("cheese": gouda, brie...). */
+  receipt?: string;
+  store?: string;
+  lines?: ReceiptLine[] | null;
   expand?: { user_id?: { name?: string } };
 }
+
+/** A line of a receipt: name (and by language), how much, price of each, paid. */
+export interface ReceiptLine { n: string; tr: Record<string, string>; q: number; u: string; e: number; p: number }
 
 export interface PurchaseQuery {
   /** One list; omitted = all my lists (mine, or of lists I'm a member of). */
@@ -32,6 +39,9 @@ export interface PurchaseQuery {
   productKey?: string;
   /** Only the last N days. */
   days?: number;
+  /** Bought between these two moments (the second, not included). */
+  from?: string;
+  to?: string;
   /** Me (for "all my lists"). */
   userId?: string;
   enabled?: boolean;
@@ -42,10 +52,11 @@ export function productKeyOf(x: { original?: string; translations?: Record<strin
   return String(x.translations?.en || x.original || "").trim().toLowerCase();
 }
 
-export function usePurchases({ listId, productKey, days, userId, enabled = true }: PurchaseQuery) {
+export function usePurchases({ listId, productKey, days, from, to, userId, enabled = true }: PurchaseQuery) {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const asked = useRef(0);
 
   const load = useCallback(async () => {
     if (!enabled || IS_DEMO) { setPurchases([]); setLoading(false); return; }
@@ -55,22 +66,26 @@ export function usePurchases({ listId, productKey, days, userId, enabled = true 
     else if (userId) { parts.push("(user_id = {:me} || list_id.active_members.id ?= {:me})"); params.me = userId; }
     if (productKey) { parts.push("product_key = {:key}"); params.key = productKey; }
     if (days) { parts.push("bought_at >= {:since}"); params.since = new Date(Date.now() - days * 86400000).toISOString().replace("T", " "); }
+    if (from && to) { parts.push("bought_at >= {:from} && bought_at < {:to}"); params.from = from; params.to = to; }
+    const mine = ++asked.current; // a later question may be answered first
     try {
       const rows = await pb.collection("purchases").getFullList<Purchase>({
         filter: parts.length ? pb.filter(parts.join(" && "), params) : "",
         sort: "-bought_at",
         expand: "user_id",
-        fields: "id,list_id,user_id,item_id,product_key,original,translations,category,qty,unit,price,currency,rate_day,bought_at,recipes,expand.user_id.name",
+        fields: "id,list_id,user_id,item_id,product_key,original,translations,category,qty,unit,price,currency,rate_day,bought_at,recipes,receipt,store,lines,expand.user_id.name",
         batch: 1000,
       });
+      if (mine !== asked.current) return;
       setPurchases(rows);
       setFailed(false);
     } catch (err) {
       console.error("[usePurchases]", err);
+      if (mine !== asked.current) return;
       setFailed(true);
     }
     setLoading(false);
-  }, [listId, productKey, days, userId, enabled]);
+  }, [listId, productKey, days, from, to, userId, enabled]);
 
   useEffect(() => { void load(); }, [load]);
   useRefreshOnReturn(load);

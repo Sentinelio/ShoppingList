@@ -691,6 +691,51 @@ await test("a price written before ticking goes to that purchase; next_trip keep
   eq([await back(old.id), await back(now.id)], [false, true], "yesterday's is back, today's stays");
   await A.pb.collection("lists").delete(list.id);
 });
+await test("a receipt: each line keeps its name, one purchase per product and receipt", async () => {
+  const list = await A.pb.collection("lists").create({ name: "Receipts", created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() });
+  const add = (en) => A.pb.collection("items").create({ list_id: list.id, original: en, translations: { en }, category: "dairy", added_by: A.id });
+  const log = (id) => A.pb.collection("purchases").getFullList({ filter: A.pb.filter("item_id = {:i}", { i: id }), sort: "bought_at", requestKey: null });
+  const cheese = await add("Cheese"), milk = await add("Milk");
+  await A.pb.collection("items").update(cheese.id, { checked: true });
+  const lines = [["GOUDA", "gouda", 1, "x", 9.99, 9.99], ["CAMEMB", "camembert", 1, "x", 3.99, 3.99], ["OWCZY", "sheep's cheese", 0.158, "kg", 129.9, 20.52]];
+  const raw = lines.map(([raw_name, en, qty, unit, unit_price, total_price]) => ({ raw_name, expanded_name: raw_name, translations: { en, es: "es " + en }, qty, unit, unit_price, total_price }));
+  // As the app does it: tick, price, line; several at once.
+  const save = async (store, at, rows) => {
+    const r = await A.pb.collection("receipts").create({ list_id: list.id, store, receipt_date: at, currency: "PLN", total: 99, added_by: A.id, raw_json: { lines: raw } });
+    await Promise.all(rows.map(async ([item, l, name]) => {
+      const o = { requestKey: null };
+      await A.pb.collection("items").update(item.id, { checked: true, checked_at: at }, o);
+      const p = await A.pb.collection("item_prices").create({ item_id: item.id, store, price_value: l.total_price, qty: l.qty, unit: l.unit, unit_price: l.unit_price, bought_at: at, currency: "PLN", added_by: A.id, added_by_name: "A" }, o);
+      await A.pb.collection("receipt_items").create({ receipt_id: r.id, matched_item_id: item.id, raw_name: l.raw_name, expanded_name: name ?? l.translations.es, qty: l.qty, unit: l.unit, unit_price: l.unit_price, total_price: l.total_price }, o);
+      l.price = p.id;
+    }));
+    return r;
+  };
+  const at = new Date(Date.now() - 36e5).toISOString().replace("T", " ");
+  const first = await save("Lidl", at, [[cheese, raw[0]], [cheese, raw[1], "My camembert"], [cheese, raw[2]], [milk, raw[0], "Milk 2 l"]]);
+  let rows = await log(cheese.id);
+  eq(rows.map((p) => [p.price, p.qty, p.unit, p.store, p.receipt, p.bought_at, p.currency]), [[34.5, "", "", "Lidl", first.id, at, "PLN"]], "all of it in one purchase");
+  eq(rows[0].lines.map((l) => [l.p, l.q, l.u, l.n, l.tr.en ?? ""]).sort((a, b) => a[0] - b[0]),
+    [[3.99, 1, "x", "My camembert", ""], [9.99, 1, "x", "es gouda", "gouda"], [20.52, 0.158, "kg", "es sheep's cheese", "sheep's cheese"]], "each with its name");
+  await A.pb.collection("item_prices").update(raw[0].price, { price_value: 12 });
+  // Many at once: none is lost.
+  const many = await add("Herbs"), herbs = Array.from({ length: 12 }, (_, i) => ({ raw_name: `H${i}`, translations: { es: `h${i}` }, qty: 1, unit: "x", unit_price: i + 1, total_price: i + 1 }));
+  await A.pb.collection("items").update(many.id, { checked: true });
+  await save("Lidl", at, herbs.map((l) => [many, l]));
+  eq((await log(many.id)).map((x) => [x.price, x.lines.length]), [[78, 12]], "twelve lines at once");
+  const p = (await log(cheese.id))[0], m = (await log(milk.id))[0];
+  // raw[0] was used for both: the last price saved is the one corrected.
+  assert((p.price === 36.51) !== (m.price === 12), `corrected in one place: ${p.price} ${m.price}`);
+  // Another shop the same day, still ticked: another purchase. Taken back, it goes.
+  const second = await save("Netto", new Date(Date.now() - 18e5).toISOString().replace("T", " "), [[milk, raw[1]]]);
+  eq((await log(milk.id)).map((x) => x.store), ["Lidl", "Netto"], "two receipts, two purchases");
+  await A.pb.collection("receipts").delete(second.id);
+  eq((await log(milk.id)).map((x) => x.store), ["Lidl"], "taken back");
+  await A.pb.collection("receipts").delete(first.id);
+  eq((await log(cheese.id)).map((x) => [x.price, x.receipt, x.lines]), [[0, "", null]], "what was ticked before stays, without price");
+  await rejects(B.pb.collection("purchases").update(rows[0].id, { price: 1 }), [400, 403, 404], "nobody writes the log");
+  await A.pb.collection("lists").delete(list.id);
+});
 await test("translate no longer calls the AI for people's products", async () => {
   await rejects(A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "lehe", langs: ["es"] } }), [503], "translate");
 });

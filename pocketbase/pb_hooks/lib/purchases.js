@@ -15,12 +15,22 @@ function productKey(record) {
 
 // `again`: it was ticked already, so its purchase may be from hours ago.
 function logPurchase(app, item, userId, again) {
-  const { tr, key } = productKey(item)
-  if (!key) return
+  if (!productKey(item).key) return
   // Two people ticking it at once both arrive here: only the first one counts.
   // (Unticked in that time, its purchase would have been deleted.)
   const since = again ? "" : pbDate(new Date(Date.now() - UNDO_MS))
   if (app.findRecordsByFilter("purchases", "item_id = {:id} && created_at >= {:since}", "", 1, 0, { id: item.id, since: since }).length) return
+  const row = newPurchase(app, item, userId)
+  // Its price, written today before ticking it.
+  const priced = app.findRecordsByFilter("item_prices", "item_id = {:id} && price_value > 0 && created_at >= {:since}", "-created_at", 1, 0,
+    { id: item.id, since: pbDate(new Date(Date.now() - 864e5)) })
+  if (priced.length) setPrice(row, priced[0])
+  app.save(row)
+}
+
+// Not saved yet.
+function newPurchase(app, item, userId) {
+  const { tr, key } = productKey(item)
   let buyer = userId || item.getString("added_by")
   // An admin working in a list they aren't a member of isn't named in it
   // (babelcart_admin.pb.js), nor in its purchases.
@@ -47,11 +57,7 @@ function logPurchase(app, item, userId, again) {
   row.set("for_users", who.length ? who : null)
   row.set("recipes", require(`${__hooks}/lib/recipes.js`).boughtFor(app, item))
   row.set("bought_at", item.getString("checked_at") || pbDate(new Date()))
-  // Its price, written today before ticking it.
-  const priced = app.findRecordsByFilter("item_prices", "item_id = {:id} && price_value > 0 && created_at >= {:since}", "-created_at", 1, 0,
-    { id: item.id, since: pbDate(new Date(Date.now() - 864e5)) })
-  if (priced.length) setPrice(row, priced[0])
-  app.save(row)
+  return row
 }
 
 // The photo or brand of a product already ticked changed: its purchase, where
@@ -124,6 +130,85 @@ function setPrice(purchase, price) {
   purchase.set("rate_day", price.getString("rate_day"))
 }
 
+function json(record, field, none) {
+  try { return JSON.parse(toString(record.get(field))) || none } catch (_) { return none }
+}
+
+// A purchase with its lines of the receipt: what was paid is all of them.
+function setLines(purchase, lines) {
+  const same = lines.every((l) => l.u === lines[0].u)
+  purchase.set("lines", lines)
+  purchase.set("price", Math.round(lines.reduce((sum, l) => sum + l.p * 100, 0)) / 100)
+  purchase.set("qty", same ? String(Math.round(lines.reduce((sum, l) => sum + l.q, 0) * 1000) / 1000 || "") : "")
+  purchase.set("unit", same ? lines[0].u : "")
+}
+
+// A line of a receipt, saved after ticking its product: it goes into the
+// purchase of that product and receipt, with its own name. Four cheeses ticked
+// as "cheese" are one purchase with four lines; the milk of two receipts, two.
+function addReceiptLine(app, line) {
+  let item, receipt
+  try {
+    item = app.findRecordById("items", line.getString("matched_item_id"))
+    receipt = app.findRecordById("receipts", line.getString("receipt_id"))
+  } catch (_) { return } // not tied to a product
+  if (!item.getBool("checked") || !productKey(item).key) return
+  const now = Date.now(), at = Math.min(time(receipt.getString("receipt_date")) || now, now)
+  const find = (filter) => app.findRecordsByFilter("purchases", "item_id = {:item} && " + filter, "-bought_at", 1, 0, { item: item.id, receipt: receipt.id })[0]
+  let row = find("receipt = {:receipt}")
+  if (!row) {
+    row = find("receipt = ''")
+    if (!row || Math.abs(time(row.getString("bought_at")) - at) > 3 * 864e5) row = newPurchase(app, item, receipt.getString("added_by"))
+    row.set("receipt", receipt.id)
+    row.set("store", receipt.getString("store"))
+    row.set("bought_at", pbDate(new Date(at)))
+    row.set("currency", receipt.getString("currency") || "EUR")
+    row.set("lines", null)
+  }
+  const paid = line.getFloat("total_price"), typed = line.getString("expanded_name")
+  // Its names in every language, unless someone wrote another one.
+  const read = (json(receipt, "raw_json", {}).lines || []).filter((l) => l && l.raw_name === line.getString("raw_name") && (l.total_price || 0) === paid)[0]
+    || (json(receipt, "raw_json", {}).lines || []).filter((l) => l && l.raw_name === line.getString("raw_name"))[0] || {}
+  const names = {}
+  for (const k of Object.keys(read.translations || {})) if (typeof read.translations[k] === "string") names[k] = read.translations[k].slice(0, 200)
+  const known = !typed || typed === read.expanded_name || typed === read.raw_name || Object.keys(names).some((k) => names[k] === typed)
+  setLines(row, json(row, "lines", []).concat([{
+    n: typed || line.getString("raw_name"), tr: known ? names : {}, q: line.getFloat("qty"), u: line.getString("unit"), e: line.getFloat("unit_price"),
+    p: paid || Math.round(line.getFloat("unit_price") * (line.getFloat("qty") || 1) * 100) / 100,
+  }]))
+  app.save(row)
+}
+
+// One of its prices corrected afterwards: so is its line. Says whether it was one.
+function correctLine(app, before, after) {
+  const same = (l) => l.p === before.getFloat("price_value") && l.q === before.getFloat("qty")
+  for (const row of app.findRecordsByFilter("purchases", "item_id = {:id} && receipt != ''", "-bought_at", 0, 0, { id: after.getString("item_id") })) {
+    const lines = json(row, "lines", []), i = lines.map(same).indexOf(true)
+    if (i < 0) continue
+    lines[i] = Object.assign({}, lines[i], { p: after.getFloat("price_value"), q: after.getFloat("qty"), u: after.getString("unit"), e: after.getFloat("unit_price") })
+    setLines(row, lines)
+    row.set("currency", after.getString("currency") || row.getString("currency"))
+    app.save(row)
+    return true
+  }
+  return false
+}
+
+// A receipt just added and taken back: its purchases aren't from it any more.
+// Those it made go; what is still ticked keeps one, without its prices.
+function dropReceipt(app, receipt) {
+  for (const row of app.findRecordsByFilter("purchases", "receipt = {:id}", "", 0, 0, { id: receipt.id })) {
+    let ticked = false
+    try { ticked = app.findRecordById("items", row.getString("item_id")).getBool("checked") } catch (_) { /* gone */ }
+    const others = app.findRecordsByFilter("purchases", "item_id = {:item} && id != {:id}", "", 1, 0, { item: row.getString("item_id"), id: row.id }).length > 0
+    if (time(row.getString("created_at")) >= time(receipt.getString("created_at")) && (others || !ticked)) { app.delete(row); continue }
+    for (const f of ["receipt", "store", "qty", "unit"]) row.set(f, "")
+    row.set("lines", null)
+    row.set("price", 0)
+    app.save(row)
+  }
+}
+
 // Unticked right after ticking: it wasn't bought.
 function undoPurchase(app, itemId, done) {
   const since = pbDate(new Date((done || Date.now()) - UNDO_MS))
@@ -150,4 +235,4 @@ function clearBought(app, now) {
   return n
 }
 
-module.exports = { setPrice, logPurchase, refreshPurchase, undoPurchase, whenDone, clearBought, productKey }
+module.exports = { addReceiptLine, correctLine, dropReceipt, setPrice, logPurchase, refreshPurchase, undoPurchase, whenDone, clearBought, productKey }

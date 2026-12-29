@@ -9,6 +9,7 @@ import { t } from "../data/i18n";
 import type { Lang } from "../data/i18n";
 import { APP_VERSION } from "../data/version";
 import NotificationsPage from "../components/notifications/NotificationsPage";
+import CalendarPage from "../components/lists/CalendarPage";
 import ProfilePage from "../components/lists/ProfilePage";
 import { onSentLater } from "../lib/outbox";
 import { closeThenGo, go, goBack, type HomeView } from "../lib/router";
@@ -29,10 +30,13 @@ import { IconBack, IconBell, IconChevronRight, IconPlus } from "../components/ui
 interface ListsPageProps {
   /** From the URL (lib/router.ts): Mis listas, or one of its own screens. */
   view: HomeView;
+  /** The calendar's month or day, and one shopping trip of it. */
+  at?: string;
+  trip?: string;
   onNavigate: (page: string, params?: Record<string, string>) => void;
 }
 
-export default function ListsPage({ view, onNavigate }: ListsPageProps) {
+export default function ListsPage({ view, at, trip, onNavigate }: ListsPageProps) {
   const { user, updateUser, logout } = useAuth();
   const lang = (user?.lang ?? "en") as Lang;
   useThemeView("lists");
@@ -160,8 +164,14 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
     </span>
   );
 
-  const archivedRow = (
-    <div className="rounded-[14px] bg-card overflow-hidden mt-5">
+  const moreRows = (
+    <div className="rounded-[14px] bg-card divide-y divide-border overflow-hidden mt-5">
+      <button type="button" data-open="calendar" onClick={() => go({ page: "lists", view: "calendar" })}
+        className="w-full min-h-[52px] flex items-center gap-3 px-4 text-left cursor-pointer active:bg-text/5">
+        <span className="text-lg" aria-hidden="true">📅</span>
+        <span className="flex-1 text-[15px] text-text">{t(lang, "calTitle")}</span>
+        <IconChevronRight size={18} className="text-text-muted" />
+      </button>
       <button type="button" onClick={() => go({ page: "lists", view: "archived" })}
         className="w-full min-h-[52px] flex items-center gap-3 px-4 text-left cursor-pointer active:bg-text/5">
         <span className="text-lg" aria-hidden="true">🗄️</span>
@@ -204,6 +214,10 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
         onUpdate={updates => { void updateUser(updates); }}
         onLogout={logout} />
     );
+  }
+
+  if (view === "calendar" && user) {
+    return <CalendarPage lang={lang} userId={user.id} at={at} trip={trip} listName={id => overview.find(o => o.list.id === id)?.list.name ?? ""} />;
   }
 
   // ── 2.5 Archived lists ────────────────────────────────────────────────
@@ -324,7 +338,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
               <span className="block text-[20px] font-bold">🔑 {t(lang, "startCode")}</span>
               <span className="block text-[15px] mt-1 text-text-soft">{t(lang, "startCodeHint")}</span>
             </button>
-            {archived.length > 0 && archivedRow}
+            {archived.length > 0 && moreRows}
           </div>
         ) : (
           <>
@@ -374,7 +388,7 @@ export default function ListsPage({ view, onNavigate }: ListsPageProps) {
               </>
             )}
 
-            {archivedRow}
+            {moreRows}
           </>
         )}
       </main>

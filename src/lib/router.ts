@@ -6,6 +6,7 @@
 //   #/archived                 archived lists
 //   #/notifications            notifications
 //   #/settings                 my profile
+//   #/calendar[/2026-12[-29[/TRIP]]]  the shopping calendar: month, day, one trip
 //   #/list/ID[/store|/members] a list (tab)
 //   #/list/ID/item/ITEM        the Store tab on that product
 //   #/list/ID/item/ITEM/edit   one of the product's screens (PRODUCT_PANES)
@@ -22,10 +23,10 @@ export type ListTab = "list" | "store" | "members";
 /** The product's screens, over it. */
 const PRODUCT_PANES = ["edit", "price", "comm", "trans", "hist", "recipes", "del"] as const;
 export type ProductPane = (typeof PRODUCT_PANES)[number];
-export type HomeView = "home" | "archived" | "notifications" | "settings";
+export type HomeView = "home" | "archived" | "notifications" | "settings" | "calendar";
 
 export type AppRoute =
-  | { page: "lists"; view: HomeView }
+  | { page: "lists"; view: HomeView; at?: string; trip?: string }
   | { page: "list"; listId: string; tab: ListTab; itemId?: string; pane?: ProductPane }
   | { page: "admin" };
 
@@ -43,6 +44,10 @@ export function parseHash(hash: string): AppRoute {
     return { page: "list", listId: parts[1], tab };
   }
   if (parts[0] === "archived" || parts[0] === "notifications" || parts[0] === "settings") return { page: "lists", view: parts[0] };
+  if (parts[0] === "calendar") {
+    const at = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/.test(parts[1] ?? "") ? parts[1] : undefined;
+    return { page: "lists", view: "calendar", at, trip: at && at.length > 7 ? parts[2] : undefined };
+  }
   return { page: "lists", view: "home" };
 }
 
@@ -53,6 +58,7 @@ export function routeToHash(r: AppRoute): string {
     if (r.itemId) return `#/list/${id}/item/${encodeURIComponent(r.itemId)}${r.pane ? `/${r.pane}` : ""}`;
     return r.tab === "list" ? `#/list/${id}` : `#/list/${id}/${r.tab}`;
   }
+  if (r.view === "calendar") return ["#/calendar", r.at, r.at && r.trip && encodeURIComponent(r.trip)].filter(Boolean).join("/");
   return r.view === "home" ? "#/" : `#/${r.view}`;
 }
 

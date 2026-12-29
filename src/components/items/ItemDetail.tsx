@@ -115,7 +115,19 @@ export default function ItemDetail({
     added_by: p.user_id, added_by_name: p.expand?.user_id?.name ?? null, created_at: p.bought_at.replace(" ", "T"),
   }));
   const stats = computeItemStats(bought);
-  const paidEach = comparePrices(bought.filter(p => p.price_value));
+  // Several kinds in one receipt ("cheese"): each with its own price.
+  const paidEach = comparePrices(bought.flatMap((b, i) => {
+    const lines = productPurchases[i].lines ?? [];
+    return lines.length > 1 ? lines.map(l => ({ ...b, price_value: l.p, qty: l.q || null, unit: l.u, unit_price: l.e })) : [b];
+  }).filter(p => p.price_value));
+  /** What a price of a receipt is of ("Gouda"), if its name says more than the product's. */
+  const kindOf = (p: { item_id: string; price_value: number | null; qty?: number | null; bought_at?: string | null }) => {
+    if (!p.bought_at) return "";
+    const dateOf = (s: string) => new Date(s.replace(" ", "T")).getTime();
+    const same = productPurchases.filter(b => b.item_id === p.item_id && dateOf(b.bought_at) === dateOf(p.bought_at!)).flatMap(b => b.lines ?? []).filter(l => l.p === Number(p.price_value) && l.q === Number(p.qty));
+    const names = [...new Set(same.map(l => capitalize(l.tr?.[userLang] || l.n)))].filter(n => n.toLowerCase() !== displayName.toLowerCase());
+    return names.join(" / ");
+  };
 
   // Also in my currency, with the rates of the day each price was written.
   const { mine: myCurrency, toMine } = useInMyMoney(user, [...prices.map(p => p.rate_day), ...productPurchases.map(p => p.rate_day), activeTab === "price" ? "latest" : undefined]);
@@ -560,6 +572,7 @@ export default function ItemDetail({
     return {
       id: p.id,
       store: p.store as string,
+      kind: kindOf(p),
       price: plain || wasBought ? formatPrice(paid, p.currency) : perText(value, per, p.currency, lang),
       // "0.805 kg · 8.49/kg", or "800 g for 6"; nothing more to say of one kilo.
       paid: wasBought ? (plain ? "" : [amount, perText(value, per, p.currency, lang)].filter(Boolean).join(" · ")) : p.qty && !(p.qty === 1 && value === paid) ? t(lang, "priceLine").replace("{q}", amount).replace("{a}", formatPrice(paid, p.currency)) : "",
@@ -680,7 +693,7 @@ export default function ItemDetail({
             <button type="button" aria-expanded={open} onClick={() => { setAskDelete(null); setOpenPrice(open ? null : p.id); }}
               className="w-full min-h-[52px] flex items-center gap-3 px-3 py-2 text-left cursor-pointer">
               <span aria-hidden="true" className="shrink-0 text-[16px]">{p.best ? "🏷" : "🏪"}</span>
-              <span className="flex-1 min-w-0 break-words text-[16px] font-semibold text-text">{p.store}{p.paid && <span className="block text-[14px] font-normal text-text-soft">{p.paid}</span>}</span>
+              <span className="flex-1 min-w-0 break-words text-[16px] font-semibold text-text">{p.store}{p.kind && <span className="block text-[15px] font-normal text-text">{p.kind}</span>}{p.paid && <span className="block text-[14px] font-normal text-text-soft">{p.paid}</span>}</span>
               <span className="shrink-0 text-[17px] font-bold tabular-nums whitespace-nowrap" style={{ color: p.best ? "var(--color-success)" : "var(--color-text)" }}>{p.price}</span>
               <IconChevronDown size={18} className={`shrink-0 text-text-muted transition-transform ${open ? "rotate-180" : ""}`} />
             </button>
