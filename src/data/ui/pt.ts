@@ -24,7 +24,6 @@ const pt: LangPack = {
     "priceWhen": "Quando",
     "priceMine": "Na sua moeda",
     "priceBy": "Anotado por",
-    "rateNote": "≈ na sua moeda, ao câmbio do dia em que foi anotado (NBP).",
     "aisleOrder": "Ordenar corredores",
     "aisleHint": "Coloque-os pela ordem em que percorre a sua loja. Esta ordem é só sua.",
     "aisleAuto": "Voltar à ordem automática",

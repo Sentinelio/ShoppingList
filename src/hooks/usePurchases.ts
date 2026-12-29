@@ -33,7 +33,7 @@ export interface Purchase {
 export interface ReceiptLine { n: string; tr: Record<string, string>; q: number; u: string; e: number; p: number }
 
 export interface PurchaseQuery {
-  /** One list; omitted = all my lists (mine, or of lists I'm a member of). */
+  /** One list; omitted = all the lists I'm a member of. */
   listId?: string;
   /** One product (its product_key). */
   productKey?: string;
@@ -63,7 +63,7 @@ export function usePurchases({ listId, productKey, days, from, to, userId, enabl
     const parts: string[] = [];
     const params: Record<string, string> = {};
     if (listId) { parts.push("list_id = {:list}"); params.list = listId; }
-    else if (userId) { parts.push("(user_id = {:me} || list_id.active_members.id ?= {:me})"); params.me = userId; }
+    else if (userId) { parts.push("list_id.active_members.id ?= {:me}"); params.me = userId; } // never what I bought in a list I'm not in
     if (productKey) { parts.push("product_key = {:key}"); params.key = productKey; }
     if (days) { parts.push("bought_at >= {:since}"); params.since = new Date(Date.now() - days * 86400000).toISOString().replace("T", " "); }
     if (from && to) { parts.push("bought_at >= {:from} && bought_at < {:to}"); params.from = from; params.to = to; }

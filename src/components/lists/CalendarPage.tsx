@@ -46,12 +46,11 @@ export default function CalendarPage({ lang, userId, at, trip, listName }: Props
   useEffect(() => {
     if (!ids || IS_DEMO) return;
     let alive = true;
-    // Of a list I have left, its receipts can't be read: its products say it.
-    pb.collection("receipts").getFullList<{ id: string; total: number }>({ filter: pb.filter("receipt_date >= {:from} && receipt_date < {:to}", { from, to }), fields: "id,total" })
+    pb.collection("receipts").getFullList<{ id: string; total: number }>({ filter: pb.filter("list_id.active_members.id ?= {:me} && receipt_date >= {:from} && receipt_date < {:to}", { me: userId, from, to }), fields: "id,total" })
       .then(rows => { if (alive) setReceipts(new Map(rows.map(r => [r.id, r.total]))); })
       .catch(err => console.error("[calendar]", err));
     return () => { alive = false; };
-  }, [ids, from, to]);
+  }, [ids, from, to, userId]);
 
   // While another month loads, the one before isn't this one's.
   const trips = useMemo(() => tripsOf(purchases.filter(p => dayKey(p.bought_at).startsWith(month)), receipts, lang), [purchases, receipts, lang, month]);

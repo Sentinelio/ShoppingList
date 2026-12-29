@@ -18,6 +18,17 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: APP_VERSION,
     hash: "HEAD",
+    date: "2026-12-30",
+    type: "fix",
+    title: "Only the purchases of my lists",
+    details: [
+      "The calendar and \"All my lists\" only show the lists I'm in, not what I bought in one I'm not in",
+      "A product's prices no longer explain where the exchange rate comes from",
+    ],
+  },
+  {
+    version: "v1.18",
+    hash: "9b3a2c9",
     date: "2026-12-29",
     type: "feat",
     title: "Shopping calendar, and each kind with its name",

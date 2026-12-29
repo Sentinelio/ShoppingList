@@ -22,7 +22,6 @@ const nl: LangPack = {
     "priceWhen": "Wanneer",
     "priceMine": "In jouw munt",
     "priceBy": "Genoteerd door",
-    "rateNote": "≈ in jouw munt, tegen de koers van de dag waarop hij is genoteerd (NBP).",
     "aisleOrder": "Gangpaden ordenen",
     "aisleHint": "Zet ze in de volgorde waarin je door je winkel loopt. Deze volgorde is alleen voor jou.",
     "aisleAuto": "Terug naar automatisch",

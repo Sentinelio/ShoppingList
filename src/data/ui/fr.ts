@@ -22,7 +22,6 @@ const fr: LangPack = {
     "priceWhen": "Quand",
     "priceMine": "Dans ta monnaie",
     "priceBy": "Noté par",
-    "rateNote": "≈ dans ta monnaie, au taux du jour où il a été noté (NBP).",
     "aisleOrder": "Ordonner les rayons",
     "aisleHint": "Mets-les dans l'ordre où tu parcours ton magasin. Cet ordre n'est que pour toi.",
     "aisleAuto": "Revenir à l'ordre automatique",

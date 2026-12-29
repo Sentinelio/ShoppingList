@@ -22,7 +22,6 @@ const de: LangPack = {
     "priceWhen": "Wann",
     "priceMine": "In deiner Währung",
     "priceBy": "Eingetragen von",
-    "rateNote": "≈ in deiner Währung, zum Kurs des Tages, an dem er eingetragen wurde (NBP).",
     "aisleOrder": "Gänge ordnen",
     "aisleHint": "Ordne sie so, wie du durch deinen Laden gehst. Diese Reihenfolge gilt nur für dich.",
     "aisleAuto": "Wieder automatisch",
