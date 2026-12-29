@@ -47,6 +47,11 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
+## Estado 2026-12-29 (v1.17, solo app)
+- En los precios de un producto comprado va primero lo pagado; debajo, el peso y el precio por kilo. Los precios de estantería siguen con el kilo primero.
+- La hora del ticket se guarda como hora local del móvil (`receiptApply.ts`); antes salía una hora tarde en Polonia.
+- **Fallo pendiente:** varias líneas de un ticket puestas en el mismo producto dejan una sola compra en `purchases` (la última); en `item_prices` y `receipt_items` están todas. Va con la propuesta de los tipos y el calendario.
+
 ## Estado 2026-12-29 (v1.16, solo app)
 - «Mostrar sin pregunta» enseña también el dibujo o la foto y la traducción.
 - Editar un producto ya no tiene botón de guardar: todo se guarda solo (el nombre, al salir de su campo) y abajo dice «✓ Guardado».

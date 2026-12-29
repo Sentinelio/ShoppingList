@@ -20,6 +20,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     hash: "HEAD",
     date: "2026-12-29",
     type: "fix",
+    title: "What you paid, first",
+    details: ["In a product's prices, what was paid on a receipt goes first; the weight and the price per kilo, below", "The time of a receipt is the one printed on it"],
+  },
+  {
+    version: "v1.16",
+    hash: "0aa92bf",
+    date: "2026-12-29",
+    type: "fix",
     title: "Shown without a question, with its picture; editing saves itself",
     details: [
       "Showing a product without a question also shows its picture and the translation",

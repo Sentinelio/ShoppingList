@@ -103,6 +103,11 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
     onProgress, concurrency = 4,
   } = params;
 
+  // Printed in the shop's local time, with no zone: sent as it is, the server
+  // would take it for UTC and show it hours later.
+  const printed = parsed.date ? new Date(parsed.date) : null;
+  const boughtAt = printed && !Number.isNaN(printed.getTime()) ? printed.toISOString() : null;
+
   // 1. Create the receipt row.
   const form = new FormData();
   const fields: Record<string, string | number | null> = {
@@ -110,7 +115,7 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
     store: parsed.store,
     store_address: parsed.store_address,
     nip: parsed.nip,
-    receipt_date: parsed.date,
+    receipt_date: boughtAt,
     currency: parsed.currency,
     total: parsed.total,
     added_by: userId,
@@ -137,7 +142,7 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
 
   const store = parsed.store ?? "";
   const currency = parsed.currency ?? "EUR";
-  const checkedAt = parsed.date ?? new Date().toISOString();
+  const checkedAt = boughtAt ?? new Date().toISOString();
 
   const includedIndices = reviewed
     .map((r, i) => (r.include ? i : -1))

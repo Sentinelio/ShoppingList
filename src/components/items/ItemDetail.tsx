@@ -553,14 +553,17 @@ export default function ItemDetail({
   // ── PRICE / STATS / COMM / HIST PANES — REAL DATA from Supabase ────
   const displayPrices = pricedEntries.map(p => {
     const paid = Number(p.price_value), { value, per } = perUnit(paid, p.qty, p.unit, p.unit_price), plain = isPlain(p.qty, per);
-    const inMine = toMine(value, p.currency, p.rate_day);
+    // Bought: what was paid goes first and the kilo below. A price from the
+    // shelf has nothing paid: the kilo goes first.
+    const wasBought = !!p.bought_at, inMine = toMine(wasBought ? paid : value, p.currency, p.rate_day);
+    const amount = formatQtyUnit(String(p.qty ?? ""), p.unit || "x", lang);
     return {
       id: p.id,
       store: p.store as string,
-      price: plain ? formatPrice(paid, p.currency) : perText(value, per, p.currency, lang),
-      // "0.805 kg for 6.83"; nothing more to say of one kilo.
-      paid: p.qty && !(p.qty === 1 && value === paid) ? t(lang, "priceLine").replace("{q}", formatQtyUnit(String(p.qty), p.unit || "x", lang)).replace("{a}", formatPrice(paid, p.currency)) : "",
-      mine: inMine === null ? "" : plain ? about(inMine) : `≈ ${perText(inMine, per, myCurrency, lang)}`,
+      price: plain || wasBought ? formatPrice(paid, p.currency) : perText(value, per, p.currency, lang),
+      // "0.805 kg · 8.49/kg", or "800 g for 6"; nothing more to say of one kilo.
+      paid: wasBought ? (plain ? "" : [amount, perText(value, per, p.currency, lang)].filter(Boolean).join(" · ")) : p.qty && !(p.qty === 1 && value === paid) ? t(lang, "priceLine").replace("{q}", amount).replace("{a}", formatPrice(paid, p.currency)) : "",
+      mine: inMine === null ? "" : plain || wasBought ? about(inMine) : `≈ ${perText(inMine, per, myCurrency, lang)}`,
       date: dayTitle(dayKey(pricedAt(p)), lang, Date.now()),
       by: p.added_by_name || "",
       row: p,
