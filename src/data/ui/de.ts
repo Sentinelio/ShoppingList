@@ -285,7 +285,6 @@ const de: LangPack = {
     "priceFor": "Dieser Preis gilt für",
     "priceLine": "{q} für {a}",
     "pricesTitle": "Einkäufe und Preise",
-    "pricesHint": "Wann du es gekauft hast, was du zahlst und was es in jedem Laden kostet",
     "receiptNew": "Neues Produkt",
     "price": "Preis",
     "forMe": "Für dich",

@@ -12,14 +12,14 @@ interface Props {
 }
 
 /** "Ver fotos": Google Images, saying first that it leaves the app. */
-export default function ProductPhotos({ shelfName, brand, lang, className = "" }: Props) {
+export default function ProductPhotos({ shelfName, brand, lang, className = "bg-card" }: Props) {
   const [ask, setAsk] = useState(false);
   const google = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent([shelfName, brand?.trim()].filter(Boolean).join(" "))}`;
   const big = "w-full min-h-[56px] rounded-2xl text-[17px] font-bold flex items-center justify-center cursor-pointer active:brightness-90";
   return (
     <>
       <button type="button" onClick={() => setAsk(true)} aria-haspopup="dialog"
-        className={`min-h-[48px] flex items-center justify-center gap-2 px-4 rounded-[14px] bg-card text-[15px] font-semibold text-text cursor-pointer active:brightness-90 ${className}`}>
+        className={`min-h-[48px] flex items-center justify-center gap-2 px-4 rounded-[14px] border border-border-light text-[16px] font-semibold text-text cursor-pointer active:brightness-90 ${className}`}>
         🖼️ {t(lang, "seePhotos")}
       </button>
       {ask && createPortal(

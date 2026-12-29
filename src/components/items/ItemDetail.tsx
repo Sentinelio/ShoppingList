@@ -505,7 +505,7 @@ export default function ItemDetail({
       </div>
       {/* The staff phrases live in the Store tab. */}
       <div style={{ flexShrink: 0, padding: "8px 12px max(0.5rem, env(safe-area-inset-bottom))" }}>
-        <ProductPhotos shelfName={shelfName || displayName} brand={item.brand} lang={lang} className="w-full" />
+        <ProductPhotos shelfName={shelfName || displayName} brand={item.brand} lang={lang} className="w-full bg-card" />
         <div className="flex flex-wrap gap-2 mt-2">
           {([["🛍️", "showInStoreFull", () => onShowStore(item)] /* the parent closes this page */, ["", "more", () => setActiveTab("more")]] as const).map(([icon, label, run]) => (
             <button key={label} type="button" aria-label={t(lang, label)} onClick={run}

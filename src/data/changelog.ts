@@ -19,6 +19,17 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: APP_VERSION,
     hash: "HEAD",
     date: "2026-12-29",
+    type: "style",
+    title: "More options, tidier",
+    details: [
+      "No explanation under “Purchases and prices”",
+      "“See photos” looks like a button also in the Store tab",
+    ],
+  },
+  {
+    version: "v1.13",
+    hash: "25915e6",
+    date: "2026-12-29",
     type: "feat",
     title: "Five usual products, or five at random",
     details: [

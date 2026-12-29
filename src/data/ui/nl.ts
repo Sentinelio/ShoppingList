@@ -285,7 +285,6 @@ const nl: LangPack = {
     "priceFor": "Die prijs is voor",
     "priceLine": "{q} voor {a}",
     "pricesTitle": "Aankopen en prijzen",
-    "pricesHint": "Wanneer je het kocht, wat je betaalt en wat het in elke winkel kost",
     "receiptNew": "Nieuw product",
     "price": "Prijs",
     "forMe": "Voor jou",

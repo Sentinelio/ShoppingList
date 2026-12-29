@@ -241,7 +241,7 @@ export default function StoreTab({ items, startItemId, startShowing = false, lis
               )}
             </div>}
             {/* Pictures of the product, to show the staff what it looks like. */}
-            <ProductPhotos shelfName={primaryName(item, listLang)} brand={item.brand} lang={lang} className="w-full" />
+            <ProductPhotos shelfName={primaryName(item, listLang)} brand={item.brand} lang={lang} className="w-full bg-bg" />
             <div>
               <ProductOptions lang={lang} className="bg-bg" onPick={pane => closeThenGo(() => setMoreOf(null), () => onOption(item, pane))} />
             </div>

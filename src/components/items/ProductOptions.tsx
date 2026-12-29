@@ -3,9 +3,9 @@ import { IconChevronRight } from "../ui/icons";
 
 export type ProductPane = "edit" | "price" | "comm" | "trans" | "hist" | "recipes" | "del";
 
-const OPTIONS: { key: ProductPane; icon: string; label: TranslationKey; hint?: TranslationKey }[] = [
+const OPTIONS: { key: ProductPane; icon: string; label: TranslationKey }[] = [
   { key: "edit", icon: "✏️", label: "tabEdit" },
-  { key: "price", icon: "💰", label: "pricesTitle", hint: "pricesHint" },
+  { key: "price", icon: "💰", label: "pricesTitle" },
   { key: "recipes", icon: "🍳", label: "recipes" },
   { key: "comm", icon: "💬", label: "tabComments" },
   { key: "trans", icon: "🌍", label: "tabLangs" },
@@ -21,7 +21,7 @@ export default function ProductOptions({ lang, comments = 0, onPick, className =
           <button key={o.key} type="button" onClick={() => onPick(o.key)}
             className="w-full min-h-[56px] flex items-center gap-3 px-4 py-2 text-left cursor-pointer active:bg-text/5">
             <span className="text-[22px]" aria-hidden="true">{o.icon}</span>
-            <span className="flex-1 min-w-0 text-[17px] text-text">{t(lang, o.label)}{o.hint && <span className="block text-[14px] leading-snug text-text-soft">{t(lang, o.hint)}</span>}</span>
+            <span className="flex-1 min-w-0 text-[17px] text-text">{t(lang, o.label)}</span>
             {o.key === "comm" && comments > 0 && <span className="text-[15px] text-text-soft tabular-nums">{comments}</span>}
             <IconChevronRight size={20} className="text-text-muted" />
           </button>

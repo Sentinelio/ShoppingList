@@ -287,7 +287,6 @@ const pt: LangPack = {
     "priceFor": "Esse preço é por",
     "priceLine": "{q} por {a}",
     "pricesTitle": "Compras e preços",
-    "pricesHint": "Quando compraste, quanto pagas e quanto custa em cada loja",
     "receiptNew": "Produto novo",
     "price": "Preço",
     "forMe": "Para ti",
