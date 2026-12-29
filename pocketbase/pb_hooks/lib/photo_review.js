@@ -288,7 +288,7 @@ function reach(url) {
   let said
   try {
     const root = $os.getenv("SystemRoot")
-    said = toString($os.cmd(root ? root + "\\System32\\nslookup.exe" : "nslookup", "-type=A", "-timeout=2", "-retry=1", m[1] + ".").output())
+    said = toString($os.cmd(root ? root + "\\System32\\nslookup.exe" : "nslookup", "-type=A", "-timeout=3", "-retry=3", m[1] + ".").output())
   } catch (_) {
     return null
   }
