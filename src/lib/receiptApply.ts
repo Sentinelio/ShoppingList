@@ -188,9 +188,10 @@ export async function applyReceipt(params: ApplyReceiptParams): Promise<ApplyRec
       await updateItem(itemId, { checked: true, checked_at: checkedAt });
 
       if (line.unit_price != null || line.total_price != null) {
-        const price = line.total_price ?? line.unit_price ?? 0;
+        // What was paid for all of it, and how much that is.
+        const price = line.total_price ?? Math.round((line.unit_price ?? 0) * (line.qty ?? 1) * 100) / 100;
         try {
-          const row = await addItemPrice({ itemId, store, price, currency, addedBy: userId, addedByName: userName });
+          const row = await addItemPrice({ itemId, store, price, currency, qty: line.qty, unit: line.unit, unitPrice: line.unit_price, boughtAt: checkedAt, addedBy: userId, addedByName: userName });
           outcome.priceId = row?.id;
         } catch (err) {
           console.warn("[applyReceipt] price insert failed", err);

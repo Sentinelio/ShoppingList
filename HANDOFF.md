@@ -47,6 +47,13 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
+## Estado 2026-12-29 (v1.12, servidor y app): precio por kilo y por unidad
+- Migración 1792540023 (aditiva): `item_prices.qty/unit/unit_price/bought_at` = de cuánto es `price_value`. Rellena los precios que ya venían de tickets. `bought_at` solo lo llevan los de ticket.
+- `src/lib/unitPrice.ts` (`perUnit`, `comparePrices`) y `setPrice` en `pb_hooks/lib/purchases.js` hacen la misma cuenta: cambiar las dos a la vez. Solo se comparan kilos con kilos, unidades con unidades.
+- Un precio a mano «por kilo» se multiplica por lo comprado; el de un ticket es lo pagado y no lo pisa el precio de otra tienda.
+- «Compras y precios» es una sola pantalla (compras arriba, tiendas debajo), sin «Todas mis listas» (pedido por Manu).
+- Prueba: `Pruebas/ui/precios-test.mjs` (7 idiomas). Siguiente: lector de tickets sin IA y precios compartidos (`Pruebas/tickets/DISENO.md`, MEJORAS.md).
+
 ## Estado 2026-12-26 (v1.11, servidor y app): cuentas entre compañeros
 - Migración 1792540022 (aditiva): `lists.split_costs`, `items.for_users`, `purchases.for_users/expense`, colecciones `expenses` y `debt_payments` (cerradas: solo por las rutas del servidor).
 - Servidor: `pb_hooks/babelcart_accounts.pb.js` + `lib/accounts.js` (`/api/babelcart/accounts/` view, open, save, delete, settle, unsettle). Céntimos enteros; el céntimo que no se puede repartir lo paga quien pagó; cada moneda aparte; los saldos se suman siempre de las compras y los pagos.

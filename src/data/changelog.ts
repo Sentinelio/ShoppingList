@@ -18,6 +18,20 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: APP_VERSION,
     hash: "HEAD",
+    date: "2026-12-29",
+    type: "fix",
+    title: "Prices by the kilo and by the piece",
+    details: [
+      "A receipt's price keeps how much it was for: 0.805 kg for 6.83 is shown as 8.49/kg, and six jars for 28.14 as 4.69 each",
+      "Purchases and prices of a product are one page: on top how often it is bought and what is paid on average, below what each store asks",
+      "The average and the cheapest compare the same with the same (kilos with kilos), no longer what was paid each time",
+      "Writing a price says what it is for (1 kg, 800 g, 1 pc) and works out the rest",
+      "Prices from a receipt show the receipt's date; those already added are corrected",
+    ],
+  },
+  {
+    version: "v1.11",
+    hash: "8c00e35",
     date: "2026-12-26",
     type: "feat",
     title: "Accounts between flatmates",

@@ -50,11 +50,7 @@ function logPurchase(app, item, userId, again) {
   // Its price, written today before ticking it.
   const priced = app.findRecordsByFilter("item_prices", "item_id = {:id} && price_value > 0 && created_at >= {:since}", "-created_at", 1, 0,
     { id: item.id, since: pbDate(new Date(Date.now() - 864e5)) })
-  if (priced.length) {
-    row.set("price", priced[0].getFloat("price_value"))
-    row.set("currency", priced[0].getString("currency") || "EUR")
-    row.set("rate_day", priced[0].getString("rate_day"))
-  }
+  if (priced.length) setPrice(row, priced[0])
   app.save(row)
 }
 
@@ -104,6 +100,30 @@ function whenDone(item, before, body) {
   return done
 }
 
+// What a price is for ("6.83 for 0.805 kg"): the same sum as in the app
+// (src/lib/unitPrice.ts), change both together.
+const SIZES = { kg: ["kg", 1], g: ["kg", 0.001], l: ["l", 1], ml: ["l", 0.001], cl: ["l", 0.01], pack: ["pack", 1], packs: ["pack", 1] }
+const sizeOf = (unit) => SIZES[String(unit || "").toLowerCase()] || ["x", 1]
+
+// Writes a price in the purchase it belongs to. From a receipt it is what was
+// paid, and for how much; from the shelf ("8.49 a kilo"), by what was bought.
+function setPrice(purchase, price) {
+  let paid = price.getFloat("price_value")
+  const qty = price.getFloat("qty"), unit = price.getString("unit")
+  if (price.getString("bought_at")) {
+    if (qty > 0) {
+      purchase.set("qty", String(qty))
+      purchase.set("unit", unit)
+    }
+  } else if (qty > 0) {
+    const bought = Number(purchase.getString("qty").replace(",", ".")), a = sizeOf(unit), b = sizeOf(purchase.getString("unit"))
+    if (bought > 0 && a[0] === b[0]) paid = Math.round(paid / (qty * a[1]) * bought * b[1] * 100) / 100
+  }
+  purchase.set("price", paid)
+  purchase.set("currency", price.getString("currency") || "EUR")
+  purchase.set("rate_day", price.getString("rate_day"))
+}
+
 // Unticked right after ticking: it wasn't bought.
 function undoPurchase(app, itemId, done) {
   const since = pbDate(new Date((done || Date.now()) - UNDO_MS))
@@ -130,4 +150,4 @@ function clearBought(app, now) {
   return n
 }
 
-module.exports = { logPurchase, refreshPurchase, undoPurchase, whenDone, clearBought, productKey }
+module.exports = { setPrice, logPurchase, refreshPurchase, undoPurchase, whenDone, clearBought, productKey }

@@ -51,7 +51,7 @@ const NULLABLE: Record<string, string[]> = {
   users: ['last_seen_at'],
   items: ['checked_at', 'photo', 'unavailable_at'],
   lists: ['last_checked_at'],
-  item_prices: ['store', 'added_by', 'added_by_name'],
+  item_prices: ['store', 'added_by', 'added_by_name', 'unit', 'bought_at'],
   product_prices: ['brand', 'store', 'added_by', 'added_by_name', 'source_item_price_id'],
   item_comments: ['added_by', 'added_by_name', 'added_by_lang'],
   item_history: ['icon', 'by_user_id', 'by_user_name'],
@@ -63,7 +63,7 @@ const NULLABLE: Record<string, string[]> = {
 // Numbers where 0 means "not set" (NULL in Postgres). A price of exactly 0
 // is treated as "no price".
 const ZERO_IS_NULL: Record<string, string[]> = {
-  item_prices: ['price_value'],
+  item_prices: ['price_value', 'qty', 'unit_price'],
   receipts: ['total'],
   receipt_items: ['qty', 'unit_price', 'total_price'],
 };
@@ -333,6 +333,13 @@ export interface ItemPrice {
   store: string | null;
   price_value: number | null;
   currency: string;
+  /** What price_value pays for: 0.805 kg. Not known in older rows. */
+  qty?: number | null;
+  unit?: string | null;
+  /** The price per unit printed on the receipt. */
+  unit_price?: number | null;
+  /** From a receipt: its date, and price_value is what was paid. */
+  bought_at?: string | null;
   /** Whose exchange rates count for it (set by the server). */
   rate_day?: string;
   added_by: string | null;

@@ -15,6 +15,12 @@ export async function addItemPrice(params: {
   store: string;
   price: number;
   currency: string;
+  /** What the price is for. */
+  qty?: number | null;
+  unit?: string | null;
+  /** From a receipt. */
+  unitPrice?: number | null;
+  boughtAt?: string;
   addedBy: string;
   addedByName: string;
 }): Promise<ItemPrice | null> {
@@ -24,6 +30,10 @@ export async function addItemPrice(params: {
     store: params.store,
     price_value: params.price,
     currency: params.currency,
+    qty: params.qty ?? 0,
+    unit: params.unit ?? "",
+    unit_price: params.unitPrice ?? 0,
+    bought_at: params.boughtAt ?? "",
     added_by: params.addedBy,
     added_by_name: params.addedByName,
   });
@@ -67,9 +77,9 @@ async function removeRecentAutoPurchase(params: {
   }
 }
 
-export async function updateItemPrice(priceId: string, store: string, price: number, currency: string): Promise<void> {
+export async function updateItemPrice(priceId: string, store: string, price: number, currency: string, qty: number, unit: string): Promise<void> {
   if (IS_DEMO) return;
-  await pb.collection("item_prices").update(priceId, { store, price_value: price, currency });
+  await pb.collection("item_prices").update(priceId, { store, price_value: price, currency, qty, unit });
 }
 
 export async function deleteItemPrice(priceId: string): Promise<void> {
@@ -193,13 +203,8 @@ export function logItemChanges(itemId: string, was: Partial<Item>, now: Partial<
 export interface ItemStats {
   totalPurchases: number;
   totalSpent: number;
-  averagePrice: number;
   /** Purchases whose price is known (in `currency`). */
   pricedCount: number;
-  bestPrice: number | null;
-  bestStore: string | null;
-  worstPrice: number | null;
-  worstStore: string | null;
   currency: string;
   frequencyDays: number | null;
   lastPurchase: string | null;
@@ -234,12 +239,7 @@ export function computeItemStats(prices: ItemPrice[]): ItemStats {
     return {
       totalPurchases: 0,
       totalSpent: 0,
-      averagePrice: 0,
       pricedCount: 0,
-      bestPrice: null,
-      bestStore: null,
-      worstPrice: null,
-      worstStore: null,
       currency: "EUR",
       frequencyDays: null,
       lastPurchase: null,
@@ -252,21 +252,6 @@ export function computeItemStats(prices: ItemPrice[]): ItemStats {
 
   // Money stats from priced rows only
   const total = pricedRows.reduce((s, p) => s + Number(p.price_value), 0);
-  const avg = pricedRows.length > 0 ? total / pricedRows.length : 0;
-
-  let bestPrice: number | null = null;
-  let bestStore: string | null = null;
-  let worstPrice: number | null = null;
-  let worstStore: string | null = null;
-  if (pricedRows.length > 0) {
-    const sorted = [...pricedRows].sort((a, b) => Number(a.price_value) - Number(b.price_value));
-    const cheapest = sorted[0];
-    const most_expensive = sorted[sorted.length - 1];
-    bestPrice = Number(cheapest.price_value);
-    bestStore = cheapest.store;
-    worstPrice = Number(most_expensive.price_value);
-    worstStore = most_expensive.store;
-  }
 
   // Frequency: days between first and last purchase (any kind)
   let frequencyDays: number | null = null;
@@ -301,12 +286,7 @@ export function computeItemStats(prices: ItemPrice[]): ItemStats {
   return {
     totalPurchases,
     totalSpent: total,
-    averagePrice: avg,
     pricedCount: pricedRows.length,
-    bestPrice,
-    bestStore,
-    worstPrice,
-    worstStore,
     currency,
     frequencyDays,
     lastPurchase: [...prices].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0].created_at,

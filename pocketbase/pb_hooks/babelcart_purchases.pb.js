@@ -48,10 +48,10 @@ onRecordAfterCreateSuccess((e) => {
       let item = null
       try { item = e.app.findRecordById("items", e.record.getString("item_id")) } catch (_) { /* gone */ }
       const rows = item && !item.getBool("checked") ? [] : e.app.findRecordsByFilter("purchases", "item_id = {:id}", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
-      if (rows.length) {
-        rows[0].set("price", price)
-        rows[0].set("currency", e.record.getString("currency") || "EUR")
-        rows[0].set("rate_day", e.record.getString("rate_day"))
+      // What a receipt says was paid isn't changed by the price of another store.
+      const paid = !e.record.getString("bought_at") && e.app.countRecords("item_prices", $dbx.exp("item_id = {:id} AND bought_at != ''", { id: e.record.getString("item_id") })) > 0
+      if (rows.length && !paid) {
+        require(`${__hooks}/lib/purchases.js`).setPrice(rows[0], e.record)
         e.app.save(rows[0])
       }
     } catch (err) {
@@ -59,6 +59,24 @@ onRecordAfterCreateSuccess((e) => {
     }
   }
   e.next()
+}, "item_prices")
+
+// A price corrected afterwards: the purchase that took it follows.
+onRecordUpdate((e) => {
+  const before = e.record.original()
+  e.next()
+  try {
+    const rows = e.app.findRecordsByFilter("purchases", "item_id = {:id} && price > 0", "-bought_at", 1, 0, { id: e.record.getString("item_id") })
+    if (!rows.length) return
+    const { setPrice } = require(`${__hooks}/lib/purchases.js`)
+    const was = [rows[0].getFloat("price"), rows[0].getString("currency")]
+    setPrice(rows[0], before)
+    if (rows[0].getFloat("price") !== was[0] || rows[0].getString("currency") !== was[1]) return // it has another one
+    setPrice(rows[0], e.record)
+    e.app.save(rows[0])
+  } catch (err) {
+    console.error(`[babelcart/purchases] could not correct the price for item ${e.record.getString("item_id")}:`, err)
+  }
 }, "item_prices")
 
 // A deleted list leaves its purchases in their buyers' statistics, but not

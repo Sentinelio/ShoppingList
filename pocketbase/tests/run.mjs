@@ -671,6 +671,22 @@ await test("a price written before ticking goes to that purchase; next_trip keep
   eq((await log(milk.id)).map((p) => [p.price, p.currency]), [[4, "PLN"]], "with its price");
   await price(milk.id, 5);
   eq((await log(milk.id)).map((p) => p.price), [5], "corrected afterwards");
+  // A price by the kilo counts by what was bought; a receipt's is what was paid.
+  const onion = await add("Onion");
+  await A.pb.collection("items").update(onion.id, { qty: "800", unit: "g" });
+  await A.pb.collection("items").update(onion.id, { checked: true });
+  const write = (x) => A.pb.collection("item_prices").create({ item_id: onion.id, store: "Lidl", currency: "PLN", added_by: A.id, added_by_name: "A", ...x });
+  await write({ price_value: 8.5, qty: 1, unit: "kg" });
+  eq((await log(onion.id)).map((p) => [p.price, p.qty, p.unit]), [[6.8, "800", "g"]], "by the kilo");
+  await write({ price_value: 3, qty: 1, unit: "x" });
+  eq((await log(onion.id)).map((p) => p.price), [3], "by the piece, bought by weight: as written");
+  const kilo = await write({ price_value: 8.5, qty: 1, unit: "kg" });
+  await A.pb.collection("item_prices").update(kilo.id, { price_value: 10 });
+  eq((await log(onion.id)).map((p) => p.price), [8], "corrected by the kilo");
+  await write({ price_value: 6.83, qty: 0.805, unit: "kg", unit_price: 8.49, bought_at: "2026-12-21 09:08:00.000Z" });
+  eq((await log(onion.id)).map((p) => [p.price, p.qty, p.unit]), [[6.83, "0.805", "kg"]], "from a receipt");
+  await write({ price_value: 5, qty: 1, unit: "kg", store: "Biedronka" });
+  eq((await log(onion.id)).map((p) => p.price), [6.83], "another store's price doesn't change what was paid");
   const back = async (id) => (await A.pb.collection("items").getOne(id)).unavailable;
   eq([await back(old.id), await back(now.id)], [false, true], "yesterday's is back, today's stays");
   await A.pb.collection("lists").delete(list.id);

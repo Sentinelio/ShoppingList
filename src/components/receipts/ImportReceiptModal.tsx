@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "../ui/Modal";
-import { t } from "../../data/i18n";
+import { t, type TranslationKey } from "../../data/i18n";
 import { getEnabledLangs } from "../../lib/langConfig";
 import { parseReceipt } from "../../lib/receiptImport";
 import { matchLineToItem } from "../../lib/receiptMatch";
@@ -9,9 +9,13 @@ import {
   type ReviewedLine, type ApplyReceiptResult,
 } from "../../lib/receiptApply";
 import { formatPrice } from "../../lib/itemData";
+import { isPlain, perText, perUnit } from "../../lib/unitPrice";
 import type { Item, ParsedReceipt } from "../../lib/pocketbase";
 
-const UNIT_OPTIONS = ["", "pcs", "pack", "kg", "g", "l", "ml", "cl"];
+// As they are written everywhere else in the app.
+const UNIT_OPTIONS = ["", "x", "pack", "kg", "g", "L", "ml", "cl"];
+const UNIT_TEXT: Record<string, TranslationKey> = { x: "unitPcs", pack: "unitPack" };
+const appUnit = (u: string | null) => (u === "pcs" ? "x" : u === "l" ? "L" : u);
 
 type Stage = "pick" | "uploading" | "analyzing" | "review" | "applying" | "done" | "error";
 
@@ -75,7 +79,7 @@ export default function ImportReceiptModal({
           category: l.category ?? "other",
           brand: l.brand,
           qty: l.qty,
-          unit: l.unit,
+          unit: appUnit(l.unit),
           unit_price: l.unit_price,
           total_price: l.total_price,
           discount: l.discount,
@@ -308,6 +312,7 @@ function LineRow({
     ? items.find((i) => i.id === line.matched_item_id)
     : null;
   const confLow = line.confidence === "low";
+  const each = line.total_price ? perUnit(line.total_price, line.qty, line.unit, line.unit_price) : null;
 
   return (
     <div
@@ -356,15 +361,17 @@ function LineRow({
                 onChange({ qty: v });
               }}
               style={{ ...smallInput, width: 64 }}
-              placeholder="qty"
+              placeholder="1"
+              aria-label={t(userLang, "quantity")}
             />
             <select
               value={line.unit ?? ""}
               onChange={(e) => onChange({ unit: e.target.value || null })}
               style={{ ...select, minWidth: 64 }}
+              aria-label={t(userLang, "unit")}
             >
               {UNIT_OPTIONS.map((u) => (
-                <option key={u} value={u} style={optionStyle}>{u || "—"}</option>
+                <option key={u} value={u} style={optionStyle}>{UNIT_TEXT[u] ? t(userLang, UNIT_TEXT[u]) : u || "—"}</option>
               ))}
             </select>
             <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -377,10 +384,14 @@ function LineRow({
                   onChange({ total_price: v });
                 }}
                 style={{ ...smallInput, width: 76 }}
-                placeholder="total"
+                placeholder="0.00"
+                aria-label={t(userLang, "receiptTotal")}
               />
               <span style={{ fontSize: 13, color: "color-mix(in srgb, var(--color-text) 70%, transparent)" }}>{currency}</span>
             </div>
+            {each && !isPlain(line.qty, each.per) && (
+              <span style={{ fontSize: 14, fontWeight: 700, color: "var(--color-text)" }}>= {perText(each.value, each.per, currency, userLang)}</span>
+            )}
             {line.discount > 0 && (
               <span style={{ fontSize: 13, color: "var(--color-success)" }}>−{formatPrice(line.discount, currency)}</span>
             )}
@@ -392,7 +403,7 @@ function LineRow({
               onChange={(e) => onChange({ matched_item_id: e.target.value || null })}
               style={select}
             >
-              <option value="" style={optionStyle}>+ new item</option>
+              <option value="" style={optionStyle}>+ {t(userLang, "receiptNew")}</option>
               {items.map((i) => (
                 <option key={i.id} value={i.id} style={optionStyle}>{i.translations?.[userLang] || i.original}</option>
               ))}

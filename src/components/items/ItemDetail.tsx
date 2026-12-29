@@ -3,11 +3,13 @@ import { createPortal } from "react-dom";
 import { asked, tooSoon } from "../../lib/doubleTap";
 import type { Item } from "../../lib/pocketbase";
 import { getLangFlag } from "../../data/langs";
-import { t, amountOf, type TranslationKey } from "../../data/i18n";
+import { t, amountOf, formatQtyUnit, localAmount, type TranslationKey } from "../../data/i18n";
 import { matchProductEmoji } from "../../lib/emojiMatcher";
 import { useItemPrices, useItemComments, useItemHistory } from "../../hooks/useItemData";
 import { addItemPrice, updateItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
 import { CURRENCIES, useInMyMoney } from "../../lib/money";
+import { comparePrices, isPlain, perText, perUnit, pricedAt } from "../../lib/unitPrice";
+import { parseAmount } from "../../lib/qtyParser";
 import { useAuth } from "../../hooks/useAuth";
 import { isUntranslated } from "../../lib/suggestRank";
 import { translateProduct } from "../../lib/translate";
@@ -76,7 +78,7 @@ const SHOW_STYLE = {
   bodyBg: undefined as string | undefined, listBorderRadius: undefined as string | undefined, listBorder: undefined as string | undefined, listMargin: undefined as string | undefined,
 };
 
-const PANE_TITLE: Record<ProductPane, TranslationKey> = { edit: "tabEdit", price: "tabPrices", stats: "tabStats", comm: "tabComments", trans: "tabLangs", hist: "tabHistory", recipes: "recipes", del: "tabDelete" };
+const PANE_TITLE: Record<ProductPane, TranslationKey> = { edit: "tabEdit", price: "pricesTitle", comm: "tabComments", trans: "tabLangs", hist: "tabHistory", recipes: "recipes", del: "tabDelete" };
 type DetailTab = "show" | "more" | ProductPane;
 
 export default function ItemDetail({
@@ -157,28 +159,16 @@ export default function ItemDetail({
   const { rows: prices, failed: pricesFailed } = useItemPrices(itemId, item?.list_id, memoryKey);
   const { rows: comments, failed: commentsFailed } = useItemComments(itemId, item?.list_id, memoryKey);
   const { rows: history, failed: historyFailed } = useItemHistory(itemId, item?.list_id, memoryKey);
-  // Statistics come from the purchase log, by product (every "Mleko" is the
-  // same product), in this list or in all my lists. Store details still
-  // come from the prices entered for this item.
-  const [statsScope, setStatsScope] = useState<"list" | "all">("list");
-  const productKey = item ? productKeyOf(item) : "";
-  const { purchases: productPurchases, failed: purchasesFailed } = usePurchases({
-    productKey, listId: statsScope === "list" ? item?.list_id : undefined, userId: user?.id, enabled: !!productKey,
-  });
-  const fromPrices = computeItemStats(prices);
-  const fromLog = computeItemStats(productPurchases.map(p => ({
-    id: p.id, item_id: p.item_id, store: null, price_value: p.price || null, currency: p.currency || "EUR", rate_day: p.rate_day,
+  // How often it is bought and what is paid come from the purchase log of this
+  // list, by product (every "Mleko" is the same one).
+  const { purchases: productPurchases, failed: purchasesFailed } = usePurchases({ productKey: memoryKey, listId: item?.list_id, enabled: !!memoryKey });
+  const bought = productPurchases.map(p => ({
+    id: p.id, item_id: p.item_id, store: null, price_value: p.price || null, currency: p.currency || "EUR", rate_day: p.rate_day, qty: Number(p.qty) || null, unit: p.unit,
+    unit_price: prices.find(r => r.item_id === p.item_id && Number(r.price_value) === p.price)?.unit_price,
     added_by: p.user_id, added_by_name: p.expand?.user_id?.name ?? null, created_at: p.bought_at.replace(" ", "T"),
-  })));
-  const logHasPrices = productPurchases.some(p => p.price);
-  const stats = productPurchases.length ? {
-    ...fromPrices,
-    totalPurchases: fromLog.totalPurchases,
-    frequencyDays: fromLog.frequencyDays,
-    lastPurchase: fromLog.lastPurchase,
-    byUser: fromLog.byUser,
-    ...(logHasPrices ? { totalSpent: fromLog.totalSpent, averagePrice: fromLog.averagePrice, currency: fromLog.currency, pricedCount: fromLog.pricedCount } : {}),
-  } : fromPrices;
+  }));
+  const stats = computeItemStats(bought);
+  const paidEach = comparePrices(bought.filter(p => p.price_value));
 
   // Also in my currency, with the rates of the day each price was written.
   const { mine: myCurrency, toMine } = useInMyMoney(user, [...prices.map(p => p.rate_day), ...productPurchases.map(p => p.rate_day), activeTab === "price" ? "latest" : undefined]);
@@ -188,6 +178,8 @@ export default function ItemDetail({
   const [showAddPriceForm, setShowAddPriceForm] = useState(false);
   const [newPriceStore, setNewPriceStore] = useState("");
   const [newPriceValue, setNewPriceValue] = useState("");
+  // What the price is for ("0.8", "kg"); not touched: null.
+  const [newPriceFor, setNewPriceFor] = useState<{ qty: string; unit: string } | null>(null);
   const userCurrency = getCountryCurrency(user?.country);
   const userPopularStore = getCountryPopularStore(user?.country);
   const [newPriceCurrency, setNewPriceCurrency] = useState(userCurrency);
@@ -209,6 +201,7 @@ export default function ItemDetail({
     setShowAddPriceForm(false);
     setNewPriceStore("");
     setNewPriceValue("");
+    setNewPriceFor(null);
     setNewPriceCurrency(userCurrency);
     setOpenPrice(null);
     setEditPrice(null);
@@ -216,6 +209,16 @@ export default function ItemDetail({
     setAskDelete(null);
     setFailed(false);
   }, [item?.id, userCurrency]);
+
+  // Only the prices someone wrote (not the ticks of "bought"), and what they
+  // are for; a new one starts for one kilo, litre... as the others.
+  const pricedEntries = prices.filter(p => p.price_value !== null && p.store !== null).sort((a, b) => pricedAt(b).localeCompare(pricedAt(a)));
+  const compared = comparePrices(pricedEntries);
+  const priceFor = (() => {
+    const per = compared && compared.per !== "x" ? compared.per : perUnit(1, 1, item?.unit).per;
+    const { qty: q, unit: u } = newPriceFor ?? { qty: "1", unit: per };
+    return { qty: q, unit: u, amount: Number(parseAmount(q)) || 1 };
+  })();
 
   const handleAddPrice = async () => {
     if (readOnly) { onReadOnly?.(); return; }
@@ -225,17 +228,20 @@ export default function ItemDetail({
     // Normalize store name: first letter of each word uppercased for consistency
     const normalizedStore = newPriceStore.trim().replace(/\b\p{L}/gu, c => c.toUpperCase());
     try {
-      if (editPrice) await updateItemPrice(editPrice, normalizedStore, value, newPriceCurrency);
+      if (editPrice) await updateItemPrice(editPrice, normalizedStore, value, newPriceCurrency, priceFor.amount, priceFor.unit);
       else await addItemPrice({
         itemId: item.id,
         store: normalizedStore,
         price: value,
         currency: newPriceCurrency,
+        qty: priceFor.amount,
+        unit: priceFor.unit,
         addedBy: user.id,
         addedByName: user.name,
       });
       setNewPriceStore("");
       setNewPriceValue("");
+      setNewPriceFor(null);
       setShowAddPriceForm(false);
       setEditPrice(null);
       setNewPriceCurrency(userCurrency);
@@ -723,35 +729,36 @@ export default function ItemDetail({
   };
 
   // ── PRICE / STATS / COMM / HIST PANES — REAL DATA from Supabase ────
-  // Filter to only manual price entries (skip auto-logged purchases from "done")
-  const pricedEntries = prices.filter(p => p.price_value !== null && p.store !== null);
-  const cheapestId = stats.bestPrice !== null ? pricedEntries.find(p => Number(p.price_value) === stats.bestPrice)?.id : null;
-  const displayPrices = pricedEntries.map(p => ({
-    id: p.id,
-    store: p.store as string,
-    price: formatPrice(Number(p.price_value), p.currency),
-    mine: about(toMine(Number(p.price_value), p.currency, p.rate_day)),
-    date: dayTitle(dayKey(p.created_at), lang, Date.now()),
-    by: p.added_by_name || "",
-    row: p,
-    best: p.id === cheapestId,
-  }));
-  const emptyPriceMessage = (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
-      <span style={{ fontSize: 32, opacity: 0.4 }}>💰</span>
-      <span>{t(lang, pricesFailed ? "loadFailed" : "noPrices")}</span>
-    </div>
-  );
+  const displayPrices = pricedEntries.map(p => {
+    const paid = Number(p.price_value), { value, per } = perUnit(paid, p.qty, p.unit, p.unit_price), plain = isPlain(p.qty, per);
+    const inMine = toMine(value, p.currency, p.rate_day);
+    return {
+      id: p.id,
+      store: p.store as string,
+      price: plain ? formatPrice(paid, p.currency) : perText(value, per, p.currency, lang),
+      // "0.805 kg for 6.83"; nothing more to say of one kilo.
+      paid: p.qty && !(p.qty === 1 && value === paid) ? t(lang, "priceLine").replace("{q}", formatQtyUnit(String(p.qty), p.unit || "x", lang)).replace("{a}", formatPrice(paid, p.currency)) : "",
+      mine: inMine === null ? "" : plain ? about(inMine) : `≈ ${perText(inMine, per, myCurrency, lang)}`,
+      date: dayTitle(dayKey(pricedAt(p)), lang, Date.now()),
+      by: p.added_by_name || "",
+      row: p,
+      best: p.id === compared?.cheapest,
+    };
+  });
+  const none = (text: string) => <p className="py-2 text-[16px] text-text-soft">{text}</p>;
+  const heading = (text: string) => <h2 className="mt-2 text-[17px] font-bold text-text">{text}</h2>;
 
   const typed = parseFloat(newPriceValue.replace(",", "."));
   const typedMine = typed > 0 ? about(toMine(typed, newPriceCurrency, "latest")) : "";
+  const typedPer = perUnit(typed, priceFor.amount, priceFor.unit);
+  const typedEach = typed > 0 && typedPer.value !== typed ? `= ${perText(typedPer.value, typedPer.per, newPriceCurrency, lang)}` : "";
 
   // Add price form (shown when user clicks "+ Añadir precio")
   const addPriceFormBlock = showAddPriceForm ? (
     <div style={{ padding: 10, background: "var(--color-card)", borderRadius: 10, border: "1px solid var(--color-accent)", display: "flex", flexDirection: "column", gap: 6 }}>
-      <input type="text" value={newPriceStore} onChange={e => setNewPriceStore(e.target.value)} placeholder={t(lang, "storeExample").replace("{store}", userPopularStore)} className="input" style={{ fontSize: 13, padding: "8px 10px" }} autoFocus />
+      <input type="text" value={newPriceStore} onChange={e => setNewPriceStore(e.target.value)} placeholder={t(lang, "storeExample").replace("{store}", userPopularStore)} className="input" style={{ border: "1px solid color-mix(in srgb, var(--color-text) 30%, transparent)", fontSize: 15, padding: "8px 10px" }} autoFocus />
       <div style={{ display: "flex", gap: 6 }}>
-        <input type="number" inputMode="decimal" value={newPriceValue} onChange={e => setNewPriceValue(e.target.value)} aria-label={t(lang, "priceField")} placeholder="0.99" className="input" style={{ flex: 1, fontSize: 13, padding: "8px 10px", textAlign: "left" }} />
+        <input type="number" inputMode="decimal" value={newPriceValue} onChange={e => setNewPriceValue(e.target.value)} aria-label={t(lang, "priceField")} placeholder="0.99" className="input" style={{ border: "1px solid color-mix(in srgb, var(--color-text) 30%, transparent)", flex: 1, fontSize: 15, padding: "8px 10px", textAlign: "left" }} />
         <select
           aria-label={t(lang, "currencyField")}
           value={newPriceCurrency}
@@ -782,9 +789,22 @@ export default function ItemDetail({
           ))}
         </select>
       </div>
+      <div className="flex flex-wrap items-center gap-2 px-1 text-[15px] text-text">
+        <span>{t(lang, "priceFor")}</span>
+        <input type="text" inputMode="decimal" data-field="price-qty" aria-label={t(lang, "quantity")} value={localAmount(priceFor.qty, lang)}
+          onChange={e => setNewPriceFor({ qty: e.target.value.replace(/[^0-9.,]/g, "").slice(0, 7).replace(",", "."), unit: priceFor.unit })} onFocus={e => e.target.select()}
+          className="input" style={{ border: "1px solid color-mix(in srgb, var(--color-text) 30%, transparent)", width: 68, minHeight: 44, fontSize: 15, padding: "8px 10px", textAlign: "center" }} />
+        <select data-field="price-unit" aria-label={t(lang, "unit")} value={priceFor.unit} onChange={e => setNewPriceFor({ qty: priceFor.qty, unit: e.target.value })}
+          className="min-h-[44px] max-w-[112px] px-1 rounded-lg bg-bg text-text text-[15px] cursor-pointer" style={{ border: "1px solid color-mix(in srgb, var(--color-text) 30%, transparent)" }}>
+          {[...new Set(["x", "pack", "kg", "g", "L", "ml", priceFor.unit])].map(u => (
+            <option key={u} value={u} style={{ background: "var(--color-bg)", color: "var(--color-text)" }}>{u === "x" ? t(lang, "unitPcs") : u === "pack" ? t(lang, "unitPack") : u}</option>
+          ))}
+        </select>
+      </div>
+      {typedEach && <p role="status" className="text-[17px] font-bold text-text px-1">{typedEach}</p>}
       {typedMine && <p role="status" className="text-[15px] text-text-soft px-1">{typedMine}</p>}
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" onClick={() => { setShowAddPriceForm(false); setEditPrice(null); setNewPriceCurrency(userCurrency); setNewPriceStore(""); setNewPriceValue(""); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
+        <button type="button" onClick={() => { setShowAddPriceForm(false); setEditPrice(null); setNewPriceCurrency(userCurrency); setNewPriceStore(""); setNewPriceValue(""); setNewPriceFor(null); }} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "transparent", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
         <button type="button" onClick={handleAddPrice} disabled={!newPriceStore.trim() || !newPriceValue.trim()} style={{ flex: 1, minHeight: 44, padding: "8px 0", borderRadius: 8, background: "var(--color-accent)", border: "none", color: "var(--color-on-accent)", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", opacity: (!newPriceStore.trim() || !newPriceValue.trim()) ? 0.5 : 1 }}>{t(lang, "save")}</button>
       </div>
     </div>
@@ -794,11 +814,37 @@ export default function ItemDetail({
     <button type="button" onClick={() => setShowAddPriceForm(true)} style={{ marginTop: "auto", width: "100%", minHeight: 44, padding: "10px 0", borderRadius: 10, background: "transparent", border: "1.5px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>+ {t(lang, "addPrice")}</button>
   ) : null;
 
+  // Said in words, and only what is known: no "0.00" when nobody wrote a price.
+  const times = (n: number) => `${n} ${t(lang, n === 1 ? "timesOne" : "timesMany")}`;
+  const days = stats.frequencyDays;
+  // Each purchase with the rates of its day; nothing if one of them is missing.
+  const spent = bought.filter(p => p.price_value && p.currency === stats.currency).map(p => toMine(Number(p.price_value), p.currency, p.rate_day));
+  const spentMine = spent.length && spent.every(v => v !== null) ? spent.reduce<number>((a, b) => a + (b ?? 0), 0) : null;
+  // Bought once: what it cost and, if it was by weight, the kilo.
+  const only = stats.pricedCount === 1 ? bought.find(p => p.price_value) : undefined, onlyEach = only && perUnit(Number(only.price_value), only.qty, only.unit, only.unit_price);
+  const onlyText = only && onlyEach && !isPlain(only.qty, onlyEach.per) ? ` · ${perText(onlyEach.value, onlyEach.per, only.currency, lang)}` : "";
+  const statLines: [string, string][] = stats.totalPurchases === 0 ? [] : [
+    ["🛒", t(lang, "statBought").replace("{times}", times(stats.totalPurchases))],
+    ...(stats.lastPurchase ? [["🕒", t(lang, "statLast").replace("{when}", usedAgo(stats.lastPurchase, lang))] as [string, string]] : []),
+    ...(days !== null ? [["📅", days <= 1 ? t(lang, "statDaily") : t(lang, "statEveryDays").replace("{n}", String(days))] as [string, string]] : []),
+    ...(stats.pricedCount ? [["💰", (stats.pricedCount === 1 ? t(lang, "statOnePrice") : t(lang, "statMoney"))
+      .replace("{total}", formatPrice(stats.totalSpent, stats.currency) + onlyText + (spentMine === null ? "" : ` (${about(spentMine)})`)).replace("{average}", paidEach ? perText(paidEach.average, paidEach.per, paidEach.currency, lang) : "").replace("{n}", String(stats.pricedCount))] as [string, string]] : []),
+    ...(stats.byUser.length > 1 ? [["👥", `${t(lang, "statWho")} ${stats.byUser.map(u => `${u.name === "Unknown" ? t(lang, "someone") : u.name} ${u.count}`).join(", ")}`] as [string, string]] : []),
+  ];
   const pricePane = (
-    // v1: Simple List
+    // The purchases on top, the prices of each store below.
     <div key="p0" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 4, flex: 1, overflow: "auto" }}>
       <div style={{ textAlign: "center", marginBottom: 8 }}><span style={{ display: "inline-flex", verticalAlign: "middle" }}><EmojiImage emoji={emojiChar} size={28} /></span> <span style={{ fontSize: 15, fontWeight: 700 }}>{displayName}</span></div>
-      {displayPrices.length === 0 ? emptyPriceMessage : displayPrices.map(p => {
+      {heading(t(lang, "tabStats"))}
+      {!statLines.length ? none(t(lang, purchasesFailed ? "loadFailed" : "noStats")) : (
+        <ul className="shrink-0 list-none m-0 p-0 rounded-xl bg-card border border-border divide-y divide-border">
+          {statLines.map(([icon, text]) => (
+            <li key={text} className="flex items-start gap-3 px-3 py-2.5 text-[16px] leading-snug text-text"><span aria-hidden="true">{icon}</span><span className="min-w-0">{text}</span></li>
+          ))}
+        </ul>
+      )}
+      {heading(t(lang, "tabPrices"))}
+      {displayPrices.length === 0 ? none(t(lang, pricesFailed ? "loadFailed" : "noPrices")) : displayPrices.map(p => {
         if (editPrice === p.id) return <div key={p.id}>{addPriceFormBlock}</div>;
         const open = openPrice === p.id;
         const fact = (label: string, value: string) => value && (
@@ -809,7 +855,7 @@ export default function ItemDetail({
             <button type="button" aria-expanded={open} onClick={() => { setAskDelete(null); setOpenPrice(open ? null : p.id); }}
               className="w-full min-h-[52px] flex items-center gap-3 px-3 py-2 text-left cursor-pointer">
               <span aria-hidden="true" className="shrink-0 text-[16px]">{p.best ? "🏷" : "🏪"}</span>
-              <span className="flex-1 min-w-0 break-words text-[16px] font-semibold text-text">{p.store}</span>
+              <span className="flex-1 min-w-0 break-words text-[16px] font-semibold text-text">{p.store}{p.paid && <span className="block text-[14px] font-normal text-text-soft">{p.paid}</span>}</span>
               <span className="shrink-0 text-[17px] font-bold tabular-nums whitespace-nowrap" style={{ color: p.best ? "var(--color-success)" : "var(--color-text)" }}>{p.price}</span>
               <IconChevronDown size={18} className={`shrink-0 text-text-muted transition-transform ${open ? "rotate-180" : ""}`} />
             </button>
@@ -824,6 +870,7 @@ export default function ItemDetail({
                     onClick={() => {
                       if (readOnly) { onReadOnly?.(); return; }
                       setNewPriceStore(p.store); setNewPriceValue(String(p.row.price_value)); setNewPriceCurrency(p.row.currency);
+                      setNewPriceFor({ qty: String(p.row.qty || 1), unit: !p.row.unit || p.row.unit === "pcs" ? "x" : p.row.unit === "l" ? "L" : p.row.unit });
                       setEditPrice(p.id); setShowAddPriceForm(true);
                     }}>✏️ {t(lang, "tabEdit")}</button>
                   <button type="button" className="min-h-[44px] px-4 rounded-lg text-[15px] font-semibold cursor-pointer"
@@ -840,55 +887,6 @@ export default function ItemDetail({
       })}
       {!editPrice && addPriceFormBlock}
       {addPriceButton}
-    </div>
-  );
-
-
-  // ── STATS PANE — Computed from real prices ───────────────────────────
-  const emptyStatsMessage = (
-    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 8, color: "var(--color-text-muted)", fontSize: 13, textAlign: "center", padding: 20 }}>
-      <span style={{ fontSize: 32, opacity: 0.4 }}>📊</span>
-      <span>{t(lang, purchasesFailed ? "loadFailed" : "noStats")}</span>
-    </div>
-  );
-
-  // Said in words, and only what is known: no "0.00" when nobody wrote a price.
-  const times = (n: number) => `${n} ${t(lang, n === 1 ? "timesOne" : "timesMany")}`;
-  const days = stats.frequencyDays;
-  // Each purchase with the rates of its day; nothing if one of them is missing.
-  const spent = (logHasPrices ? productPurchases.map(p => ({ value: p.price, currency: p.currency || "EUR", day: p.rate_day })) : prices.map(p => ({ value: Number(p.price_value), currency: p.currency || "EUR", day: p.rate_day })))
-    .filter(p => p.value > 0 && p.currency === stats.currency).map(p => toMine(p.value, p.currency, p.day));
-  const spentMine = spent.length && spent.every(v => v !== null) ? spent.reduce<number>((a, b) => a + (b ?? 0), 0) : null;
-  const statLines: [string, string][] = stats.totalPurchases === 0 ? [] : [
-    ["🛒", t(lang, "statBought").replace("{times}", times(stats.totalPurchases))],
-    ...(stats.lastPurchase ? [["🕒", t(lang, "statLast").replace("{when}", usedAgo(stats.lastPurchase, lang))] as [string, string]] : []),
-    ...(days !== null ? [["📅", days <= 1 ? t(lang, "statDaily") : t(lang, "statEveryDays").replace("{n}", String(days))] as [string, string]] : []),
-    ...(stats.pricedCount ? [["💰", (stats.pricedCount === 1 ? t(lang, "statOnePrice") : t(lang, "statMoney"))
-      .replace("{total}", formatPrice(stats.totalSpent, stats.currency) + (spentMine === null ? "" : ` (${about(spentMine)})`)).replace("{average}", formatPrice(stats.averagePrice, stats.currency)).replace("{n}", String(stats.pricedCount))] as [string, string]] : []),
-    ...(stats.byUser.length > 1 ? [["👥", `${t(lang, "statWho")} ${stats.byUser.map(u => `${u.name === "Unknown" ? t(lang, "someone") : u.name} ${u.count}`).join(", ")}`] as [string, string]] : []),
-  ];
-  const statsPane = (
-    // v1: Dashboard Grid
-    <div key="s0" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-      <div style={{ display: "flex", gap: 6 }}>
-        {(["list", "all"] as const).map(s => (
-          <button key={s} type="button" onClick={() => setStatsScope(s)}
-            style={{ flex: 1, minHeight: 44, borderRadius: 999, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600,
-              background: statsScope === s ? "var(--color-accent)" : "color-mix(in srgb, var(--color-text) 6%, transparent)",
-              color: statsScope === s ? "var(--color-on-accent)" : "var(--color-text-soft)" }}>
-            {t(lang, s === "list" ? "thisList" : "allMyLists")}
-          </button>
-        ))}
-      </div>
-      {stats.totalPurchases === 0 ? emptyStatsMessage : (
-        <ul className="flex flex-col gap-2 list-none p-0 m-0">
-          {statLines.map(([icon, text]) => (
-            <li key={text} className="flex items-start gap-3 p-3.5 rounded-xl bg-card border border-border-light text-[17px] leading-snug text-text">
-              <span aria-hidden="true">{icon}</span><span className="min-w-0">{text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 
@@ -949,7 +947,6 @@ export default function ItemDetail({
     trans: transPane,
     del: delPane,
     price: pricePane,
-    stats: statsPane,
     comm: commPane,
     recipes: <ProductRecipes item={item} purchases={productPurchases} lang={lang} />,
     hist: <ProductHistory history={history} failed={historyFailed} lang={lang} />,
