@@ -47,8 +47,7 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
-## v1.18 (hecha y probada en copia; SIN publicar: falta el OK de Manu)
-- **Orden:** primero `pocketbase\deploy-server.ps1` (migración 0024 y los enlaces de recetas), después `git push` y `deploy-app.ps1`.
+## Estado 2026-12-30 (v1.19 app, v1.18 servidor)
 - `purchases` gana `receipt`, `store` y `lines`: una compra por producto y ticket, con cada línea y su nombre («queso»: gouda, camembert…). Las escribe el servidor al guardarse cada `receipt_items` (`addReceiptLine` en `lib/purchases.js`). La migración 0024 completa los tickets ya guardados y corrige su hora.
 - Todo lo que guarda una compra va en transacción: si no, dos líneas a la vez se pisan.
 - Calendario: `#/calendar[/mes o día[/ticket]]`, `CalendarPage.tsx` y `src/lib/calendar.ts`. Pruebas: `Pruebas/ui/calendario-test.mjs` y `Pruebas/lineas-copia.mjs` (la migración sobre una copia fresca).
@@ -65,7 +64,6 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Tocar un producto abre Tienda en él: `#/list/L/item/I`; sus pantallas, encima: `…/item/I/edit|price|comm|trans|hist|recipes|del` (`src/lib/router.ts`). `StoreTab.tsx` es la pantalla, `ProductMenu.tsx` los tres puntos (por grupos) e `ItemDetail.tsx` solo las pantallas del producto.
 - «Mostrar en la tienda» pregunta primero con qué frase, o sin ninguna; en el mismo idioma, directo. Los tres puntos de la lista ya no salen en Tienda.
 - Si el producto no está en la copia del móvil se espera al servidor (`asked` en `useList.ts`) antes de volver a la lista.
-- **Pendiente de publicar en el servidor (falta el OK de Manu):** `pb_hooks/lib/photo_review.js`, más tiempo para encontrar la dirección de una web (recetas y fotos por enlace fallaban a la primera).
 - Prueba: `Pruebas/ui/producto-test.mjs`.
 
 ## Estado 2026-12-29 (v1.13, solo app): habituales

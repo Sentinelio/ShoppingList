@@ -702,7 +702,6 @@ export default function ItemDetail({
                 {fact(t(lang, "priceWhen"), p.date)}
                 {fact(t(lang, "priceMine"), p.mine)}
                 {fact(t(lang, "priceBy"), p.by)}
-                {p.mine && <p className="text-[13px] text-text-muted">{t(lang, "rateNote")}</p>}
                 <div className="flex items-center justify-end gap-3 pt-1">
                   <button type="button" className="min-h-[44px] px-4 rounded-lg text-[15px] font-semibold cursor-pointer bg-bg text-text"
                     onClick={() => {
