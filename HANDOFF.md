@@ -47,6 +47,10 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
+## Estado 2026-12-29 (v1.13, solo app): habituales
+- «Lo más comprado» enseña 5; «5 al azar» saca otros 5 del top 100 (sin los que ya están en la lista ni los que se ven), desde 20 productos. `src/components/list/TopProducts.tsx`; prueba `Pruebas/ui/habituales-test.mjs`.
+- Siguiente: precios compartidos. Reglas aprobadas; boceto en `Pruebas/bocetos-precios/`, a la espera del visto bueno de Manu. Precios iniciales: ver `MEJORAS.md`.
+
 ## Estado 2026-12-29 (v1.12, servidor y app): precio por kilo y por unidad
 - Migración 1792540023 (aditiva): `item_prices.qty/unit/unit_price/bought_at` = de cuánto es `price_value`. Rellena los precios que ya venían de tickets. `bought_at` solo lo llevan los de ticket.
 - `src/lib/unitPrice.ts` (`perUnit`, `comparePrices`) y `setPrice` en `pb_hooks/lib/purchases.js` hacen la misma cuenta: cambiar las dos a la vez. Solo se comparan kilos con kilos, unidades con unidades.
