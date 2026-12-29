@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Item } from "../../lib/pocketbase";
 import { t, amountOf } from "../../data/i18n";
@@ -6,27 +6,41 @@ import { primaryName, secondaryName, capitalize } from "../../lib/names";
 import ProductPhotos from "../items/ProductPhotos";
 import ZoomablePhoto from "../items/ZoomablePhoto";
 import ItemPhoto from "../items/ItemPhoto";
-import ProductOptions, { type ProductPane } from "../items/ProductOptions";
+import ItemIcon from "../items/ItemIcon";
+import ProductMenu from "../items/ProductMenu";
+import WhoSheet from "../accounts/WhoSheet";
+import { forText, type Person } from "../../lib/accounts";
+import { isUntranslated } from "../../lib/suggestRank";
 import Sheet from "../ui/Sheet";
+import { asked, tooSoon } from "../../lib/doubleTap";
 import { useDialog } from "../../hooks/useDialog";
-import { closeThenGo, useBackToClose } from "../../lib/router";
+import { closeThenGo, useBackToClose, type ProductPane } from "../../lib/router";
 import { useStorePhrases } from "../../hooks/useStorePhrases";
 import { incrementPhraseUsage } from "../../lib/storePhrasesStore";
-import { IconBack, IconChevronDown, IconChevronRight } from "../ui/icons";
+import { IconBack, IconChevronRight, IconMore } from "../ui/icons";
 
 interface StoreTabProps {
   /** Pending items, already in list order. */
   items: Item[];
-  /** Item to open on (from "Mostrar en la tienda"). */
-  startItemId: string | null;
-  /** Opens with that product filling the screen. */
-  startShowing?: boolean;
+  /** The one it is on, pending or not; null: the first pending one. */
+  item: Item | null;
+  loading: boolean;
   listLang: string;
   userLang: string;
-  onBought: (itemId: string) => void;
-  onUnavailable: (itemId: string) => void;
+  /** On to another one; null: the first there is. */
+  onSelect: (itemId: string | null) => void;
+  onBought: (itemId: string, on: boolean) => void;
+  onUnavailable: (itemId: string, on: boolean) => void;
   /** Opens one of the product's screens; Back returns here. */
   onOption: (item: Item, pane: ProductPane) => void;
+  /** "I'll get it": who has said so, if anyone. */
+  claimOf: (item: Item) => { name: string; mine: boolean } | null;
+  /** Not given where there is nobody else to tell. */
+  onClaim?: (itemId: string, on: boolean) => void;
+  /** In a list with accounts: the people a product can be for. */
+  people?: Person[];
+  me: string;
+  onForWho: (itemId: string, ids: string[]) => void;
 }
 
 // What the staff needs to find the right product: how many and in what
@@ -77,56 +91,58 @@ function FullScreen({ lang, label, onClose, children }: { lang: string; label: s
   );
 }
 
-// 3.7 — one pending product at a time, big, in the list country's language,
-// to show at the counter. Phrases for the staff fold at the bottom; the
-// chosen one shows full width on top until tapped.
-export default function StoreTab({ items, startItemId, startShowing = false, listLang, userLang, onBought, onUnavailable, onOption }: StoreTabProps) {
+// One product, big, in the list country's language, to show at the counter:
+// the same screen from the Store tab and from tapping it in the list. Showing
+// it asks first with which question for the staff, if any.
+export default function StoreTab({ items, item: opened, loading, listLang, userLang, onSelect, onBought, onUnavailable, onOption, claimOf, onClaim, people, me, onForWho }: StoreTabProps) {
   const lang = userLang;
   const phrases = useStorePhrases();
-  const [currentId, setCurrentId] = useState<string | null>(startItemId);
-  const [showPhrases, setShowPhrases] = useState(false);
-  // The product whose options are open: they close if someone else takes it
-  // away, instead of passing to the next one.
+  // The product whose options are open: they close if the screen passes to
+  // another one.
   const [moreOf, setMoreOf] = useState<string | null>(null);
   // The one filling the screen, for the staff to read.
-  const [showing, setShowing] = useState<string | null>(startShowing ? startItemId : null);
+  const [showing, setShowing] = useState<string | null>(null);
+  const [askWho, setAskWho] = useState<string | null>(null);
+  // Choosing what to ask the staff, and what was chosen (null: just show it).
+  const [asking, setAsking] = useState<string | null>(null);
   const [phraseKey, setPhraseKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (startItemId) setCurrentId(startItemId);
-  }, [startItemId]);
-
-  // Stay on the same product while the list changes; fall back to the first.
-  const index = useMemo(() => {
-    const i = items.findIndex(it => it.id === currentId);
-    return i >= 0 ? i : 0;
-  }, [items, currentId]);
-  const item = items[index];
-  if (moreOf && moreOf !== item?.id) setMoreOf(null);
-  if (showing && showing !== item?.id) setShowing(null);
-  const go = (delta: number) => {
-    if (!items.length) return;
-    setCurrentId(items[(index + delta + items.length) % items.length].id);
+  const show = (key: string | null) => {
+    if (!item) return;
+    if (key) void incrementPhraseUsage(key);
+    setAsking(null); setPhraseKey(key); setShowing(item.id);
   };
 
-  // It leaves this screen: on to the next one.
-  const settledAt = useRef(0);
-  const settle = (act: (id: string) => void) => {
+  const item = opened ?? (items[0] as Item | undefined);
+  // -1: it is bought or there isn't any; nothing before or after it.
+  const index = item ? items.findIndex(it => it.id === item.id) : -1;
+  if (moreOf && moreOf !== item?.id) setMoreOf(null);
+  if (showing && showing !== item?.id) setShowing(null);
+  if (asking && asking !== item?.id) setAsking(null);
+  if (askWho && askWho !== item?.id) setAskWho(null);
+  const go = (delta: number) => onSelect(items[(index + delta + items.length) % items.length].id);
+
+  const settle = (act: (id: string, on: boolean) => void, on: boolean) => {
     // The second tap of a double tap would land on the next product.
-    if (!item || Date.now() - settledAt.current < 600) return;
-    settledAt.current = Date.now();
-    if (items.length > 1) go(1);
-    act(item.id);
+    if (!item || tooSoon()) return;
+    asked();
+    closeThenGo(() => setMoreOf(null), () => {
+      // Out of what is left to buy: on to the next one.
+      if (index >= 0) { if (items.length > 1) go(1); else onSelect(null); }
+      act(item.id, on);
+    });
   };
 
   const phrase = phraseKey ? phrases.find(p => p.key === phraseKey) : null;
+  const claim = item ? claimOf(item) : null;
+  const forWho = item && people ? forText(item.for_users, people, me, lang) : "";
+  const recipeNames = [...new Set((item?.recipes?.parts ?? []).map(p => p.n))].join(", ");
 
   // What the staff reads: the chosen phrase right on top of the product's name,
   // its photo if it has one, then its details. `full`: nothing else on screen.
-  const staffView = (full: boolean) => (
+  const staffView = (item: Item, full: boolean) => (
           <>
             <div className="w-full max-w-[420px] flex items-center justify-center">
-              {phrase && (
+              {full && phrase && (
                 <button type="button" onClick={() => setPhraseKey(null)} aria-label={t(lang, "tapToClose")}
                   className="flex-1 min-w-0 mb-3 px-4 py-3 rounded-[18px] text-center cursor-pointer"
                   style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
@@ -153,6 +169,7 @@ export default function StoreTab({ items, startItemId, startShowing = false, lis
                 <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[calc(36dvh/var(--zoom,1))] w-auto object-contain rounded-[16px]" />
               </ZoomablePhoto>
             )}
+            {!full && !item.photo && <div className="mt-5"><ItemIcon name={item.original} en={item.translations?.en} category={item.category} size={120} /></div>}
             <StoreDetails item={item} listLang={listLang} userLang={userLang} />
           </>
   );
@@ -160,8 +177,23 @@ export default function StoreTab({ items, startItemId, startShowing = false, lis
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center-safe text-center px-5 py-4 *:shrink-0">
-        {item ? staffView(false)
-        : (
+        {item ? (
+          <>
+            {staffView(item, false)}
+            {/* For whoever buys, not for the staff. */}
+            <div className="mt-3 w-full max-w-[420px] flex flex-col items-center gap-1 text-[16px] text-text break-words">
+              {index < 0 && <p className="font-bold" style={{ color: item.unavailable ? "var(--color-danger-ink)" : "var(--color-success)" }}>{item.unavailable ? `🚫 ${t(lang, "notHere")}` : `✓ ${t(lang, "stateBought")}`}</p>}
+              {claim && <p className="font-bold">🙋 {claim.mine ? t(lang, "claimMine") : t(lang, "claimBy").replace("{name}", claim.name)}{!claim.mine && <span className="block text-[14px] font-normal">{t(lang, "claimByHint")}</span>}</p>}
+              {forWho && <p>👤 {forWho}</p>}
+              {recipeNames && (
+                <button type="button" onClick={() => onOption(item, "recipes")} className="min-h-[44px] max-w-full px-2 break-words cursor-pointer">
+                  🍳 <span className="underline underline-offset-2">{t(lang, "recipeFor").replace("{names}", recipeNames)}</span>
+                </button>
+              )}
+              {(isUntranslated(item.translations, listLang) || isUntranslated(item.translations, userLang)) && <p className="text-[14px] text-text-soft">{t(lang, "untranslated")}</p>}
+            </div>
+          </>
+        ) : loading ? null : (
           <div className="text-text-soft">
             <div className="text-5xl mb-3 opacity-40">🎉</div>
             {t(lang, "storeEmpty")}
@@ -169,7 +201,7 @@ export default function StoreTab({ items, startItemId, startShowing = false, lis
         )}
       </div>
 
-      {items.length > 0 && (
+      {index >= 0 && (
         <div className="shrink-0 flex items-center justify-between px-3 pb-2">
           <button type="button" onClick={() => go(-1)} aria-label={t(lang, "previous")}
             className="w-14 h-14 rounded-full bg-card flex items-center justify-center text-text cursor-pointer active:bg-text/10">
@@ -187,66 +219,55 @@ export default function StoreTab({ items, startItemId, startShowing = false, lis
 
       {item && (
         <div className="shrink-0 flex gap-2 px-3 pb-3">
-          <button type="button" onClick={() => setShowing(item.id)} aria-haspopup="dialog"
-            className="flex-1 min-h-[52px] px-2 rounded-xl text-[16px] font-bold cursor-pointer" style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
+          <button type="button" onClick={() => { if (listLang === userLang) show(null); else setAsking(item.id); } /* where I speak the language I can just ask */} aria-haspopup="dialog"
+            className="flex-1 min-h-[52px] px-2 py-1.5 rounded-xl text-[16px] leading-tight font-bold cursor-pointer" style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
             <span aria-hidden="true">🛍️ </span>{t(lang, "showInStoreFull")}
           </button>
-          <button type="button" onClick={() => { setShowPhrases(false); setMoreOf(item.id); }} aria-haspopup="dialog"
-            className="flex-1 min-h-[52px] px-2 rounded-xl text-[16px] font-bold cursor-pointer bg-card border border-border-light text-text active:brightness-90">
-            {t(lang, "more")}
+          {/* Pictures of the product, to show the staff what it looks like. */}
+          <ProductPhotos shelfName={primaryName(item, listLang)} brand={item.brand} lang={lang} />
+          <button type="button" onClick={() => setMoreOf(item.id)} aria-haspopup="dialog" aria-label={t(lang, "more")}
+            className="shrink-0 w-[52px] min-h-[52px] rounded-xl flex items-center justify-center cursor-pointer bg-card border border-border-light text-text active:brightness-90">
+            <IconMore size={24} />
           </button>
         </div>
       )}
 
-      {item && showing === item.id && <FullScreen lang={lang} label={primaryName(item, listLang)} onClose={() => setShowing(null)}>{staffView(true)}</FullScreen>}
+      {item && (
+        <Sheet open={asking === item.id} onClose={() => setAsking(null)} title={t(lang, "showInStoreFull")} closeLabel={t(lang, "close")}>
+          <button type="button" onClick={() => show(null)} className="w-full min-h-[56px] px-4 rounded-[14px] text-[17px] font-bold cursor-pointer"
+            style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>{t(lang, "showNoQuestion")}</button>
+          <h3 className="px-1 mt-4 mb-1 text-[14px] font-semibold text-text-soft">{t(lang, "phrasesForStaff")}</h3>
+          <div className="rounded-[14px] bg-bg divide-y divide-border overflow-hidden mb-1">
+            {phrases.map(p => {
+              // Mine big, to choose it; below, as the staff will read it.
+              const theirs = capitalize(p.translations[listLang] || p.translations.en || p.key), mine = p.translations[userLang] ? capitalize(p.translations[userLang]) : theirs;
+              return (
+                <button key={p.key} type="button" onClick={() => show(p.key)} className="w-full min-h-[56px] flex items-center gap-3 px-4 py-2 text-left cursor-pointer active:bg-text/5">
+                  <span className="text-[22px]" aria-hidden="true">{p.emoji}</span>
+                  <span className="flex-1 min-w-0 break-words">
+                    <span className="block text-[17px] leading-snug text-text">{mine}</span>
+                    {theirs !== mine && <span className="block text-[14px] leading-snug text-text-soft">{theirs}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
+      {item && showing === item.id && <FullScreen lang={lang} label={primaryName(item, listLang)} onClose={() => setShowing(null)}>{staffView(item, true)}</FullScreen>}
 
       {item && (
         <Sheet open={moreOf === item.id} onClose={() => setMoreOf(null)} title={capitalize(primaryName(item, listLang))} closeLabel={t(lang, "close")}>
-          <div className="flex flex-col gap-3 pb-1">
-            <button type="button" onClick={() => { setMoreOf(null); settle(onBought); }}
-              className="w-full min-h-[52px] px-4 rounded-[14px] text-[17px] font-bold cursor-pointer" style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
-              ✓ {t(lang, "gotIt")}
-            </button>
-            <button type="button" onClick={() => { setMoreOf(null); settle(onUnavailable); }}
-              className="w-full min-h-[52px] px-4 rounded-[14px] text-[17px] font-bold cursor-pointer" style={{ background: "var(--color-danger-soft)", color: "var(--color-danger-ink)" }}>
-              🚫 {t(lang, "notHere")}
-            </button>
-            {/* Not where I speak the country's language: I can just ask. */}
-            {listLang !== userLang && <div className="rounded-[14px] bg-bg overflow-hidden">
-              <button type="button" onClick={() => setShowPhrases(v => !v)} aria-expanded={showPhrases}
-                className="w-full min-h-[56px] flex items-center gap-3 px-4 cursor-pointer">
-                <span className="text-[22px]" aria-hidden="true">🗣️</span>
-                <span className="flex-1 text-left text-[17px] text-text">{t(lang, "phrasesForStaff")}</span>
-                <IconChevronDown size={20} className={`text-text-muted transition-transform ${showPhrases ? "rotate-180" : ""}`} />
-              </button>
-              {showPhrases && (
-                <div className="divide-y divide-border border-t border-border">
-                  {phrases.map(p => (
-                    <button key={p.key} type="button"
-                      onClick={() => { setPhraseKey(p.key); setMoreOf(null); void incrementPhraseUsage(p.key); }}
-                      className="w-full min-h-[48px] flex items-center gap-3 px-4 py-1.5 text-left cursor-pointer active:bg-text/5">
-                      <span className="text-lg" aria-hidden="true">{p.emoji}</span>
-                      {/* In the country's language, as it will be shown; mine small below. */}
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-[14px] font-semibold text-text truncate">
-                          {capitalize(p.translations[listLang] || p.translations.en || p.translations[userLang] || p.key)}
-                        </span>
-                        {listLang !== userLang && p.translations[userLang] && p.translations[userLang] !== p.translations[listLang] && (
-                          <span className="block text-[13px] truncate" style={{ color: "var(--color-secondary-name)" }}>{p.translations[userLang]}</span>
-                        )}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>}
-            {/* Pictures of the product, to show the staff what it looks like. */}
-            <ProductPhotos shelfName={primaryName(item, listLang)} brand={item.brand} lang={lang} className="w-full bg-bg" />
-            <div>
-              <ProductOptions lang={lang} className="bg-bg" onPick={pane => closeThenGo(() => setMoreOf(null), () => onOption(item, pane))} />
-            </div>
-          </div>
+          <ProductMenu item={item} lang={lang}
+            onBought={on => settle(onBought, on)} onUnavailable={on => settle(onUnavailable, on)}
+            claim={claim} onClaim={onClaim && index >= 0 ? on => { setMoreOf(null); onClaim(item.id, on); } : undefined}
+            forWho={people && (forWho || t(lang, "forAll"))} onForWho={() => closeThenGo(() => setMoreOf(null), () => setAskWho(item.id))}
+            onPane={pane => closeThenGo(() => setMoreOf(null), () => onOption(item, pane))} />
         </Sheet>
+      )}
+      {item && people && askWho === item.id && (
+        <WhoSheet everyone title={t(lang, "forWho")} people={people} me={me} value={item.for_users ?? []} lang={lang} onClose={() => setAskWho(null)}
+          onSave={ids => { setAskWho(null); onForWho(item.id, ids); }} />
       )}
     </div>
   );

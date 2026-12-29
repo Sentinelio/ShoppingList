@@ -217,6 +217,9 @@ export function useListDetail(listId: string | undefined) {
   const [gone, setGone] = useState(false);
   // Everything has been read at least once (or came from this device's copy).
   const [complete, setComplete] = useState(!!cached);
+  // The server has been asked for the products: this device's copy may lack
+  // the newest ones.
+  const [asked, setAsked] = useState(false);
   const turns = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -243,6 +246,7 @@ export function useListDetail(listId: string | undefined) {
       setMembers(demoMembers);
       setItems(demoGetItems(listId));
       setLoading(false);
+      setAsked(true);
       return;
     }
 
@@ -289,6 +293,7 @@ export function useListDetail(listId: string | undefined) {
     if (listRes.status === "fulfilled" && membersRes.status === "fulfilled" && itemsRes.status === "fulfilled") setComplete(true);
 
     setLoading(false);
+    setAsked(true);
   }, [listId]);
 
   useEffect(() => {
@@ -347,7 +352,7 @@ export function useListDetail(listId: string | undefined) {
 
   useRefreshOnReturn(refresh);
 
-  return { list, setList, members, setMembers, items, setItems, loading, gone, refresh };
+  return { list, setList, members, setMembers, items, setItems, loading, asked, gone, refresh };
 }
 
 // ── mutations ───────────────────────────────────────────

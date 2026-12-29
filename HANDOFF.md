@@ -47,6 +47,13 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
+## Estado 2026-12-29 (v1.15, solo app): una sola pantalla de producto
+- Tocar un producto abre Tienda en él: `#/list/L/item/I`; sus pantallas, encima: `…/item/I/edit|price|comm|trans|hist|recipes|del` (`src/lib/router.ts`). `StoreTab.tsx` es la pantalla, `ProductMenu.tsx` los tres puntos (por grupos) e `ItemDetail.tsx` solo las pantallas del producto.
+- «Mostrar en la tienda» pregunta primero con qué frase, o sin ninguna; en el mismo idioma, directo. Los tres puntos de la lista ya no salen en Tienda.
+- Si el producto no está en la copia del móvil se espera al servidor (`asked` en `useList.ts`) antes de volver a la lista.
+- **Pendiente de publicar en el servidor (falta el OK de Manu):** `pb_hooks/lib/photo_review.js`, más tiempo para encontrar la dirección de una web (recetas y fotos por enlace fallaban a la primera).
+- Prueba: `Pruebas/ui/producto-test.mjs`.
+
 ## Estado 2026-12-29 (v1.13, solo app): habituales
 - «Lo más comprado» enseña 5; «5 al azar» saca otros 5 del top 100 (sin los que ya están en la lista ni los que se ven), desde 20 productos. `src/components/list/TopProducts.tsx`; prueba `Pruebas/ui/habituales-test.mjs`.
 - Siguiente: precios compartidos. Reglas aprobadas; boceto en `Pruebas/bocetos-precios/`, a la espera del visto bueno de Manu. Precios iniciales: ver `MEJORAS.md`.

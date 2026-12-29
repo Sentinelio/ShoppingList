@@ -36,11 +36,10 @@ import ItemRow from "../components/items/ItemRow";
 import AddItemSheet from "../components/items/AddItemSheet";
 import ItemDetail from "../components/items/ItemDetail";
 import BottomNav, { type ListTab } from "../components/list/BottomNav";
-import { go, goBack, goBackOut, closeThenGo, backSteps, useBackToClose } from "../lib/router";
+import { go, goBack, goBackOut, closeThenGo, useBackToClose, type ProductPane } from "../lib/router";
 import { nextStep, startTour } from "../lib/tour";
 import { asked, tooSoon } from "../lib/doubleTap";
 import { flyToBought } from "../lib/onScreen";
-import type { ProductPane } from "../components/items/ProductOptions";
 import { removeCache } from "../lib/deviceCache";
 import Tour from "../components/ui/Tour";
 import StoreTab from "../components/list/StoreTab";
@@ -58,10 +57,11 @@ const AccountsSheet = lazy(() => import("../components/accounts/AccountsSheet"))
 
 interface ListDetailPageProps {
   listId: string;
-  /** From the URL (lib/router.ts): the open tab, and the product whose
-   *  detail is open, if any. */
+  /** From the URL (lib/router.ts): the open tab, the product the Store tab is
+   *  on, and the screen of that product open over it, if any. */
   tab: ListTab;
   itemId: string | null;
+  pane: ProductPane | null;
 }
 
 type Filter = "pending" | "bought" | "unavailable";
@@ -79,12 +79,12 @@ const statusOf = (i: Item): Filter => (i.unavailable ? "unavailable" : i.checked
 const sortByImportance = (arr: Item[]) =>
   [...arr].sort((a, b) => (!!b.important === !!a.important ? 0 : b.important ? 1 : -1));
 
-export default function ListDetailPage({ listId, tab, itemId }: ListDetailPageProps) {
+export default function ListDetailPage({ listId, tab: urlTab, itemId, pane }: ListDetailPageProps) {
   const { user } = useAuth();
   const userLang = user?.lang ?? "en";
   const lang = userLang;
 
-  const { list, setList, members, setMembers, items, setItems, loading, gone, refresh } = useListDetail(listId);
+  const { list, setList, members, setMembers, items, setItems, loading, asked: itemsAsked, gone, refresh } = useListDetail(listId);
   // Primary language of every name in this list: the list country's.
   const shelfLang = listLangOf(list, user?.country);
   const listCountry = list?.country || user?.country || "";
@@ -170,21 +170,25 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const created = user?.created_at;
   useEffect(() => { if (created) startTour(created); }, [created]);
 
-  const editingItem = itemId ? items.find(i => i.id === itemId) ?? null : null;
+  const editingItem = itemId && pane ? items.find(i => i.id === itemId) ?? null : null;
+  // Opened on a product that is no longer there: the list.
+  const unknown = !!itemId && !items.some(i => i.id === itemId);
+  const missing = unknown && itemsAsked;
+  const tab = missing ? "list" : urlTab;
   const listRoute = { page: "list" as const, listId, tab: "list" as const };
-  const closeItem = () => goBack(listRoute);
-  // Product the Store tab opens on ("Mostrar en la tienda").
-  const [storeStartId, setStoreStartId] = useState<string | null>(null);
-  // …filling the screen ("Mostrar en la tienda"), not just open on it.
-  const [storeShow, setStoreShow] = useState(false);
+  // Deleted, by me or by someone else: out of all its screens.
+  useEffect(() => {
+    if (missing) goBackOut(r => r.page === "list" && r.listId === listId && r.itemId === itemId, { page: "list", listId, tab: "list" });
+  }, [missing, listId, itemId]);
+  const closeItem = () => goBack({ page: "list", listId, tab: "store", itemId: itemId ?? undefined });
   const [showScan, setShowScan] = useState(false);
-  // One of the product's screens, opened from the Store tab.
-  const [startPane, setStartPane] = useState<{ id: string; pane: ProductPane } | null>(null);
   // The Tienda tab has its own theme; Lista and Miembros share the list's.
   useThemeView(tab === "store" ? "store" : "list");
   const [filter, setFilter] = useState<Filter>("pending");
   const [showAdd, setShowAdd] = useState(false);
-  const [searching, setSearching] = useState(false);
+  const [searchOpen, setSearching] = useState(false);
+  // A product opened from the search is over it: Back returns to the search.
+  const searching = searchOpen && !itemId;
   const [searchQuery, setSearchQuery] = useState("");
 
   // Collapsed categories, remembered per user and per list.
@@ -477,7 +481,6 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
   const handleDelete = useCallback(async (deletedId: string) => {
     const before = items.find(i => i.id === deletedId);
     setItems(prev => prev.filter(i => i.id !== deletedId));
-    if (itemId === deletedId) goBack(listRoute);
     if (dropNew(deletedId)) return true;
     const deleted = await send(async () => {
       try { await settled(deletedId); await deleteItem(deletedId); } catch (err) {
@@ -487,8 +490,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     if (deleted) forgetKept(deletedId);
     if (!deleted && before) setItems(prev => (prev.some(i => i.id === deletedId) ? prev : [...prev, before]));
     return deleted;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- listRoute is derived from listId
-  }, [items, setItems, itemId, listId, send]);
+  }, [items, setItems, send]);
 
 
   // "No hay": out of stock. Marking it takes the item out of the cart; the
@@ -547,17 +549,15 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     }
   };
 
-  // The detail is a screen of its own (#/list/ID/item/ITEM): Back closes it.
-  const openItem = useCallback((item: Item) => {
-    setStartPane(null);
-    go({ page: "list", listId, tab: "list", itemId: item.id });
-  }, [listId]);
-  // From the Store tab, which is still on that product when coming back.
-  const openPane = (item: Item, pane: ProductPane) => {
-    setStoreStartId(item.id);
-    setStoreShow(false);
-    setStartPane({ id: item.id, pane });
-    go({ page: "list", listId, tab: "list", itemId: item.id });
+  // Tapping a product is the Store tab on it (#/list/ID/item/ITEM): Back
+  // returns to the list.
+  const openItem = useCallback((item: Item) => go({ page: "list", listId, tab: "store", itemId: item.id }), [listId]);
+  // The next one, in its place; null: the first there is.
+  const selectItem = (id: string | null) => go({ page: "list", listId, tab: "store", itemId: id ?? undefined }, { replace: true });
+  // One of the product's screens, over it: Back returns to that product.
+  const openPane = (item: Item, next: ProductPane) => {
+    if (item.id !== itemId) selectItem(item.id);
+    go({ page: "list", listId, tab: "store", itemId: item.id, pane: next });
   };
 
   const closeSearch = () => {
@@ -565,11 +565,9 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     setSearchQuery("");
   };
   // Back closes the search instead of leaving the list.
-  useBackToClose(searching, closeSearch);
+  useBackToClose(searchOpen, closeSearch);
 
   const openTab = (next: ListTab) => {
-    setStoreShow(false);
-    if (next !== "store") setStoreStartId(null);
     // Lista is the list's base screen; Tienda and Miembros open on top of
     // it, so Back (←, or the phone's) from them returns to Lista, and from
     // Lista leaves the list. Tienda ↔ Miembros replace each other.
@@ -580,7 +578,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       else go({ page: "list", listId, tab: next }, { replace: true });
     };
     // Closing the search goes back one entry; switch tab once it has.
-    if (searching) closeThenGo(closeSearch, toTab);
+    if (searchOpen) closeThenGo(closeSearch, toTab);
     else toTab();
   };
 
@@ -597,22 +595,6 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
     if (tab !== "list") openTab("list");
     setTimeout(() => document.querySelector(`[data-item="${first.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 400);
   };
-  const showInStore = (item: Item) => {
-    setStoreStartId(item.id);
-    setStoreShow(true);
-    // Leave the product's page first (and the search it was opened from),
-    // back to the Lista entry, then open the Store tab on top of it (Back
-    // returns to Lista). go() waits for the back to land; the other way
-    // round, the back undid the Store tab right after opening it.
-    if (searching) {
-      closeSearch();
-      backSteps(2);
-    } else {
-      goBack(listRoute);
-    }
-    go({ page: "list", listId, tab: "store" });
-  };
-
   // Optimistic list settings; the server enforces who may change what.
   const changeList = (updates: Parameters<typeof updateList>[1]) => {
     setList(prev => (prev ? { ...prev, ...updates } : prev));
@@ -684,9 +666,10 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
             <h1 className={`flex-1 min-w-0 line-clamp-2 break-words leading-[1.15] ${(list?.name.length ?? 0) > 9 ? "text-[16px]" : "text-[20px]"} font-bold text-text px-1`}>{list?.name ?? "…"}</h1>
             {/* With bigger letters these stay the same size: the name needs the room. */}
             <div className="shrink-0 flex items-center gap-0.5" style={{ zoom: "calc(1 / var(--letters, 1))" }}>
-            <button onClick={() => setSearching(true)} className={iconBtn} aria-label={t(lang, "search")}><IconSearch size={22} /></button>
+            <button onClick={() => { if (itemId) goBack(listRoute); setSearching(true); }} className={iconBtn} aria-label={t(lang, "search")}><IconSearch size={22} /></button>
             <button onClick={ro(() => setShowImportReceipt(true))} className={iconBtn} aria-label={t(lang, "importReceipt")}><IconCamera size={22} /></button>
-            <button data-tour="menu" onClick={() => setShowMenu(true)} className={iconBtn} aria-label={t(lang, "more")} aria-haspopup="menu"><IconMore size={22} /></button>
+            {/* The product has its own three dots. */}
+            {tab !== "store" && <button data-tour="menu" onClick={() => setShowMenu(true)} className={iconBtn} aria-label={t(lang, "more")} aria-haspopup="menu"><IconMore size={22} /></button>}
             </div>
           </>
         )}
@@ -737,8 +720,10 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
           )}
         </div>
       ) : tab === "store" ? (
-        <StoreTab items={storeItems} startItemId={storeStartId} startShowing={storeShow} listLang={shelfLang} userLang={userLang}
-          onBought={ro((id: string) => void tick(id, true))} onUnavailable={ro((id: string) => void markUnavailable(id, true))} onOption={openPane} />
+        <StoreTab items={unknown ? [] : storeItems} item={itemId ? shown.find(i => i.id === itemId) ?? null : null} loading={loading || unknown} listLang={shelfLang} userLang={userLang}
+          onSelect={selectItem} onBought={ro((id: string, on: boolean) => void tick(id, on))} onUnavailable={ro((id: string, on: boolean) => void markUnavailable(id, on))} onOption={openPane}
+          claimOf={claimOf} onClaim={shared && !adminMode ? ro((id: string, on: boolean) => void handleUpdate(id, on ? { claimed_by: user?.id ?? "", claimed_at: new Date().toISOString() } : { claimed_by: "", claimed_at: null })) : undefined}
+          people={splits ? people : undefined} me={user?.id ?? ""} onForWho={ro((id: string, ids: string[]) => void handleUpdate(id, { for_users: ids }))} />
       ) : tab === "members" ? (
         <MembersTab
           list={list}
@@ -883,7 +868,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         </div>
       )}
 
-      {news.length > 0 && !showAdd && !itemId && (
+      {news.length > 0 && !showAdd && !pane && (
         <div role="alert" className="shrink-0 mx-3 mb-2 pl-4 pr-1 min-h-[56px] rounded-xl flex items-center gap-2"
           style={{ background: "var(--color-accent)", color: "var(--color-on-accent)" }}>
           <span className="flex-1 min-w-0 line-clamp-3 break-words py-2 text-[16px] leading-tight font-bold">{newsText()}</span>
@@ -891,7 +876,7 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
         </div>
       )}
 
-      {stillBought && !showAdd && !itemId && (
+      {stillBought && !showAdd && !pane && (
         <div role="status" className="shrink-0 mx-3 mb-2 pl-4 pr-1 min-h-[52px] rounded-xl flex flex-wrap items-center gap-x-2 bg-card border border-border-light">
           <span className="flex-1 min-w-0 line-clamp-2 break-words py-1.5 text-[15px] leading-tight font-semibold text-text">
             {stillBought.unavailable ? "🚫 " : <span style={{ color: "var(--color-success)" }}>✓ </span>}{t(lang, stillBought.unavailable ? "unavailableToast" : "boughtToast").replace("{name}", capitalize(stillBought.name))}
@@ -946,21 +931,14 @@ export default function ListDetailPage({ listId, tab, itemId }: ListDetailPagePr
       <ItemDetail
         item={editingItem}
         open={editingItem !== null}
-        startPane={startPane && startPane.id === itemId ? startPane.pane : undefined}
+        pane={pane ?? "edit"}
         onClose={closeItem}
-        listName={list?.name}
         userLang={userLang}
         shelfLang={shelfLang}
         countryFlag={countryFlag}
         listCountry={list?.country || user?.country || ""}
         onUpdate={ro(handleUpdate)}
         onDelete={ro(handleDelete)}
-        onShowStore={showInStore}
-        onSetUnavailable={ro(markUnavailable)}
-        claim={editingItem && claimOf(editingItem)}
-        onClaim={shared && !adminMode && editingItem && statusOf(editingItem) === "pending"
-          ? (id, on) => void handleUpdate(id, on ? { claimed_by: user?.id ?? "", claimed_at: new Date().toISOString() } : { claimed_by: "", claimed_at: null }) : undefined}
-        people={splits ? people : undefined}
         readOnly={readOnly}
         onReadOnly={nudge}
       />

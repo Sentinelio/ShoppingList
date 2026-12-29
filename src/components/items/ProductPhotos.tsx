@@ -8,19 +8,18 @@ interface Props {
   shelfName: string;
   brand?: string | null;
   lang: string;
-  className?: string;
 }
 
 /** "Ver fotos": Google Images, saying first that it leaves the app. */
-export default function ProductPhotos({ shelfName, brand, lang, className = "bg-card" }: Props) {
+export default function ProductPhotos({ shelfName, brand, lang }: Props) {
   const [ask, setAsk] = useState(false);
   const google = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent([shelfName, brand?.trim()].filter(Boolean).join(" "))}`;
   const big = "w-full min-h-[56px] rounded-2xl text-[17px] font-bold flex items-center justify-center cursor-pointer active:brightness-90";
   return (
     <>
       <button type="button" onClick={() => setAsk(true)} aria-haspopup="dialog"
-        className={`min-h-[48px] flex items-center justify-center gap-2 px-4 rounded-[14px] border border-border-light text-[16px] font-semibold text-text cursor-pointer active:brightness-90 ${className}`}>
-        🖼️ {t(lang, "seePhotos")}
+        className="flex-1 min-h-[52px] px-2 py-1.5 rounded-xl bg-card border border-border-light text-[16px] leading-tight font-bold text-text cursor-pointer active:brightness-90">
+        <span aria-hidden="true">🖼️ </span>{t(lang, "seePhotos")}
       </button>
       {ask && createPortal(
         <Modal open label={t(lang, "seePhotos")} onClose={() => setAsk(false)}>

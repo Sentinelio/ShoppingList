@@ -7,7 +7,8 @@
 //   #/notifications            notifications
 //   #/settings                 my profile
 //   #/list/ID[/store|/members] a list (tab)
-//   #/list/ID/item/ITEM        a product's detail
+//   #/list/ID/item/ITEM        the Store tab on that product
+//   #/list/ID/item/ITEM/edit   one of the product's screens (PRODUCT_PANES)
 //   #admin[/section]           admin (AdminPage handles the section)
 //   #join=CODE                 invite link (ListsPage opens the join dialog)
 //
@@ -18,11 +19,14 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
 export type ListTab = "list" | "store" | "members";
+/** The product's screens, over it. */
+const PRODUCT_PANES = ["edit", "price", "comm", "trans", "hist", "recipes", "del"] as const;
+export type ProductPane = (typeof PRODUCT_PANES)[number];
 export type HomeView = "home" | "archived" | "notifications" | "settings";
 
 export type AppRoute =
   | { page: "lists"; view: HomeView }
-  | { page: "list"; listId: string; tab: ListTab; itemId?: string }
+  | { page: "list"; listId: string; tab: ListTab; itemId?: string; pane?: ProductPane }
   | { page: "admin" };
 
 // A cut or mistyped link ("%E0%A4%A") must not stop the app from opening.
@@ -34,7 +38,7 @@ export function parseHash(hash: string): AppRoute {
   if (hash.startsWith("#admin")) return { page: "admin" };
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decode);
   if (parts[0] === "list" && parts[1]) {
-    if (parts[2] === "item" && parts[3]) return { page: "list", listId: parts[1], tab: "list", itemId: parts[3] };
+    if (parts[2] === "item" && parts[3]) return { page: "list", listId: parts[1], tab: "store", itemId: parts[3], pane: PRODUCT_PANES.find(p => p === parts[4]) };
     const tab: ListTab = parts[2] === "store" || parts[2] === "members" ? parts[2] : "list";
     return { page: "list", listId: parts[1], tab };
   }
@@ -46,7 +50,7 @@ export function routeToHash(r: AppRoute): string {
   if (r.page === "admin") return "#admin";
   if (r.page === "list") {
     const id = encodeURIComponent(r.listId);
-    if (r.itemId) return `#/list/${id}/item/${encodeURIComponent(r.itemId)}`;
+    if (r.itemId) return `#/list/${id}/item/${encodeURIComponent(r.itemId)}${r.pane ? `/${r.pane}` : ""}`;
     return r.tab === "list" ? `#/list/${id}` : `#/list/${id}/${r.tab}`;
   }
   return r.view === "home" ? "#/" : `#/${r.view}`;
@@ -138,14 +142,6 @@ export function go(route: AppRoute, opts: { replace?: boolean } = {}) {
 export function closeThenGo(close: () => void, navigate: () => void) {
   flushSync(close);
   navigate();
-}
-
-/** Back `steps` entries at once (e.g. a product opened from the search). */
-export function backSteps(steps: number) {
-  if (steps <= 0) return;
-  pendingBacks++;
-  target = (target ?? depth()) - steps;
-  history.go(-steps);
 }
 
 /** The app's own ← : back in history when the previous entry is ours,

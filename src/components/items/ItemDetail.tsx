@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { asked, tooSoon } from "../../lib/doubleTap";
 import type { Item } from "../../lib/pocketbase";
 import { getLangFlag } from "../../data/langs";
-import { t, amountOf, formatQtyUnit, localAmount, type TranslationKey } from "../../data/i18n";
+import { t, formatQtyUnit, localAmount, type TranslationKey } from "../../data/i18n";
 import { matchProductEmoji } from "../../lib/emojiMatcher";
 import { useItemPrices, useItemComments, useItemHistory } from "../../hooks/useItemData";
 import { addItemPrice, updateItemPrice, deleteItemPrice, addItemComment, deleteItemComment, computeItemStats, relativeTime, formatPrice, getCountryCurrency, getCountryPopularStore } from "../../lib/itemData";
@@ -11,37 +11,27 @@ import { CURRENCIES, useInMyMoney } from "../../lib/money";
 import { comparePrices, isPlain, perText, perUnit, pricedAt } from "../../lib/unitPrice";
 import { parseAmount } from "../../lib/qtyParser";
 import { useAuth } from "../../hooks/useAuth";
-import { isUntranslated } from "../../lib/suggestRank";
 import { translateProduct } from "../../lib/translate";
 import { getEnabledLangs, getLangDef } from "../../lib/langConfig";
 import { getCountryFlag } from "../../data/countries";
 import { dictionaryVariants } from "../../lib/dictSuggest";
 import { usePurchases, productKeyOf } from "../../hooks/usePurchases";
-import ProductOptions, { type ProductPane } from "./ProductOptions";
+import type { ProductPane } from "../../lib/router";
 import QuantityField from "./QuantityField";
 import PhotoPicker from "./PhotoPicker";
-import { primaryName, secondaryName, capitalize, substituteText } from "../../lib/names";
-import ItemIcon from "./ItemIcon";
+import { primaryName, capitalize } from "../../lib/names";
 import ProductHistory from "./ProductHistory";
 import ProductRecipes from "./ProductRecipes";
-import ProductPhotos from "./ProductPhotos";
-import ZoomablePhoto from "./ZoomablePhoto";
-import ItemPhoto from "./ItemPhoto";
 import EmojiImage from "../ui/EmojiImage";
-import { closeThenGo, useBackToClose } from "../../lib/router";
 import { usedAgo } from "../../hooks/useListsOverview";
 import { IconBack, IconChevronDown } from "../ui/icons";
 import { dayKey, dayTitle } from "../../lib/days";
-import { forText, type Person } from "../../lib/accounts";
-import WhoSheet from "../accounts/WhoSheet";
 
 interface ItemDetailProps {
-  /** Shown in the header: the ← goes back to this list. */
-  listName?: string;
   item: Item | null;
   open: boolean;
-  /** Opened straight on one of its screens (from the store): Back closes it. */
-  startPane?: ProductPane;
+  /** Which of its screens; Back returns to the product. */
+  pane: ProductPane;
   onClose: () => void;
   userLang: string;
   shelfLang: string;
@@ -51,16 +41,6 @@ interface ItemDetailProps {
   /** Resolves to false when it couldn't be saved. */
   onUpdate: (itemId: string, updates: Partial<Pick<Item, "qty" | "unit" | "note" | "photo" | "important" | "original" | "translations" | "brand" | "checked_at" | "substitute" | "substitute_tr" | "for_users">>) => Promise<boolean> | undefined;
   onDelete: (itemId: string) => void;
-  /** Opens the Store tab (3.7) on this product. */
-  onShowStore: (item: Item) => void;
-  /** "No hay" ↔ to buy (also takes the item out of the cart). */
-  onSetUnavailable: (itemId: string, unavailable: boolean) => void;
-  /** "I'll get it": who has said so, if anyone. */
-  claim?: { name: string; mine: boolean } | null;
-  /** Not given where there is nobody else to tell, or nothing to buy. */
-  onClaim?: (itemId: string, on: boolean) => void;
-  /** In a list with accounts: the people a product can be for. */
-  people?: Person[];
   lang?: string;
   /** Admin mode without editing: prices and comments can't be added or removed. */
   readOnly?: boolean;
@@ -68,24 +48,12 @@ interface ItemDetailProps {
   onReadOnly?: () => void;
 }
 
-// "Mostrar en tienda" look (the old lab's default, the only one ever used).
-const SHOW_STYLE = {
-  shelfFontSize: 32, shelfFontWeight: 900, shelfLetterSpacing: undefined as string | undefined, shelfTextShadow: undefined as string | undefined,
-  mineFontSize: 13, mineBg: undefined as string | undefined, mineBorderRadius: undefined as string | undefined,
-  emojiFilter: undefined as string | undefined, emojiOpacity: undefined as number | undefined,
-  toggleBorderTop: "1px solid var(--color-border)", toggleBg: undefined as string | undefined, toggleBorderRadius: undefined as string | undefined,
-  toggleBorder: undefined as string | undefined, toggleLabelColor: "var(--color-text-muted)", toggleLabelSize: 13, toggleLabelWeight: 700,
-  bodyBg: undefined as string | undefined, listBorderRadius: undefined as string | undefined, listBorder: undefined as string | undefined, listMargin: undefined as string | undefined,
-};
-
 const PANE_TITLE: Record<ProductPane, TranslationKey> = { edit: "tabEdit", price: "pricesTitle", comm: "tabComments", trans: "tabLangs", hist: "tabHistory", recipes: "recipes", del: "tabDelete" };
-type DetailTab = "show" | "more" | ProductPane;
 
 export default function ItemDetail({
-  listName,
   item,
   open,
-  startPane,
+  pane: activeTab,
   onClose,
   userLang,
   shelfLang,
@@ -93,11 +61,6 @@ export default function ItemDetail({
   listCountry,
   onUpdate,
   onDelete,
-  onShowStore,
-  onSetUnavailable,
-  claim,
-  onClaim,
-  people,
   readOnly,
   onReadOnly,
 }: ItemDetailProps) {
@@ -114,21 +77,8 @@ export default function ItemDetail({
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [_deleteStep, setDeleteStep] = useState<0 | 1>(0);
   void _deleteStep; // used only for reset in useEffect
-  const [activeTab, setActiveTab] = useState<DetailTab>("show");
-  const [askWho, setAskWho] = useState(false);
-  const sv = SHOW_STYLE;
-  // Every screen of the product is one step from it: ← and the phone's Back
-  // return to it (from the ones under "More options", to those).
-  const [base, setBase] = useState<DetailTab>("show");
-  const isMore = base === "show" && activeTab !== "show" && activeTab !== "more";
-  const up = () => {
-    if (activeTab === base) { onClose(); return; }
-    if (activeTab === "edit") leave.current();
-    setAskDelete(null); setFailed(false);
-    setActiveTab(activeTab === "more" ? "show" : "more");
-  };
-  useBackToClose(open && !!item && activeTab !== base, () => { if (activeTab === "edit") leave.current(); setActiveTab(base); });
-  useBackToClose(open && !!item && isMore, () => up());
+  // What is typed is saved on closing, however it is closed.
+  const up = onClose;
 
   // Fields the person has typed in and aren't saved yet: only those are sent,
   // so as not to undo what someone else changed meanwhile.
@@ -153,8 +103,6 @@ export default function ItemDetail({
   }, [itemId, itemTrKey]);
   // The product's memory in this list: every time it was added, also
   // the ones already cleared from the list.
-  // Whom it is for, once each.
-  const recipeNames = [...new Set((item?.recipes?.parts ?? []).map(p => p.n))].join(", ");
   const memoryKey = item ? productKeyOf(item) : "";
   const { rows: prices, failed: pricesFailed } = useItemPrices(itemId, item?.list_id, memoryKey);
   const { rows: comments, failed: commentsFailed } = useItemComments(itemId, item?.list_id, memoryKey);
@@ -292,8 +240,6 @@ export default function ItemDetail({
       setEditName(item.original || "");
       setBrand(item.brand || "");
       setDeleteStep(0);
-      setBase(startPane ?? "show");
-      setActiveTab(startPane ?? "show");
       edited.current.clear();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -414,109 +360,7 @@ export default function ItemDetail({
   // Language rule: primary (gold) in the list country's language, secondary
   // (grey) in mine.
   const primary = primaryName(item, shelfLang);
-  const mine = secondaryName(item, shelfLang, userLang);
-  const isUnavailable = !!item.unavailable;
   const emojiChar = matchProductEmoji(item.original).emoji || "🛒";
-
-  // ── SHOW PANE ──────────────────────────────────────────────────────────
-  const showPane = (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 0, background: sv.bodyBg }}>
-      {/* Shelf name */}
-      <div style={{ textAlign: "center", padding: "2px 16px 0", flexShrink: 0 }}>
-        <div style={{ fontSize: sv.shelfFontSize, fontWeight: sv.shelfFontWeight, color: "var(--color-primary-name)", marginTop: 10, overflowWrap: "anywhere", letterSpacing: sv.shelfLetterSpacing, textShadow: sv.shelfTextShadow }}>
-          {primary}
-        </div>
-        {mine && (
-          <div style={{ fontSize: sv.mineFontSize, color: "var(--color-secondary-name)", marginTop: 4, ...(sv.mineBg ? { padding: "4px 12px", background: sv.mineBg, borderRadius: sv.mineBorderRadius || "8px", display: "inline-block" } : {}) }}>
-            ({mine})
-          </div>
-        )}
-        {(isUntranslated(item.translations, shelfLang) || isUntranslated(item.translations, userLang)) && (
-          <div style={{ fontSize: 13, color: "var(--color-text-soft)", marginTop: 4 }}>{t(lang, "untranslated")}</div>
-        )}
-        {item.brand && (
-          <div style={{ fontSize: 13, color: "var(--color-text-soft)", marginTop: 4, fontStyle: "italic" }}>
-            {item.brand}
-          </div>
-        )}
-      </div>
-      {/* Emoji centered */}
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        {item.photo ? (
-          <ZoomablePhoto src={item.photo} name={primary} lang={lang} className="max-w-[70%]">
-            <ItemPhoto key={item.photo} src={item.photo} lang={lang} className="max-w-full max-h-[calc(30vh/var(--zoom,1))] rounded-[16px] object-contain" />
-          </ZoomablePhoto>
-        ) : (
-          <span style={{ filter: sv.emojiFilter, opacity: sv.emojiOpacity }}>
-            <ItemIcon name={item.original} en={item.translations?.en} category={item.category} size={150} />
-          </span>
-        )}
-      </div>
-      {/* Qty + note */}
-      {(qty || item.note || item.substitute || recipeNames) && (
-        <div style={{ textAlign: "center", flexShrink: 0, padding: "0 16px 4px" }}>
-          {qty && <p style={{ fontSize: 20, fontWeight: 800, color: "var(--color-accent-ink)" }}>{amountOf({ ...item, qty, unit }, lang)}</p>}
-          {item.note && <p style={{ fontSize: 13, color: "var(--color-text-soft)", fontStyle: "italic", marginTop: 4 }}>{item.note}</p>}
-          {item.substitute && <p className="text-[15px] text-text mt-1 break-words">↪ {t(lang, "substituteLine").replace("{name}", substituteText(item, shelfLang, userLang))}</p>}
-          {recipeNames && (
-            <button type="button" onClick={() => setActiveTab("recipes")} className="min-h-[44px] max-w-full px-2 text-[15px] text-text break-words cursor-pointer">
-              🍳 <span className="underline underline-offset-2">{t(lang, "recipeFor").replace("{names}", recipeNames)}</span>
-            </button>
-          )}
-        </div>
-      )}
-      {/* No hay (toggle) */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "6px 12px 4px", flexShrink: 0 }}>
-        {people && (
-          <button type="button" onClick={() => setAskWho(true)} className="min-h-[48px] px-4 py-2 rounded-xl flex items-center gap-2 text-left text-[15px] font-bold cursor-pointer text-text bg-card border border-border-light">
-            <span className="flex-1 min-w-0 break-words">👤 {forText(item.for_users, people, user?.id ?? "", lang) || t(lang, "forAll")}</span>
-            <span className="shrink-0 underline" style={{ color: "var(--color-accent-ink)" }}>{t(lang, "changeIt")}</span>
-          </button>
-        )}
-        {people && askWho && (
-          <WhoSheet everyone title={t(lang, "forWho")} people={people} me={user?.id ?? ""} value={item.for_users ?? []} lang={lang} onClose={() => setAskWho(false)}
-            onSave={ids => { setAskWho(false); void onUpdate(item.id, { for_users: ids }); }} />
-        )}
-        {claim && !claim.mine ? (
-          <p className="rounded-xl px-4 py-2.5 text-center text-[16px] font-bold text-text" style={{ background: "color-mix(in srgb, var(--color-info) 20%, var(--color-card))" }}>
-            🙋 {t(lang, "claimBy").replace("{name}", claim.name)}
-            <span className="block text-[14px] font-normal">{t(lang, "claimByHint")}</span>
-          </p>
-        ) : onClaim && (
-          <button type="button" aria-pressed={!!claim} onClick={() => onClaim(item.id, !claim)}
-            className="min-h-[48px] px-4 py-2 rounded-xl text-[15px] font-bold cursor-pointer text-text"
-            style={claim ? { background: "var(--color-accent-soft)", border: "2px solid var(--color-accent)" } : { background: "var(--color-card)", border: "1px solid var(--color-border-light)" }}>
-            🙋 {t(lang, claim ? "claimMine" : "claim")}
-            {claim && <span className="block text-[14px] font-normal">{t(lang, "claimMineHint")}</span>}
-          </button>
-        )}
-        <button
-          type="button"
-          aria-pressed={isUnavailable}
-          onClick={() => { onSetUnavailable(item.id, !isUnavailable); onClose(); }}
-          style={{
-            minHeight: 48, borderRadius: 12, cursor: "pointer", fontFamily: "inherit",
-            fontSize: 15, fontWeight: 700, background: "var(--color-danger-soft)", color: "var(--color-danger-ink)",
-            border: isUnavailable ? "2px solid var(--color-danger-ink)" : "2px solid transparent",
-          }}
-        >
-          🚫 {t(lang, "markUnavailable")}
-        </button>
-      </div>
-      {/* The staff phrases live in the Store tab. */}
-      <div style={{ flexShrink: 0, padding: "8px 12px max(0.5rem, env(safe-area-inset-bottom))" }}>
-        <ProductPhotos shelfName={shelfName || displayName} brand={item.brand} lang={lang} className="w-full bg-card" />
-        <div className="flex flex-wrap gap-2 mt-2">
-          {([["🛍️", "showInStoreFull", () => onShowStore(item)] /* the parent closes this page */, ["", "more", () => setActiveTab("more")]] as const).map(([icon, label, run]) => (
-            <button key={label} type="button" aria-label={t(lang, label)} onClick={run}
-              className="flex-1 min-h-[52px] px-3 rounded-xl text-[16px] font-bold cursor-pointer bg-card border border-border-light text-text active:brightness-90">
-              {icon && <span aria-hidden="true">{icon} </span>}{t(lang, label)}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
 
   // ── EDIT PANE ───────────────────────────────────────────────────────────
   const labLabel: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 };
@@ -694,13 +538,6 @@ export default function ItemDetail({
   );
 
 
-  // ── MORE OPTIONS ────────────────────────────────────────────────────────
-  const morePane = (
-    <div className="p-3">
-      <ProductOptions lang={lang} comments={comments.length} onPick={setActiveTab} />
-    </div>
-  );
-
   // ── DELETE PANE ────────────────────────────────────────────────────────
   const delPane = (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: 14, padding: "40px 24px" }}>
@@ -710,7 +547,7 @@ export default function ItemDetail({
       <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 8 }}>
         <button type="button" onClick={up}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-card)", border: "1px solid color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text-soft)", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "cancel")}</button>
-        <button type="button" onClick={() => { edited.current.clear(); closeThenGo(() => setActiveTab(base), () => onDelete(item.id)); } /* the parent leaves the detail itself */}
+        <button type="button" onClick={() => { edited.current.clear(); onDelete(item.id); } /* the parent leaves this screen itself */}
           style={{ flex: 1, padding: 13, borderRadius: 12, background: "var(--color-danger-strong)", border: "none", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t(lang, "deleteThis")}</button>
       </div>
     </div>
@@ -939,11 +776,8 @@ export default function ItemDetail({
   );
 
 
-  const title: TranslationKey = activeTab === "show" || activeTab === "more" ? "more" : PANE_TITLE[activeTab];
-  const paneContent: Record<DetailTab, React.ReactNode> = {
-    show: showPane,
+  const paneContent: Record<ProductPane, React.ReactNode> = {
     edit: editPane,
-    more: morePane,
     trans: transPane,
     del: delPane,
     price: pricePane,
@@ -966,7 +800,7 @@ export default function ItemDetail({
           className="w-11 h-11 flex items-center justify-center rounded-full text-text-soft active:bg-text/5 cursor-pointer">
           <IconBack />
         </button>
-        <h1 className="flex-1 min-w-0 truncate text-[18px] font-bold text-text">{activeTab === "show" ? listName ?? primary : `${capitalize(primary)} · ${t(lang, title)}`}</h1>
+        <h1 className="flex-1 min-w-0 truncate text-[18px] font-bold text-text">{`${capitalize(primary)} · ${t(lang, PANE_TITLE[activeTab])}`}</h1>
       </header>
 
       {readOnly && (

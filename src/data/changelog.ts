@@ -19,6 +19,21 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: APP_VERSION,
     hash: "HEAD",
     date: "2026-12-29",
+    type: "feat",
+    title: "One screen for a product",
+    details: [
+      "Tapping a product and the Store tab are the same screen: the product big, with the arrows to go through the list",
+      "Three buttons below: Show in the store, See photos, and three dots with everything else",
+      "Show in the store lets you choose the question for the staff, or show it without one; where you speak the language it shows it straight away",
+      "What is under the three dots goes by groups: while shopping, the product, activity, and delete",
+      "A product already bought, or that wasn't there, opens on the same screen and can be put back on the list",
+      "The list's own three dots are in the List and People tabs, no longer in Store",
+    ],
+  },
+  {
+    version: "v1.14",
+    hash: "1258359",
+    date: "2026-12-29",
     type: "style",
     title: "More options, tidier",
     details: [
