@@ -19,6 +19,17 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: APP_VERSION,
     hash: "HEAD",
     date: "2026-12-29",
+    type: "feat",
+    title: "Five usual products, or five at random",
+    details: [
+      "Usual → Most bought shows the first five instead of a hundred",
+      "“5 at random” picks another five among the top 100, leaving out what is already in the list; it appears from 20 products on",
+    ],
+  },
+  {
+    version: "v1.12",
+    hash: "9307b6e",
+    date: "2026-12-29",
     type: "fix",
     title: "Prices by the kilo and by the piece",
     details: [

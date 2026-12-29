@@ -112,6 +112,7 @@ const nl: LangPack = {
     "you": "Jij",
     "boughtHistory": "Geschiedenis",
     "addAgain": "Opnieuw toevoegen",
+    "randomFive": "5 willekeurige",
     "mostBought": "Meest gekocht",
     "thisList": "Deze lijst",
     "allMyLists": "Al mijn lijsten",

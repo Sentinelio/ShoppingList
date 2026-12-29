@@ -112,6 +112,7 @@ const fr: LangPack = {
     "you": "Toi",
     "boughtHistory": "Historique",
     "addAgain": "Ajouter à nouveau",
+    "randomFive": "5 au hasard",
     "mostBought": "Les plus achetés",
     "thisList": "Cette liste",
     "allMyLists": "Toutes mes listes",
