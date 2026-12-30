@@ -16,6 +16,13 @@ export interface SharedPrice {
   who: string;
   person?: string;
 }
+/** What a product costs on average in the country, by its statistics office. */
+export interface AveragePrice {
+  /** "2026-11" */
+  month: string; price: number; currency: string; qty: number; unit: string;
+  /** What exactly was measured ("wheat and rye"), by language; {} if it is clear. */
+  note: Record<string, string>;
+}
 export interface PriceRow extends SharedPrice { value: number; counts: boolean }
 export interface StorePrice {
   key: string; store: string; kind: string; per: Per; currency: string;
@@ -27,9 +34,9 @@ export interface StorePrice {
   rows: PriceRow[];
 }
 
-export async function getSharedPrices(listId: string, key: string): Promise<SharedPrice[]> {
-  if (IS_DEMO) return [];
-  return (await pb.send<{ prices: SharedPrice[] }>("/api/babelcart/prices", { method: "POST", body: { list_id: listId, key }, requestKey: null })).prices;
+export async function getSharedPrices(listId: string, key: string): Promise<{ prices: SharedPrice[]; average?: AveragePrice | null }> {
+  if (IS_DEMO) return { prices: [] };
+  return pb.send("/api/babelcart/prices", { method: "POST", body: { list_id: listId, key }, requestKey: null });
 }
 
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();

@@ -487,6 +487,8 @@ const de: LangPack = {
     "sharedCount": "Preise: {n}",
     "sharedOld": "kann sich geändert haben",
     "sharedOther": "Jemand anderes",
+    "avgPoland": "Durchschnittspreis in Polen",
+    "avgSource": "{month} · Quelle: GUS, Statistikamt Polens",
     "tabLangs": "Sprachen",
     "tabStats": "Einkäufe",
     "tabComments": "Kommentare",

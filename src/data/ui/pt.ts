@@ -489,6 +489,8 @@ const pt: LangPack = {
     "sharedCount": "Preços: {n}",
     "sharedOld": "pode ter mudado",
     "sharedOther": "Outra pessoa",
+    "avgPoland": "Preço médio na Polónia",
+    "avgSource": "{month} · fonte: GUS, instituto de estatística da Polónia",
     "tabLangs": "Idiomas",
     "tabStats": "Compras",
     "tabComments": "Comentários",

@@ -4,14 +4,15 @@ import { formatQtyUnit } from "../../data/i18n";
 import { useRefreshOnReturn } from "../../hooks/useRefreshOnReturn";
 import { dayKey, dayTitle } from "../../lib/days";
 import { formatPrice } from "../../lib/itemData";
-import { byStore, getSharedPrices, type PriceRow, type SharedPrice, type StorePrice } from "../../lib/sharedPrices";
-import { isPlain, perText } from "../../lib/unitPrice";
+import { byStore, getSharedPrices, type AveragePrice, type PriceRow, type SharedPrice, type StorePrice } from "../../lib/sharedPrices";
+import { isPlain, perText, perUnit } from "../../lib/unitPrice";
 import { IconChevronDown } from "../ui/icons";
 
-/** What the product costs in each shop, by everybody's receipts. `version`:
+/** What the product costs on average in the country, and in each shop by
+ *  everybody's receipts. `version`:
  *  read again when this list's own prices change. */
 export default function StorePrices({ listId, productKey, version, lang }: { listId: string; productKey: string; version: string; lang: string }) {
-  const [found, setFound] = useState<{ of: string; prices: SharedPrice[] }>({ of: "", prices: [] });
+  const [found, setFound] = useState<{ of: string; prices: SharedPrice[]; average?: AveragePrice | null }>({ of: "", prices: [] });
   const [again, setAgain] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [now] = useState(Date.now);
@@ -20,19 +21,21 @@ export default function StorePrices({ listId, productKey, version, lang }: { lis
   useEffect(() => {
     let alive = true;
     getSharedPrices(listId, productKey)
-      .then(prices => { if (alive) setFound({ of, prices }); })
+      .then(got => { if (alive) setFound({ of, ...got }); })
       .catch(err => console.warn("[shared prices]", err)); // without a connection, only this list's
     return () => { alive = false; };
   }, [listId, productKey, of, version, again]);
 
   const shops = useMemo(() => (found.of === of ? byStore(found.prices, productKey, lang, now) : []), [found, of, productKey, lang, now]);
+  const average = found.of === of ? found.average : null;
   // With only what this list knows, it is all said above.
-  if (!shops.some(s => s.rows.some(r => !r.here))) return null;
+  const others = shops.some(s => s.rows.some(r => !r.here));
 
   const price = (x: { value: number }, s: StorePrice) => (s.per === "x" ? formatPrice(x.value, s.currency) : perText(x.value, s.per, s.currency, lang));
   const day = (r: PriceRow) => dayTitle(r.at.length > 10 ? dayKey(r.at) : r.at, lang, now);
-  return (
-    <section data-shared className="flex flex-col gap-1">
+  return (<>
+    {average && <Average a={average} lang={lang} />}
+    {others && <section data-shared className="flex flex-col gap-1">
       <h2 className="mt-2 text-[17px] font-bold text-text">{t(lang, "sharedTitle")}</h2>
       <p className="pb-1 text-[14px] text-text-soft">{t(lang, "sharedHint")}</p>
       {shops.map(s => {
@@ -58,6 +61,25 @@ export default function StorePrices({ listId, productKey, version, lang }: { lis
           </div>
         );
       })}
-    </section>
+    </section>}
+  </>);
+}
+
+function Average({ a, lang }: { a: AveragePrice; lang: string }) {
+  const u = perUnit(a.price, a.qty, a.unit), [y, m] = a.month.split("-").map(Number);
+  const what = [a.note[lang] || a.note.en, a.qty !== 1 && `${formatQtyUnit(String(a.qty), a.unit, lang)} (${perText(u.value, u.per, a.currency, lang)})`].filter(Boolean).join(" · ");
+  const month = new Intl.DateTimeFormat(lang, { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
+  return (
+    <div data-average className="shrink-0 flex gap-3 rounded-xl border border-border bg-card px-3 py-2">
+      <span aria-hidden="true" className="shrink-0 pt-0.5 text-[16px]">📊</span>
+      <div className="flex-1 min-w-0 break-words">
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[16px] font-semibold text-text">
+          <span>{t(lang, "avgPoland")}</span>
+          <span className="text-[17px] font-bold tabular-nums whitespace-nowrap">{a.qty === 1 ? perText(u.value, u.per, a.currency, lang) : formatPrice(a.price, a.currency)}</span>
+        </p>
+        {what && <p className="text-[15px] text-text first-letter:uppercase">{what}</p>}
+        <p className="text-[14px] text-text-soft first-letter:uppercase">{t(lang, "avgSource").replace("{month}", month)}</p>
+      </div>
+    </div>
   );
 }

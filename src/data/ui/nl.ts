@@ -487,6 +487,8 @@ const nl: LangPack = {
     "sharedCount": "Prijzen: {n}",
     "sharedOld": "kan veranderd zijn",
     "sharedOther": "Iemand anders",
+    "avgPoland": "Gemiddelde prijs in Polen",
+    "avgSource": "{month} · bron: GUS, het Poolse bureau voor statistiek",
     "tabLangs": "Talen",
     "tabStats": "Aankopen",
     "tabComments": "Reacties",

@@ -777,6 +777,25 @@ await test("prices are shared by everybody: receipts only, no names, same countr
   await rejects(fetch(URL_ + "/api/babelcart/prices", { method: "POST" }).then((r) => { if (!r.ok) throw Object.assign(new Error("no"), { status: r.status }); }), [401], "without an account");
   for (const [u, id] of lists) await u.pb.collection("lists").delete(id);
 });
+await test("the official average: only in Poland, only for its products, nobody reads the table", async () => {
+  const lists = [];
+  const make = async (country) => { const l = await A.pb.collection("lists").create({ name: "O", country, created_by: A.id, code: randomBytes(3).toString("hex").toUpperCase() }); lists.push(l.id); return l; };
+  const see = async (l, key) => (await A.pb.send("/api/babelcart/prices", { method: "POST", body: { list_id: l.id, key }, requestKey: null })).average;
+  const pl = await make("PL"), es = await make("ES");
+  if (su.authStore.isValid) {
+    let row = (await su.collection("official_prices").getFullList({ sort: "-month", requestKey: null }))[0];
+    if (!row) row = await su.collection("official_prices").create({ country: "PL", month: "2026-11", prices: { 5967473: 3.37, 5967467: 6.1 } });
+    const c = await see(pl, "Carrot");
+    eq([c.month, c.price, c.currency, c.qty, c.unit], [row.month, row.prices[5967473], "PLN", 1, "kg"], "carrot");
+    const b = await see(pl, "butter");
+    assert(b.qty === 200 && b.unit === "g" && b.note.es, "butter");
+    await rejects(su.collection("official_prices").create({ country: "PL", month: row.month, prices: {} }), [400], "one row a month");
+  }
+  eq(await see(pl, "unicorn"), null, "a product it doesn't have");
+  eq(await see(es, "carrot"), null, "another country");
+  await rejects(A.pb.collection("official_prices").getList(1, 1), [403], "reads the table");
+  for (const id of lists) await A.pb.collection("lists").delete(id);
+});
 await test("translate no longer calls the AI for people's products", async () => {
   await rejects(A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "lehe", langs: ["es"] } }), [503], "translate");
 });

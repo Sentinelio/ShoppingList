@@ -47,10 +47,14 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
+## Estado 2026-12-30 (v1.21, servidor y app): precio medio en Polonia
+- Colección `official_prices` (migración 0026, solo la lee y escribe el servidor), `pb_hooks/lib/official_prices.js`: 21 alimentos de GUS y a qué productos nuestros corresponden (solo los que son claramente lo mismo). Cita obligatoria: «fuente: GUS».
+- Se consulta una vez al día a las 10:10 UTC (cron `babelcart_official_prices`); si la tabla está vacía, tres veces por hora.
+- En la app, `Average` en `StorePrices.tsx`, solo en listas de Polonia. Pruebas: `Pruebas/media-real.mjs` (lectura real sobre copia) y `Pruebas/ui/compartidos-test.mjs`.
+
 ## Estado 2026-12-30 (v1.20, servidor y app): precios compartidos entre todos
 - Ruta `/api/babelcart/prices` (`lib/shared_prices.js`, migración 0025): de mis listas, todo; del resto, solo precios de ticket del mismo país, por kilo o unidad, con el día y sin decir de quién son. En la app, `StorePrices.tsx` y `src/lib/sharedPrices.ts` (precio central de los últimos 60 días por tienda).
 - Pruebas: `Pruebas/ui/compartidos-test.mjs` y las del servidor.
-- Sin hacer: la línea del precio medio de Polonia (GUS), falta comprobar sus condiciones de uso.
 - v1.19: el calendario y «Todas mis listas» solo enseñan las listas a las que pertenece el perfil. Comprobarlo con cada perfil: `Pruebas/quien-ve.mjs`.
 
 ## Estado 2026-12-29 (v1.18, servidor y app)
