@@ -19,6 +19,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: APP_VERSION,
     hash: "HEAD",
     date: "2026-12-30",
+    type: "feat",
+    title: "Prices shared between everybody",
+    details: ["A product's prices also show what it costs in each store, from all the users' receipts in the same country, without names"],
+  },
+  {
+    version: "v1.19",
+    hash: "e51aa31",
+    date: "2026-12-30",
     type: "fix",
     title: "Only the purchases of my lists",
     details: [

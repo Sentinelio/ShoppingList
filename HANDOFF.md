@@ -47,7 +47,13 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Pruebas: `Pruebas/ui/recetas-test.mjs`, sección Recipes de `pocketbase/tests/run.mjs`, `Pruebas/recetas/` (muestras y medidas).
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
-## Estado 2026-12-30 (v1.19 app, v1.18 servidor)
+## Estado 2026-12-30 (v1.20, servidor y app): precios compartidos entre todos
+- Ruta `/api/babelcart/prices` (`lib/shared_prices.js`, migración 0025): de mis listas, todo; del resto, solo precios de ticket del mismo país, por kilo o unidad, con el día y sin decir de quién son. En la app, `StorePrices.tsx` y `src/lib/sharedPrices.ts` (precio central de los últimos 60 días por tienda).
+- Pruebas: `Pruebas/ui/compartidos-test.mjs` y las del servidor.
+- Sin hacer: la línea del precio medio de Polonia (GUS), falta comprobar sus condiciones de uso.
+- v1.19: el calendario y «Todas mis listas» solo enseñan las listas a las que pertenece el perfil. Comprobarlo con cada perfil: `Pruebas/quien-ve.mjs`.
+
+## Estado 2026-12-29 (v1.18, servidor y app)
 - `purchases` gana `receipt`, `store` y `lines`: una compra por producto y ticket, con cada línea y su nombre («queso»: gouda, camembert…). Las escribe el servidor al guardarse cada `receipt_items` (`addReceiptLine` en `lib/purchases.js`). La migración 0024 completa los tickets ya guardados y corrige su hora.
 - Todo lo que guarda una compra va en transacción: si no, dos líneas a la vez se pisan.
 - Calendario: `#/calendar[/mes o día[/ticket]]`, `CalendarPage.tsx` y `src/lib/calendar.ts`. Pruebas: `Pruebas/ui/calendario-test.mjs` y `Pruebas/lineas-copia.mjs` (la migración sobre una copia fresca).

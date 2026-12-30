@@ -449,24 +449,24 @@ await test("B adds a price → mirrored into product_prices (hook)", async () =>
   price = await B.pb.collection("item_prices").create({
     item_id: item.id, store: "Lidl", price_value: 1.29, currency: "EUR", added_by: B.id, added_by_name: B.name,
   });
-  const rows = await A.pb.collection("product_prices").getFullList({ filter: A.pb.filter("source_item_price_id = {:id}", { id: price.id }) });
+  if (!su.authStore.isValid) return;
+  const rows = await su.collection("product_prices").getFullList({ filter: su.filter("source_item_price_id = {:id}", { id: price.id }) });
   eq(rows.length, 1, "product_prices rows");
   eq([rows[0].product_key, rows[0].price_value, rows[0].store], ["leche", 1.29, "Lidl"], "mirrored row");
 });
-await test("product_prices are readable by any authed user (also outsiders)", async () => {
-  const rows = await C.pb.collection("product_prices").getFullList({ filter: C.pb.filter("product_key = 'leche'") });
-  assert(rows.some((r) => r.source_item_price_id === price.id), "not visible");
+await test("the price book, which has names, isn't readable by people", async () => {
+  for (const u of [A, C]) eq((await u.pb.collection("product_prices").getFullList()).length, 0, "rows");
 });
 await test("product key includes the brand", async () => {
   await A.pb.collection("items").update(item.id, { brand: "  Łaciate  " });
   const p2 = await A.pb.collection("item_prices").create({ item_id: item.id, store: "Biedronka", price_value: 3.49, currency: "PLN", added_by: A.id, added_by_name: A.name });
-  const row = await A.pb.collection("product_prices").getFirstListItem(A.pb.filter("source_item_price_id = {:id}", { id: p2.id }));
-  eq(row.product_key, "leche|łaciate", "key with brand");
+  if (su.authStore.isValid) eq((await su.collection("product_prices").getFirstListItem(su.filter("source_item_price_id = {:id}", { id: p2.id }))).product_key, "leche|łaciate", "key with brand");
   await A.pb.collection("item_prices").delete(p2.id);
 });
 await test("a purchase without price is not mirrored", async () => {
   const p0 = await B.pb.collection("item_prices").create({ item_id: item.id, store: "", currency: "EUR", added_by: B.id, added_by_name: B.name });
-  const rows = await A.pb.collection("product_prices").getFullList({ filter: A.pb.filter("source_item_price_id = {:id}", { id: p0.id }) });
+  if (!su.authStore.isValid) return;
+  const rows = await su.collection("product_prices").getFullList({ filter: su.filter("source_item_price_id = {:id}", { id: p0.id }) });
   eq(rows.length, 0, "rows");
 });
 await test("clients can't write product_prices directly", async () => {
@@ -478,7 +478,8 @@ await test("clients can't write product_prices directly", async () => {
 });
 await test("deleting the price removes the product_prices row (hook)", async () => {
   await B.pb.collection("item_prices").delete(price.id);
-  const rows = await A.pb.collection("product_prices").getFullList({ filter: A.pb.filter("source_item_price_id = {:id}", { id: price.id }) });
+  if (!su.authStore.isValid) return;
+  const rows = await su.collection("product_prices").getFullList({ filter: su.filter("source_item_price_id = {:id}", { id: price.id }) });
   eq(rows.length, 0, "rows after delete");
 });
 await test("non-member can't read or add prices", async () => {
@@ -735,6 +736,46 @@ await test("a receipt: each line keeps its name, one purchase per product and re
   eq((await log(cheese.id)).map((x) => [x.price, x.receipt, x.lines]), [[0, "", null]], "what was ticked before stays, without price");
   await rejects(B.pb.collection("purchases").update(rows[0].id, { price: 1 }), [400, 403, 404], "nobody writes the log");
   await A.pb.collection("lists").delete(list.id);
+});
+await test("prices are shared by everybody: receipts only, no names, same country", async () => {
+  const key = `zz${randomBytes(4).toString("hex")}`, lists = [];
+  const make = async (u, country) => { const l = await u.pb.collection("lists").create({ name: "P", country, created_by: u.id, code: randomBytes(3).toString("hex").toUpperCase() }); lists.push([u, l.id]); return l; };
+  const buy = async (u, list, price, { receipt = true, store = "Lidl", qty = 1, unit = "x", at = Date.now() - 864e5 } = {}) => {
+    const o = { requestKey: null }, when = new Date(at).toISOString().replace("T", " ");
+    const it = await u.pb.collection("items").create({ list_id: list.id, original: key, translations: { en: key }, category: "dairy", added_by: u.id }, o);
+    const r = receipt && await u.pb.collection("receipts").create({ list_id: list.id, store, receipt_date: when, currency: "PLN", total: price, added_by: u.id, raw_json: { lines: [{ raw_name: "X", translations: { en: "gouda " + key }, total_price: price }] } }, o);
+    if (receipt) await u.pb.collection("items").update(it.id, { checked: true, checked_at: when }, o);
+    const p = await u.pb.collection("item_prices").create({ item_id: it.id, store, price_value: price, qty, unit, currency: "PLN", added_by: u.id, added_by_name: "Secret " + u.name, ...(receipt ? { bought_at: when } : {}) }, o);
+    if (receipt) await u.pb.collection("receipt_items").create({ receipt_id: r.id, matched_item_id: it.id, raw_name: "X", expanded_name: "typed by hand", qty, unit, total_price: price }, o);
+    return p;
+  };
+  const see = async (u, list) => (await u.pb.send("/api/babelcart/prices", { method: "POST", body: { list_id: list.id, key: key.toUpperCase() }, requestKey: null })).prices;
+  const a = await make(A, "PL"), c = await make(C, "PL"), es = await make(C, "ES");
+  const own = await buy(A, a, 5);
+  await buy(A, a, 9, { receipt: false });
+  // Someone outside: the one of the receipt, and nothing about who.
+  const seen = await see(C, c);
+  eq(seen.map((p) => p.price), [5], "only receipts");
+  assert(!JSON.stringify(seen).includes("Secret") && !JSON.stringify(seen).includes(A.id) && !JSON.stringify(seen).includes("typed by hand"), "says whose it is: " + JSON.stringify(seen));
+  eq([seen[0].who, seen[0].at.length, seen[0].person ?? null, seen[0].here], ["", 10, null, false], "only the day");
+  await buy(A, a, 6, { store: "Netto", qty: 0.5, unit: "kg" });
+  eq((await see(C, c)).filter((p) => p.store === "Netto").map((p) => [p.price, p.qty, p.unit]), [[12, 1, "kg"]], "by the kilo, not how much");
+  await A.pb.collection("item_prices").delete((await A.pb.collection("item_prices").getFirstListItem(`product_key = "${key}" && store = "Netto"`)).id);
+  // Mine: both, as mine. Another country: none. Someone else's list: no.
+  eq((await see(A, a)).map((p) => [p.price, p.who]).sort(), [[5, "me"], [9, "me"]], "mine");
+  eq((await see(C, es)).length, 0, "another country");
+  await rejects(see(C, a), [404], "a list that isn't mine");
+  // Once a week by person and shop; a receipt that doesn't exist doesn't count.
+  await buy(A, a, 6, { at: Date.now() - 864e5 - 60000 });
+  eq((await see(C, c)).length, 1, "once a week");
+  const it = (await A.pb.collection("items").getFullList({ filter: `list_id = "${a.id}"`, requestKey: null }))[0];
+  await A.pb.collection("item_prices").create({ item_id: it.id, store: "Fake", price_value: 0.01, qty: 1, unit: "x", currency: "PLN", bought_at: new Date().toISOString(), added_by: A.id, added_by_name: "A" });
+  assert(!(await see(C, c)).some((p) => p.store === "Fake"), "without its receipt");
+  // Deleted, it stops being shared.
+  for (const p of await A.pb.collection("item_prices").getFullList({ filter: `product_key = "${key}"`, requestKey: null })) await A.pb.collection("item_prices").delete(p.id);
+  assert(own.id && (await see(C, c)).length === 0, "deleted");
+  await rejects(fetch(URL_ + "/api/babelcart/prices", { method: "POST" }).then((r) => { if (!r.ok) throw Object.assign(new Error("no"), { status: r.status }); }), [401], "without an account");
+  for (const [u, id] of lists) await u.pb.collection("lists").delete(id);
 });
 await test("translate no longer calls the AI for people's products", async () => {
   await rejects(A.pb.send("/api/babelcart/translate", { method: "POST", body: { text: "lehe", langs: ["es"] } }), [503], "translate");

@@ -235,4 +235,4 @@ function clearBought(app, now) {
   return n
 }
 
-module.exports = { addReceiptLine, correctLine, dropReceipt, setPrice, logPurchase, refreshPurchase, undoPurchase, whenDone, clearBought, productKey }
+module.exports = { sizeOf, addReceiptLine, correctLine, dropReceipt, setPrice, logPurchase, refreshPurchase, undoPurchase, whenDone, clearBought, productKey }

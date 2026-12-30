@@ -22,6 +22,7 @@ import PhotoPicker from "./PhotoPicker";
 import { primaryName, capitalize } from "../../lib/names";
 import ProductHistory from "./ProductHistory";
 import ProductRecipes from "./ProductRecipes";
+import StorePrices from "./StorePrices";
 import EmojiImage from "../ui/EmojiImage";
 import { usedAgo } from "../../hooks/useListsOverview";
 import { IconBack, IconChevronDown } from "../ui/icons";
@@ -722,6 +723,7 @@ export default function ItemDetail({
           </div>
         );
       })}
+      {item.list_id && memoryKey && <StorePrices listId={item.list_id} productKey={memoryKey} lang={lang} version={prices.map(p => `${p.id}${p.price_value}${p.store}`).join()} />}
       {!editPrice && addPriceFormBlock}
       {addPriceButton}
     </div>
