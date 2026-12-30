@@ -405,7 +405,8 @@ export default function ListsPage({ view, at, trip, onNavigate }: ListsPageProps
           userSelect: "none",
         }}
       >
-        {APP_VERSION}
+        {/* GUS lets its prices be used if it is named somewhere: here, not next to each price. */}
+        {APP_VERSION} · Dane: GUS
       </div>
 
       {/* Safari on iPhone, not installed: once, how to add it to the Home Screen */}

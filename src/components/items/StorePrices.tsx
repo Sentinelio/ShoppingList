@@ -78,7 +78,7 @@ function Average({ a, lang }: { a: AveragePrice; lang: string }) {
           <span className="text-[17px] font-bold tabular-nums whitespace-nowrap">{a.qty === 1 ? perText(u.value, u.per, a.currency, lang) : formatPrice(a.price, a.currency)}</span>
         </p>
         {what && <p className="text-[15px] text-text first-letter:uppercase">{what}</p>}
-        <p className="text-[14px] text-text-soft first-letter:uppercase">{t(lang, "avgSource").replace("{month}", month)}</p>
+        <p className="text-[14px] text-text-soft first-letter:uppercase">{month}</p>
       </div>
     </div>
   );

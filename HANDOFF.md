@@ -48,7 +48,7 @@ actualízalo al terminar cada cosa. Las listas de pendientes de más abajo son a
 - Sin verificar: compartir desde un Android real; textos de, fr, pt, nl por un nativo.
 
 ## Estado 2026-12-30 (v1.21, servidor y app): precio medio en Polonia
-- Colección `official_prices` (migración 0026, solo la lee y escribe el servidor), `pb_hooks/lib/official_prices.js`: 21 alimentos de GUS y a qué productos nuestros corresponden (solo los que son claramente lo mismo). Cita obligatoria: «fuente: GUS».
+- Colección `official_prices` (migración 0026, solo la lee y escribe el servidor), `pb_hooks/lib/official_prices.js`: 21 alimentos de GUS y a qué productos nuestros corresponden (solo los que son claramente lo mismo). Cita obligatoria de la fuente: desde v1.22 no va en la tarjeta (Manu no la quiere ahí), sino junto a la versión, al pie de «Mis listas» (`ListsPage.tsx`). No quitarla de ahí.
 - Se consulta una vez al día a las 10:10 UTC (cron `babelcart_official_prices`); si la tabla está vacía, tres veces por hora.
 - En la app, `Average` en `StorePrices.tsx`, solo en listas de Polonia. Pruebas: `Pruebas/media-real.mjs` (lectura real sobre copia) y `Pruebas/ui/compartidos-test.mjs`.
 

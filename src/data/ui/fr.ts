@@ -488,7 +488,6 @@ const fr: LangPack = {
     "sharedOld": "a pu changer",
     "sharedOther": "Une autre personne",
     "avgPoland": "Prix moyen en Pologne",
-    "avgSource": "{month} · source : GUS, l'office statistique polonais",
     "tabLangs": "Langues",
     "tabStats": "Achats",
     "tabComments": "Commentaires",
